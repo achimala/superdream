@@ -129,7 +129,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   private var motion = FieldCadence()
   private var previousField: Presentation?
   private var waitingSince: CFTimeInterval?
-  #if targetEnvironment(macCatalyst)
+  #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
     var studioSession: Session? { game }
 
     // A photo sheet uses a disposable study session. Reopen it through the
@@ -191,6 +191,61 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   private var subframe: Float = 1
   override var prefersHomeIndicatorAutoHidden: Bool { true }
   override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { [.bottom, .left, .right] }
+  #if targetEnvironment(macCatalyst) && EMERALD_PACKAGE
+    // Track keys only in the focused player. Keep quick presses between ticks.
+    private var held = [UIKeyboardHIDUsage: Int32]()
+    private var pressed: Int32 = 0
+    override var canBecomeFirstResponder: Bool { true }
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      becomeFirstResponder()
+    }
+    private func button(_ code: UIKeyboardHIDUsage) -> Int32? {
+      switch code {
+      case .keyboardW, .keyboardUpArrow: return 64
+      case .keyboardA, .keyboardLeftArrow: return 32
+      case .keyboardS, .keyboardDownArrow: return 128
+      case .keyboardD, .keyboardRightArrow: return 16
+      case .keyboardZ: return 1
+      case .keyboardX, .keyboardLeftShift, .keyboardRightShift: return 2
+      case .keyboardSpacebar: return 4
+      case .keyboardReturnOrEnter: return 8
+      case .keyboardQ: return 512
+      case .keyboardE: return 256
+      default: return nil
+      }
+    }
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+      var rest = presses
+      for press in presses {
+        guard let key = press.key, key.modifierFlags.intersection([.command, .alternate, .control]).isEmpty,
+          let bit = button(key.keyCode) else { continue }
+        if held.updateValue(bit, forKey: key.keyCode) == nil && key.keyCode != .keyboardLeftShift
+          && key.keyCode != .keyboardRightShift { pressed |= bit }
+        rest.remove(press)
+      }
+      if !rest.isEmpty { super.pressesBegan(rest, with: event) }
+    }
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+      for press in presses { if let code = press.key?.keyCode { held[code] = nil } }
+      super.pressesEnded(presses, with: event)
+    }
+    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+      held.removeAll()
+      pressed = 0
+      super.pressesCancelled(presses, with: event)
+    }
+    private func addKeyboard(_ pad: inout Pad) {
+      let bits = held.values.reduce(pressed, |)
+      guard bits != 0 else { return }
+      let x = Float((bits >> 4 & 1) - (bits >> 5 & 1))  // Right minus left
+      let y = Float((bits >> 7 & 1) - (bits >> 6 & 1))  // Down minus up
+      if x != 0 || y != 0 { pad.stick = V2(x, y) }
+      pad.keys |= bits & ~0xf0
+      pad.taps |= pressed & ~0xf0
+      pressed = 0
+    }
+  #endif
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = UIColor(red: 0.025, green: 0.08, blue: 0.093, alpha: 1)
@@ -361,6 +416,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     renderer?.transform.flip(game, in: view) { [weak self] in self?.flip() }
   }
   private func letGo() {
+    #if targetEnvironment(macCatalyst) && EMERALD_PACKAGE
+      held.removeAll()
+      pressed = 0
+    #endif
     controls.stick.release()
     controls.cross.release()
     touch.drop()
@@ -809,7 +868,11 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         field?.follow.touch.enabled = living
       }
       if living, let field { game.pad = touch.pilot.frame(field, stage: stage) }
-      #if targetEnvironment(macCatalyst)
+      #if targetEnvironment(macCatalyst) && EMERALD_PACKAGE
+        // Do not latch a released key onto the touch controls between frames.
+        let pointerPad = game.pad
+        addKeyboard(&game.pad)
+      #elseif targetEnvironment(macCatalyst)
         MacKeys.merge(&game.pad)
       #endif
       if smooth && i == ticks - 1 {
@@ -818,6 +881,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       }
       if unclaimedTicks > 0 { game.pad = Pad() }
       game.tick()
+      #if targetEnvironment(macCatalyst) && EMERALD_PACKAGE
+        game.pad.keys = pointerPad.keys
+        game.pad.stick = pointerPad.stick
+      #endif
       if game.awaitingPresentation {
         if unclaimedTicks == 0 {
           previousField = nil

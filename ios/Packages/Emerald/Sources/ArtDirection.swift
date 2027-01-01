@@ -6,7 +6,7 @@ enum ArtDirection {
   @inline(__always) private static func dial(
     _ name: String, _ value: Float, _ lo: Float, _ hi: Float
   ) -> Float {
-    #if targetEnvironment(macCatalyst)
+    #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
       return MacTuning.value(name, value, lo...hi)
     #else
       return value

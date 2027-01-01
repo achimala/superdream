@@ -2569,7 +2569,7 @@ final class Renderer {
       }
     #endif
     cb.present(drawable)
-    #if targetEnvironment(macCatalyst)
+    #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
       MacScreen.submitted(drawable, on: cb)
     #endif
     cb.commit()

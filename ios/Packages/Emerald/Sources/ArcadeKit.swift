@@ -598,12 +598,12 @@ final class ArcadeStage {
     screen(image, lens, [resolved, soft[0], soft[3]], SIMD4(frame.flat.x, frame.eye.w, 0, 0))
     if let drawable {
       cb.present(drawable)
-      #if targetEnvironment(macCatalyst)
+      #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
         if let page = drawable as? CAMetalDrawable { MacScreen.submitted(page, on: cb) }
       #endif
     }
     cb.commit()
-    #if targetEnvironment(macCatalyst)
+    #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
       // A film takes the layer's picture right after this tick.
       cb.waitUntilCompleted()
     #endif

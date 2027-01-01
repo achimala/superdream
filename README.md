@@ -24,6 +24,13 @@ For now you’ll need iOS 18 or later and an Apple silicon Mac with Xcode 27.2, 
 2. In Xcode, select the **superdream** scheme. Under **Signing & Capabilities** for the app target, choose your team and a unique bundle identifier.
 3. Connect your iPhone, select it in Xcode and press **Run**.
 
+## Try it on an Apple silicon Mac
+
+Run `./setup mac`, open `ios/superdream.xcodeproj`, select **superdream** and
+**My Mac (Mac Catalyst)**, then press **Run**. This experimental local build
+uses the Mac SDK and runs without an iPhone or an iOS Simulator runtime.
+See [Mac setup and keyboard controls](ios/Console/DISTRIBUTION.md#mac-catalyst).
+
 ## Play Emerald
 
 1. In Files on your iPhone, make sure your legally obtained [English Emerald ROM](ios/Tools/EMERALD-MODELS.md#supported-rom) is unzipped.
@@ -48,7 +55,7 @@ Make your own models or choose ones you have permission to use. Third-party mode
 
 Classic plays Game Boy, Game Boy Color and Game Boy Advance games. You can [add new graphics to any GBA or GBC game](ios/Packages/README.md) by building support for it and a matching pack. I’ll add more over time. Anyone can [open a pull request](CONTRIBUTING.md) to share their own.
 
-The app currently runs on iOS. I’m planning other platforms, and I’ve heard the requests for Android. [Tell me which platform you’d like next](https://github.com/achimala/superdream/issues/new/choose).
+The app targets iOS, with an experimental Mac Catalyst build available from source. I’m planning other platforms, and I’ve heard the requests for Android. [Tell me which platform you’d like next](https://github.com/achimala/superdream/issues/new/choose).
 
 ## Found a bug?
 

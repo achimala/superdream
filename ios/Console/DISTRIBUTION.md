@@ -22,6 +22,39 @@ for device pairing or Developer Mode.
 For an arm64 iPhone simulator, run `./setup simulator` in place of `./setup`
 and pick an installed simulator in Xcode. You can skip device signing.
 
+### Mac Catalyst
+
+Use the same build tools on Apple silicon. The Mac setup builds mGBA and,
+when selected, Draco for Catalyst under `.local/maccatalyst`. It generates
+an independently branded project with local signing and the app sandbox
+enabled for Mac. To switch back to an iPhone project, rerun `./setup phone`.
+
+```sh
+./setup mac
+open ios/superdream.xcodeproj
+```
+
+Choose **superdream** and the Mac Catalyst destination in Xcode and click
+**Run**. For a command-line build, run this after setup from the same folder.
+
+```sh
+xcodebuild -project ios/superdream.xcodeproj -scheme superdream \
+  -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst,arch=arm64' \
+  -derivedDataPath "$PWD/.local/DD" SWIFT_OPTIMIZATION_LEVEL=-Onone build
+open .local/DD/Build/Products/Debug-maccatalyst/superdream.app
+```
+
+The local build uses the display name **Console** by default. Use
+**Import from Files** to select a cartridge. To try the included sample,
+run `./setup sample` and select the printed path to `Sunseed.gba`.
+The Mac app has its own saves. Use the in-game save and the library’s
+export and import actions to transfer progress between installations.
+
+In **Enhanced Emerald**, click the game window to focus it. Use the arrow
+keys or WASD to move, Z for A, X for B, Return for Start, Space for Select
+and Q/E for L/R. Hold Shift while moving to run when the game permits.
+Use the mouse for the library, touch controls and Classic gameplay.
+
 ### Keep your saves
 
 Before deleting the app or switching builds, save in-game and return to

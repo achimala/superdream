@@ -15,6 +15,7 @@ VERSION = "1.5.9"
 URL = f"https://codeload.github.com/google/draco/tar.gz/refs/tags/{VERSION}"
 DIGEST = "5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148"
 TARGETS = {
+    "maccatalyst": "arm64-apple-ios18.0-macabi",
     "macosx": "arm64-apple-macosx13.0",
     "iphoneos": "arm64-apple-ios18.0",
     "iphonesimulator": "arm64-apple-ios18.0-simulator",
@@ -150,7 +151,7 @@ def sources(archive, work):
 def build(sdk):
     def tool(*args):
         return subprocess.check_output(
-            ["xcrun", "--sdk", sdk, *args], text=True
+            ["xcrun", "--sdk", "macosx" if sdk == "maccatalyst" else sdk, *args], text=True
         ).strip()
 
     compiler = tool("--find", "clang++")
