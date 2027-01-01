@@ -215,6 +215,10 @@ nonisolated enum ArtworkCheck {
           else { throw Invalid(dir, "human identity") }
         }
       }
+      let femalePitch = "humans/mayPitch/"
+      if files[femalePitch + "scene.json"] != nil {
+        _ = try scene(femalePitch, limit: 16, actors: [410])
+      }
       let pitch = "humans/wallyPitch/"
       let model = try scene(pitch, limit: 32, actors: [8135])
       struct Track: Decodable { let frames, run: [Float], grip: [[Float]] }
@@ -247,6 +251,9 @@ nonisolated enum ArtworkCheck {
           }
           rigSizes[pack.actor] = pack.joints
         }
+      } else if dir == "humans/mayPitch/" {
+        guard s.rigs == nil, s.graphics == nil, let grip = s.grip, grip.count == 13,
+          grip.allSatisfy({ vector($0) }) else { throw Invalid(path, "female throw track") }
       } else if dir == "rescue/" {
         guard let grip = s.grip, grip.count == 13, grip.allSatisfy({ vector($0) }),
           let rigs = s.rigs, rigs.count == rescueIDs.count else { throw Invalid(path, "rescue rig") }

@@ -206,6 +206,15 @@ enum HumanCatalog {
 }
 
 extension HumanCatalog {
+  // Emerald BPEE SaveBlock2.playerGender. Never infer the player from
+  // a rival object, which can be present at the same time as the player.
+  static func femalePlayer(_ port: GameReadPort) -> Bool {
+    guard port.advanced, port.crc32 == 0x1f1c_08fb else { return false }
+    let save = port.word(0x0300_5d90)
+    guard save & 3 == 0, (0x0200_0000...0x0203_fff7).contains(save) else { return false }
+    return port.byte(save + 8) == 1
+  }
+
   private static func events(_ port: GameReadPort) -> (save: UInt32, header: UInt32, count: UInt32)? {
     guard port.advanced, port.crc32 == 0x1f1c_08fb else { return nil }
     let save = port.word(0x0300_5d8c)

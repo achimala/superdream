@@ -1124,7 +1124,7 @@
     },
     "ios/Packages/Emerald/ArtworkCheck.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4f187c7d94dd58c961aeffc090990098dc6aa2caa17f86a9cde49208243e52c3",
+      "sha256": "a7c6a5358bf999867f380dbb98cd1bfc1abb698173d9d3054b8daadc7d4cbfc0",
       "source": "ios/Packages/Emerald/ArtworkCheck.swift"
     },
     "ios/Packages/Emerald/Cartridge.swift": {
@@ -2694,7 +2694,7 @@
     },
     "ios/Packages/Emerald/Sources/HumanCatalog.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f8f57323071a3ecf9e6144b254f3799cbb10de045150df67dd3cc6671c705804",
+      "sha256": "353ec97132e27c8ec263492ff4e5eb0af2680006aeae4adeba4f57e2db07d090",
       "source": "ios/Packages/Emerald/Sources/HumanCatalog.swift"
     },
     "ios/Packages/Emerald/Sources/HuntailRig.swift": {
@@ -4339,7 +4339,7 @@
     },
     "ios/Packages/Emerald/Sources/Renderer.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e055b60e9fe3f6bcfa25de6dd1bae1d4eb4d10457275bc77d7fbe2b15f388c99",
+      "sha256": "e24ee1a731c344a08f19bf3d085d54905338b0adfc109890c8b44c6d8e9d5952",
       "source": "ios/Packages/Emerald/Sources/Renderer.swift"
     },
     "ios/Packages/Emerald/Sources/RescueRig.swift": {
@@ -5392,6 +5392,11 @@
       "sha256": "0ccf68ec8e9fdb6a9faee9afa23120510b8363dc726d4b04268929c566d31d72",
       "source": "ios/Tools/EMERALD-MODELS.md"
     },
+    "ios/Tools/MAY-AVATAR.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "8266229df25e36e429e4ea147a6e71d0f89abd3d5ec9a3254762a8a9df2ace14",
+      "source": "ios/Tools/MAY-AVATAR.md"
+    },
     "ios/Tools/PACKS.md": {
       "license": "MIT",
       "sha256": "835c78e28cea1fa5e349698ad26d8a34edabd9cb71b58c3fd9d5f3774dfe44c6",
@@ -5416,6 +5421,21 @@
       "license": "PolyForm-Noncommercial-1.0.0",
       "sha256": "433d2e7d08dfc529c86dae52a489cd9b080485a3cc5721d030867e2d2514c027",
       "source": "ios/Tools/draco.py"
+    },
+    "ios/Tools/may_avatar.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "f0b971273909aff2c23f8ba36513408f8cff748ed1f4f2e0ae61a5cd7b33b632",
+      "source": "ios/Tools/may_avatar.py"
+    },
+    "ios/Tools/may_rig.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "ef3a6092556966e980b674c5f069756c4400871b4a456aff5b053f077b534b74",
+      "source": "ios/Tools/may_rig.py"
+    },
+    "ios/Tools/may_sculpt.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "290484643b84a01410762a7f84b94a4ace188d2c493462849985bb9285807959",
+      "source": "ios/Tools/may_sculpt.py"
     },
     "ios/Tools/merge_models.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
@@ -5456,6 +5476,11 @@
       "license": "MIT",
       "sha256": "49b6056b9d9da7f1e168bad8ee5d252464d0c107dc81ffa97114f55cc9135fab",
       "source": "ios/Tools/prism_pack.py"
+    },
+    "ios/Tools/test_may_avatar.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "097504bc3db730e95f70faceb685edca58bce716438310eba2a028b031c11836",
+      "source": "ios/Tools/test_may_avatar.py"
     },
     "notices/blip_buf-LGPL-2.1.txt": {
       "license": "LGPL-2.1-or-later",

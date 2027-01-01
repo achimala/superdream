@@ -572,6 +572,8 @@ final class Renderer {
   private var actorAliases = [UInt32: [Int32]]()
   private var town: TownAssets?
   private var rescue: TownAssets?
+  private var femalePitch: TownAssets?
+  private var playerPitch: TownAssets?
   private var rescueActive = false
   private var court: TownAssets?
   private var courtID: Encounter.Arena?
@@ -994,6 +996,8 @@ final class Renderer {
     fighterPoses.removeAll()
     guard let entry = item.enhancement else {
       rescue = nil
+      femalePitch = nil
+      playerPitch = nil
       town = nil
       regions = RegionStream()
       horizon = Horizon()
@@ -1020,6 +1024,12 @@ final class Renderer {
       do {
         town = try TownAssets(gpu.queue.device, stays: true)
         rescue = try? TownAssets(gpu.queue.device, root: content.appendingPathComponent("rescue"), lighting: town, stays: true)
+        let pitch = content.appendingPathComponent("humans/mayPitch")
+        if FileManager.default.fileExists(atPath: pitch.appendingPathComponent("scene.json").path),
+          let model = try? TownAssets(gpu.queue.device, root: pitch, lighting: town, stays: true),
+          model.scene.grip?.count == 13 {
+          femalePitch = model
+        }
         needsShadow = true
       } catch { NSLog("Could not load scenery · %@", String(describing: error)) }
     }
@@ -1108,6 +1118,7 @@ final class Renderer {
       return abs(x - gap.x) > 3.95 + chunk.radius || abs(z - gap.y - 2.1 * gap.z) > 5.8 + chunk.radius
     }
     var packs: [TownAssets] = rescueActive ? [town, rescue!] : [town]
+    if rescueActive, poses[410] != nil, let playerPitch { packs.append(playerPitch) }
     let landed = poses[FlightArrival.shell] != nil
     if landed, !rescueActive, let rescue { packs.append(rescue) }
     if let court { packs.append(court) }
@@ -1342,6 +1353,7 @@ final class Renderer {
       let clearing = frame.common.eye.w > 1 && pack.scene.chunks.contains { $0.material == 10 }
       for (number, chunk) in pack.scene.chunks.enumerated() {
         if landed, !rescueActive, pack === rescue, chunk.actor != 401 { continue }
+        if pack === rescue, chunk.actor == 410, playerPitch != nil { continue }
         if cast != .all {
           let stationary = chunk.actor == 0 && (useRegions || pack === rescue)
           if stationary != (cast == .still) { continue }
@@ -1717,7 +1729,12 @@ final class Renderer {
       let destination = regionDestination()
       expectWarp(destination, town)
       let profile = game.profile as? EmeraldProfile
-      if let grip = rescue?.scene.grip {
+      // Actor 410 belongs to the player. Resolve both the mesh and the
+      // palm track from the same costume, even after a mid-battle restore.
+      playerPitch = nil
+      if let femalePitch, let port = gameReadFrame()?.pointee,
+        HumanCatalog.femalePlayer(port) { playerPitch = femalePitch }
+      if let grip = playerPitch?.scene.grip ?? rescue?.scene.grip {
         if game.pair.rendersBattle { game.pair.stageThrow(grip, &poses) }
         else { profile?.encounter.stageThrow(grip, &poses) }
       }
