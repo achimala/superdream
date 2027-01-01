@@ -19,7 +19,7 @@
     },
     ".github/workflows/source.yml": {
       "license": "MIT",
-      "sha256": "406b1b9cd82a2024c0f29ffb309b10793960af7f3b88b8092424c06fd1fbc152",
+      "sha256": "a50faa97ed391b05a21c0f5c6debdc7d37d20a1920829ea9c982896c22492dab",
       "source": "tools/licensing/source.yml"
     },
     ".gitignore": {
@@ -5417,6 +5417,11 @@
       "sha256": "f5f7a6543004c6ddcc2d11176c4a5772e0459e8a9767cc46eb8b83459e436d1f",
       "source": "ios/Tests/test_pack_download.py"
     },
+    "ios/Tests/test_ridge_avatar.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "fe1307a417b41287e3dc9db0d964ac45495e1c50102d0393f185e3b4c8cd83ce",
+      "source": "ios/Tests/test_ridge_avatar.py"
+    },
     "ios/Tests/test_session.py": {
       "license": "MIT",
       "sha256": "a29a9fd4a290e2f280227fd478fa738508bca1dd91e06c7123f801bf08ef4be5",
@@ -5431,6 +5436,11 @@
       "license": "MIT",
       "sha256": "835c78e28cea1fa5e349698ad26d8a34edabd9cb71b58c3fd9d5f3774dfe44c6",
       "source": "ios/Tools/PACKS.md"
+    },
+    "ios/Tools/RIDGE-AVATAR.md": {
+      "license": "MIT",
+      "sha256": "f08e913bfa5d4a9aa4caceb20bc111795c2f2becc5307b2295a3731bef7b93a8",
+      "source": "ios/Tools/RIDGE-AVATAR.md"
     },
     "ios/Tools/checkModels.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
@@ -5491,6 +5501,21 @@
       "license": "MIT",
       "sha256": "49b6056b9d9da7f1e168bad8ee5d252464d0c107dc81ffa97114f55cc9135fab",
       "source": "ios/Tools/prism_pack.py"
+    },
+    "ios/Tools/ridge_avatar.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "952203ac98c5f16dad594bd57b075c794097fbeb92c67e0856182a663c750f4d",
+      "source": "ios/Tools/ridge_avatar.py"
+    },
+    "ios/Tools/ridge_rig.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "c540abd85866f2a08b2e37ee736f4c1f4c7c909b7e5d62e725930f7b94b1ed4e",
+      "source": "ios/Tools/ridge_rig.py"
+    },
+    "ios/Tools/ridge_sculpt.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "7cdfc1f3b0d9ce1735d87bad0e8483fb0c24a0be3522ea772c51f5ec5789b3b8",
+      "source": "ios/Tools/ridge_sculpt.py"
     },
     "notices/blip_buf-LGPL-2.1.txt": {
       "license": "LGPL-2.1-or-later",
