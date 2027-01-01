@@ -278,8 +278,8 @@ private final class BagPromptView: UIView {
         UIAction { [weak self] _ in self?.request?(.adjust(delta)) }, for: .touchUpInside)
       addSubview(button)
     }
-    cancel.configure(title: "Cancel", symbol: "arrow.uturn.backward", selected: false)
-    review.configure(title: "OK", symbol: "chevron.right", selected: true)
+    cancel.configure(title: "Cancel", symbol: "arrow.uturn.backward", selected: false, localize: true)
+    review.configure(title: "OK", symbol: "chevron.right", selected: true, localize: true)
     cancel.addAction(UIAction { [weak self] _ in self?.request?(.back) }, for: .touchUpInside)
     review.addAction(UIAction { [weak self] _ in self?.request?(.review) }, for: .touchUpInside)
     apply.addAction(
@@ -290,7 +290,7 @@ private final class BagPromptView: UIView {
     yes.addAction(UIAction { [weak self] _ in self?.request?(.answer(0)) }, for: .touchUpInside)
     no.addAction(UIAction { [weak self] _ in self?.request?(.answer(1)) }, for: .touchUpInside)
     advance.tintColor = gold
-    advance.accessibilityLabel = "Continue"
+    advance.accessibilityLabel = EmeraldLabels.text("Continue")
     advance.addAction(
       UIAction { [weak self] _ in
         if !UIAccessibility.isVoiceOverRunning { self?.press?(true) }
@@ -335,10 +335,10 @@ private final class BagPromptView: UIView {
     if next.question {
       yes.configure(
         title: "Yes", symbol: next.mode == BagTossConfirm ? "trash.fill" : "checkmark",
-        selected: next.choice == 0)
-      no.configure(title: "No", symbol: "arrow.uturn.backward", selected: next.choice == 1)
+        selected: next.choice == 0, localize: true)
+      no.configure(title: "No", symbol: "arrow.uturn.backward", selected: next.choice == 1, localize: true)
       yes.accessibilityHint = next.message
-      no.accessibilityHint = "Keep the items"
+      no.accessibilityHint = EmeraldLabels.text("Keep the items")
     }
     for v in [yes, no] { v.isHidden = !next.question }
     for button in steps {
@@ -350,14 +350,14 @@ private final class BagPromptView: UIView {
     cancel.isHidden = !amount && !picking
     if picking || amount {
       cancel.configure(
-        title: "Cancel", symbol: "arrow.uturn.backward", selected: picking && next.cursor == 7)
+        title: "Cancel", symbol: "arrow.uturn.backward", selected: picking && next.cursor == 7, localize: true)
     }
     apply.isHidden = !picking || next.cursor == 7
     if !apply.isHidden {
       let verb = next.giving ? "Give" : "Use"
       let name = next.members[next.cursor].name
       apply.configure(
-        title: verb, symbol: next.giving ? "arrow.up.forward" : "sparkles", selected: true)
+        title: verb, symbol: next.giving ? "arrow.up.forward" : "sparkles", selected: true, localize: true)
       apply.accessibilityLabel =
         next.giving ? "Give \(next.name) to \(name)" : "Use \(next.name) on \(name)"
     }
@@ -380,7 +380,7 @@ private final class BagPromptView: UIView {
           systemName: next.waiting ? "chevron.down.circle.fill" : "forward.fill",
           withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .bold)),
         for: .normal)
-      advance.accessibilityLabel = next.waiting ? "Continue" : "Speed up text"
+      advance.accessibilityLabel = EmeraldLabels.text(next.waiting ? "Continue" : "Speed up text")
       advance.imageView?.layer.removeAnimation(forKey: "wait")
       if next.waiting && !UIAccessibility.isReduceMotionEnabled {
         let pulse = CABasicAnimation(keyPath: "transform.translation.y")
@@ -484,7 +484,7 @@ private final class BagPromptView: UIView {
 
 final class BagHUD: UIView {
   private let inventory = UIView(), prompt = BagPromptView()
-  private let titles = ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"]
+  private let titles = ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"].map(EmeraldLabels.text)
   private let symbols = [
     "backpack.fill", "circle.lefthalf.filled", "opticaldisc", "leaf.fill", "key.fill",
   ]
@@ -527,11 +527,11 @@ final class BagHUD: UIView {
       for: .normal)
     moveStack.setImage(UIImage(systemName: "arrow.up.arrow.down"), for: .normal)
     moveStack.tintColor = gold
-    moveStack.accessibilityLabel = "Move stack"
+    moveStack.accessibilityLabel = EmeraldLabels.text("Move stack")
     moveStack.addAction(UIAction { [weak self] _ in self?.request(.move) }, for: .touchUpInside)
     inventory.addSubview(moveStack)
     close.tintColor = vanilla
-    close.accessibilityLabel = "Close bag"
+    close.accessibilityLabel = EmeraldLabels.text("Close bag")
     close.addAction(UIAction { [weak self] _ in self?.request(.back) }, for: .touchUpInside)
     for (i, tab) in tabs.enumerated() {
       tab.accessibilityLabel = titles[i]
@@ -556,7 +556,7 @@ final class BagHUD: UIView {
       let button = up ? earlier : later
       button.tintColor = gold
       button.setImage(UIImage(systemName: up ? "chevron.up" : "chevron.down"), for: .normal)
-      button.accessibilityLabel = up ? "Previous items" : "More items"
+      button.accessibilityLabel = EmeraldLabels.text(up ? "Previous items" : "More items")
       button.addAction(
         UIAction { [weak self] _ in
           guard let self, let page else { return }
@@ -701,7 +701,7 @@ final class BagHUD: UIView {
     prompt.clear()
     moveStack.isHidden = !next.canMove
     close.isHidden = next.blending
-    close.accessibilityLabel = next.moving ? "Cancel move" : "Close bag"
+    close.accessibilityLabel = EmeraldLabels.text(next.moving ? "Cancel move" : "Close bag")
     header.text =
       next.pyramid != PyramidNone
       ? (next.moving ? "MOVE STACK" : "PYRAMID BAG")
@@ -762,10 +762,10 @@ final class BagHUD: UIView {
       }
       let blocked = next.blocked(i)
       button.configure(title: action.0, symbol: blocked ? "lock.fill" : action.1,
-                       selected: next.selected == i)
+                       selected: next.selected == i, localize: true)
       button.isEnabled = !blocked
       button.alpha = blocked ? 0.55 : 1
-      button.accessibilityHint = blocked ? "You can’t catch a trainer’s Pokémon." : nil
+      button.accessibilityHint = blocked ? EmeraldLabels.text("You can’t catch a trainer’s Pokémon.") : nil
     }
     setNeedsLayout()
     layoutIfNeeded()

@@ -287,7 +287,7 @@ private final class Command: UIButton {
     line.backgroundColor = ink(0xffffff, 0.38)
   }
   required init?(coder: NSCoder) { fatalError() }
-  func set(_ text: String, _ pp: String? = nil, safariIndex: Int? = nil) {
+  func set(_ text: String, _ pp: String? = nil, safariIndex: Int? = nil, localize: Bool = false) {
     main = safariIndex == 0 || text == "Fight"
     secondary = safariIndex.map { $0 > 0 } ?? ["Bag", "Pokémon", "Run"].contains(text)
     let hot = main || ["Yes", "Pound", "Scratch", "Tackle"].contains(text)
@@ -298,10 +298,11 @@ private final class Command: UIButton {
     name.font = actionFont(main ? 55 : secondary ? 24 : 26)
     name.textColor = ink(0xfffcf2)
     detail.textColor = ink(0xffdf91)
-    name.text = (text == "Continue" ? "Continue  ›" : text).uppercased()
+    let label = localize ? EmeraldLabels.text(text) : text
+    name.text = (text == "Continue" ? label + "  ›" : label).uppercased()
     detail.text = pp
     accessibilityIdentifier = text
-    accessibilityLabel = text
+    accessibilityLabel = label
     accessibilityValue = pp
     setNeedsLayout()
   }
@@ -643,12 +644,12 @@ final class EncounterHUD: UIView {
       let action = bag.actionCount > 0
       let item = Duel.text(bag.label).capitalized
       title.text = action ? Duel.text(bag.detail).replacingOccurrences(of: "\n", with: " ") :
-        (bag.pocket == 1 ? "Poké Balls" : "Items")
+        EmeraldLabels.text(bag.pocket == 1 ? "Poké Balls" : "Items")
       options = action ? ["Use", "Cancel"] : [item, Duel.text(bag.close).capitalized]
     } else if !hidden {
       switch e.mode {
       case 1:
-        title.text = "Choose a partner"
+        title.text = EmeraldLabels.text("Choose a partner")
         options = e.partners
       case 2:
         title.text = "Choose \(e.name)?"
@@ -660,7 +661,7 @@ final class EncounterHUD: UIView {
           : e.duel.page
         options = safari?.actions ?? ["Fight", "Bag", "Pokémon", "Run"]
       case 5:
-        title.text = "Choose a move"
+        title.text = EmeraldLabels.text("Choose a move")
         if e.duel.active {
           options = e.duel.moves.map { $0.name }
         } else {
@@ -686,17 +687,20 @@ final class EncounterHUD: UIView {
         let pp = e.mode == 5 && e.duel.active ? e.duel.moves[i].pp : (i == 0 ? a.pp1 : a.pp2)
         let quantity = bag.map { i == 0 && $0.actionCount == 0 ? "× \($0.quantity)" : "" }
         if palace, e.mode == 4, i == 0 {
-          k.set(options[i], "Auto move")
+          k.set(options[i], EmeraldLabels.text("Auto move"), localize: true)
         } else if let safari, e.mode == 4 {
           k.set(options[i], i == 0 ? "× \(safari.balls)" : nil, safariIndex: i)
         } else {
-          k.set(options[i], e.mode == 5 ? "\(pp) PP" : (quantity == "" ? nil : quantity))
+          // Never translate a partner, item or move by matching its name.
+          let command = bag.map { $0.actionCount > 0 } ?? (e.mode != 1 && e.mode != 5)
+          k.set(options[i], e.mode == 5 ? "\(pp) PP" : (quantity == "" ? nil : quantity),
+                localize: command)
         }
         let movable =
           e.mode == 5 && e.duel.active && !demonstrate
           && e.duel.reorderFrom == nil && options.count > 1
         k.reorder.isEnabled = movable
-        k.accessibilityHint = movable ? "Touch and hold to reorder" : nil
+        k.accessibilityHint = movable ? EmeraldLabels.text("Touch and hold to reorder") : nil
         if e.mode == 5 && e.duel.reorderFrom != nil { k.demonstrate(i == Int(e.cursor)) }
         k.isUserInteractionEnabled = !demonstrate
         k.accessibilityTraits = demonstrate ? [.staticText] : [.button]

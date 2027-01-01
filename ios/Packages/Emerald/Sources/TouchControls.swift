@@ -86,10 +86,10 @@ final class TouchControls: UIView {
   let pad = UIView()  // The stick's home, for assistive technology and tests
   private let stick = TouchStick()
   private let deed = TouchTag()
-  private let menu = TouchMark(.menu, id: "Menu", label: "Menu")
-  private let item = TouchMark(.menu, id: "Registered item", label: "Registered item")
-  private let shelf = TouchMark(.cartridge, id: "Library", label: "Game library", quiet: true)
-  private let original = TouchMark(.word("GBA"), id: "GBA", label: "Original screen", quiet: true)
+  private let menu = TouchMark(.menu, id: "Menu", label: EmeraldLabels.text("Menu"))
+  private let item = TouchMark(.menu, id: "Registered item", label: EmeraldLabels.text("Registered item"))
+  private let shelf = TouchMark(.cartridge, id: "Library", label: EmeraldLabels.text("Game library"), quiet: true)
+  private let original = TouchMark(.word("GBA"), id: "GBA", label: EmeraldLabels.text("Original screen"), quiet: true)
   var library: (() -> Void)?
   var flip: (() -> Void)?
   /// A tap which belongs to the open dialogue or menu, not to the world.
@@ -154,8 +154,8 @@ final class TouchControls: UIView {
     pad.isUserInteractionEnabled = false
     pad.isAccessibilityElement = true
     pad.accessibilityIdentifier = "Move"
-    pad.accessibilityLabel = "Move"
-    pad.accessibilityHint = "Drag to walk. Push further to run."
+    pad.accessibilityLabel = EmeraldLabels.text("Move")
+    pad.accessibilityHint = EmeraldLabels.text("Drag to walk. Push further to run.")
     pad.accessibilityTraits = .allowsDirectInteraction
     addSubview(pad)
     for view in [stick, deed, item, menu, shelf, original] { addSubview(view) }
@@ -169,13 +169,13 @@ final class TouchControls: UIView {
     item.addAction(UIAction { [weak self] _ in self?.pilot.tap(4) }, for: .primaryActionTriggered)
     shelf.addAction(UIAction { [weak self] _ in self?.library?() }, for: .primaryActionTriggered)
     original.addAction(UIAction { [weak self] _ in self?.flip?() }, for: .primaryActionTriggered)
-    pad.accessibilityCustomActions = zip([2, 1, 3, 4], ["north", "south", "west", "east"]).map { face, name in
-      UIAccessibilityCustomAction(name: "Step \(name)") { [weak self] _ in
+    pad.accessibilityCustomActions = zip([2, 1, 3, 4], ["Step north", "Step south", "Step west", "Step east"]).map { face, name in
+      UIAccessibilityCustomAction(name: EmeraldLabels.text(name)) { [weak self] _ in
         guard let self, let field, stage == .walking else { return false }
         pilot.step(face, at: field)
         return true
       }
-    } + [UIAccessibilityCustomAction(name: "Check ahead") { [weak self] _ in self?.check() ?? false }]
+    } + [UIAccessibilityCustomAction(name: EmeraldLabels.text("Check ahead")) { [weak self] _ in self?.check() ?? false }]
   }
   required init?(coder: NSCoder) { fatalError() }
 
@@ -341,7 +341,8 @@ final class TouchControls: UIView {
       let fresh = shown == nil || shown!.kind != offered.kind || shown!.object == -1 && offered.object != -1
       shown = offered
       guard fresh else { return }
-      deed.write(offered.object == -1 ? "Hop" : Self.title(offered.kind))
+      let action = offered.object == -1 ? "Hop" : Self.title(offered.kind)
+      deed.write(EmeraldLabels.text(action))
       place()
       deed.isHidden = false
       deed.alpha = 1

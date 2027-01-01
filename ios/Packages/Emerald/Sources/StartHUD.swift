@@ -45,17 +45,18 @@ final class StartRow: UIButton {
     case 10: item = ("Rest", "moon.zzz.fill")
     default: item = ("Exit", "arrow.uturn.backward")
     }
-    configure(title: item.0, symbol: item.1, selected: selected)
+    configure(title: item.0, symbol: item.1, selected: selected, localize: action != 4)
     if action == 4 {
       text.text = trainer
       accessibilityIdentifier = "Trainer card"
     }
   }
 
-  func configure(title: String, symbol: String, selected: Bool) {
-    text.text = title.uppercased()
+  func configure(title: String, symbol: String, selected: Bool, localize: Bool = false) {
+    let label = localize ? EmeraldLabels.text(title) : title
+    text.text = label.uppercased()
     accessibilityIdentifier = title
-    accessibilityLabel = title
+    accessibilityLabel = label
     accessibilityTraits = selected ? [.button, .selected] : .button
     glyph.image = UIImage(
       systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .bold))

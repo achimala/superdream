@@ -279,7 +279,7 @@ final class PairedBattle {
       .trimmingCharacters(in: .whitespaces)
     switch Int(f.menu) {
     case BattleActionCursor:
-      let titles = ["Fight", "Bag", "Pokémon", "Run"]
+      let titles = ["Fight", "Bag", "Pokémon", "Run"].map(EmeraldLabels.text)
       let icons = ["burst.fill", "backpack.fill", "arrow.triangle.2.circlepath", "figure.run"]
       var detail = f.flags == BattlePalaceDouble ? "Fight · Auto move" : ""
       // Review only the player's committed command, never expose AI choices.
@@ -309,7 +309,7 @@ final class PairedBattle {
         return Option(index: i, title: Duel.text(m.name).capitalized, detail: "\(m.pp)/\(m.maxPP) PP",
                       symbol: "", type: Int(m.type))
       }
-      var prompt = "Choose a move"
+      var prompt = EmeraldLabels.text("Choose a move")
       if f.reorder.active, let held = moves.first(where: { $0.index == Int(f.moveSlot) }) {
         prompt = "Swap \(held.title) with…"
       }
