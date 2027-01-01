@@ -3,6 +3,10 @@ import Foundation
 struct BagLine: Equatable {
   let name: String
   let stock: Int32
+  var item: Int32 = 0
+  var displayName: String {
+    item > 0 ? EmeraldNames.display(.item(item), original: name) : name
+  }
 }
 
 struct BagCandidate: Equatable {
@@ -205,14 +209,14 @@ final class BagMenu {
       rows = old.rows
     } else {
       for index in 0..<state.visible {
-        var qty: Int32 = 0
-        guard bagEntryRead(state.first + index, &buffer, &qty) else {
+        var qty: Int32 = 0, item: Int32 = 0
+        guard bagEntryWithID(state.first + index, &buffer, &qty, &item) else {
           page?.ready = false
           misses += 1
           if misses > 3 { reset() }
           return
         }
-        rows.append(BagLine(name: String(cString: buffer), stock: qty))
+        rows.append(BagLine(name: String(cString: buffer), stock: qty, item: item))
       }
     }
     misses = 0

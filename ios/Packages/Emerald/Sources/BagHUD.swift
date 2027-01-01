@@ -38,11 +38,11 @@ private final class BagRow: UIControl {
   required init?(coder: NSCoder) { fatalError() }
 
   func set(_ row: BagLine, focused: Bool) {
-    accessibilityLabel = row.name
+    accessibilityLabel = row.displayName
     accessibilityIdentifier = row.name
     accessibilityTraits = focused ? [.selected, .button] : .button
     accessibilityValue = row.stock > 0 ? String(row.stock) : nil
-    title.text = row.name
+    title.text = row.displayName
     units.text = row.stock > 0 ? "× \(row.stock)" : nil
     mark.isHidden = !focused
   }

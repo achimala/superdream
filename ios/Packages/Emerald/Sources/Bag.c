@@ -808,6 +808,13 @@ static int currentID(const GameReadPort *c, int pocket, int index) {
 }
 
 bool bagEntryRead(int index, char label[72], int *quantity) {
+    int item;
+    return bagEntryWithID(index, label, quantity, &item);
+}
+
+bool bagEntryWithID(int index, char label[72], int *quantity, int *item) {
+    if (!item) return false;
+    *item = 0;
     BagMenuState state;
     uint8_t options[6];
     if (!label || !quantity || !bagMenuRead(&state, options) || index < state.first ||
@@ -829,6 +836,11 @@ bool bagEntryRead(int index, char label[72], int *quantity) {
       return name == p + 0x87c + 24 * index &&
              (index == state.count - 1 || pyramidItem(c, index, quantity)) &&
              menuText(c, name, 24, label, 72);
+    }
+    // Preserve composite TM/HM and numbered berry labels, plus the closing row.
+    if (index < state.count - 1 && state.pocket != 2 && state.pocket != 3) {
+      int id = currentID(c, state.pocket, index);
+      if (id > 0) *item = id;
     }
     if (state.entry != BagPublished) {
       *quantity = 0;
