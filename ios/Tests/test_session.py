@@ -225,6 +225,46 @@ class Session(unittest.TestCase):
                 self.assertEqual(self.counter, before + 1)
                 self.assertEqual(self.play("close"), "")
 
+    def states(self):
+        return sorted(p.name for p in (self.storage / "States").rglob("*.state"))
+
+    def test_save_state_returns_to_its_moment(self):
+        # Save at 0, play on to 2, then load. The next press counts from 0 again.
+        self.play("60", "press", "60", "state-save", "press", "press", "60", "close")
+        self.assertEqual(self.counter, 2)
+        self.play("60", "state-load:1", "60", "press", "60", "close")
+        self.assertEqual(self.counter, 1)
+
+    def test_saving_never_replaces_an_older_state(self):
+        self.play("60", "press", "60", "state-save", "press", "60", "state-save", "close")
+        self.assertEqual(self.states(), ["slot-1.state", "slot-2.state"])
+        self.play("state-delete:1", "state-save", "close")
+        self.assertEqual(self.states(), ["slot-2.state", "slot-3.state"])
+        self.play("60", "state-load:2", "60", "press", "60", "close")
+        self.assertEqual(self.counter, 2)
+
+    def test_damaged_save_state_is_rejected(self):
+        self.play("60", "press", "60", "state-save", "close")
+        (state,) = (self.storage / "States").rglob("*.state")
+        raw = bytearray(state.read_bytes())
+        raw[0] ^= 0xFF
+        state.write_bytes(raw)
+        run = subprocess.run(
+            ["xcrun", "simctl", "spawn", self.device, self.work / "check"]
+            + [self.storage, self.rom, "60", "state-load:1", "close"],
+            text=True,
+            capture_output=True,
+            timeout=120,
+        )
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("damaged", run.stderr.lower())
+
+    def test_fast_forward_speed_and_mute_transitions(self):
+        self.play(
+            "60", "speed:2", "press", "60", "speed-mute:4", "press", "60", "speed:1", "press", "60", "close"
+        )
+        self.assertEqual(self.counter, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

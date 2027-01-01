@@ -45,7 +45,25 @@ import Foundation
         try data.write(to: resume, options: .atomic)
       case "close": try session.close()
       case "crash": _exit(0)
-      default: for _ in 0..<(Int(step) ?? 0) { session.step(0) }
+      default:
+        if step == "state-save" {
+          let store = try SaveStateStore(directory: root, slotKey: item.id)
+          let data = try session.captureState()
+          try store.save(data, thumbnail: nil)
+        } else if step.hasPrefix("state-load:"), let slot = Int(step.dropFirst("state-load:".count)) {
+          let store = try SaveStateStore(directory: root, slotKey: item.id)
+          let data = try store.load(slot: slot)
+          try session.restoreState(data)
+        } else if step.hasPrefix("state-delete:"), let slot = Int(step.dropFirst("state-delete:".count)) {
+          let store = try SaveStateStore(directory: root, slotKey: item.id)
+          try store.delete(slot: slot)
+        } else if step.hasPrefix("speed-mute:"), let rate = Int(step.dropFirst("speed-mute:".count)) {
+          session.setSpeed(rate, mute: true)
+        } else if step.hasPrefix("speed:"), let rate = Int(step.dropFirst("speed:".count)) {
+          session.setSpeed(rate, mute: false)
+        } else {
+          for _ in 0..<(Int(step) ?? 0) { session.step(0) }
+        }
       }
     }
   }

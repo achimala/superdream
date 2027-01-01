@@ -36,6 +36,13 @@ public enum GameAudioSession {
   private var link: CADisplayLink?
   private var next: Double = 0
   private let engine = AVAudioEngine()
+  #if CONSOLE_MODULE
+    var fastForward = false { didSet { applySpeed() } }
+    private var undoSnapshot: Data?
+    /// The pause menu is open. Returning to the app must not start the game behind it.
+    var held = false
+    var canUndoLoad: Bool { undoSnapshot != nil }
+  #endif
   #if !CONSOLE_MODULE
     @Published var mode = Mode.video
     @Published private(set) var panel: StagePanel?
@@ -70,9 +77,39 @@ public enum GameAudioSession {
     }
   }
 
+  #if CONSOLE_MODULE
+    func applySpeed() {
+      let prefs = PlayPreferences.shared
+      session.setSpeed(fastForward ? prefs.fastForwardRate : 1, mute: prefs.muteFastForward)
+    }
+
+    var frame: GameFrame? {
+      GameFrame(session.display, width: session.width, height: session.height)
+    }
+
+    func restoreSnapshot(_ data: Data) throws {
+      undoSnapshot = try? session.captureState()
+      try session.restoreState(data)
+      renderCurrentFrame()
+    }
+
+    func undoLastLoad() throws {
+      guard let previous = undoSnapshot else { return }
+      try session.restoreState(previous)
+      undoSnapshot = nil
+      renderCurrentFrame()
+    }
+  #endif
+
   func resume() {
+    #if CONSOLE_MODULE
+      guard !held else { return }
+    #endif
     guard link == nil else { return }
     next = 0
+    #if CONSOLE_MODULE
+      applySpeed()
+    #endif
     do {
       try GameAudioSession.activate()
       try engine.start()
@@ -89,23 +126,18 @@ public enum GameAudioSession {
     keys = 0
     taps = 0
     engine.stop()
+    #if CONSOLE_MODULE
+      session.setSpeed(1, mute: false)
+    #endif
   }
 
-  @objc private func draw(_ display: CADisplayLink) {
-    let time = display.targetTimestamp
-    if time < next { return }
-    if time - next > 0.05 { next = time }
-    repeat {
-      var input = keys | taps
-      #if DEBUG && targetEnvironment(simulator)
-        if let sample = tape.popLast() { input = sample & 1023 }
-      #endif
-      session.step(input)
-      taps = 0
-      next += 1 / session.rate
-    } while next <= time
-    let pixels = session.display
+  func renderCurrentFrame() {
+    var pixels = session.display
     #if CONSOLE_MODULE
+      let prefs = PlayPreferences.shared
+      if prefs.activeOverlay.look.monochromeDMG {
+        pixels = RetroOverlay.applyDMGPalette(to: pixels, intensity: prefs.overlayIntensity)
+      }
       pixels.withUnsafeBytes {
         shell?.illuminate($0.baseAddress, width: session.width, height: session.height)
       }
@@ -119,6 +151,32 @@ public enum GameAudioSession {
     {
       screen.image = UIImage(cgImage: frame)
     }
+  }
+
+  @objc private func draw(_ display: CADisplayLink) {
+    let time = display.targetTimestamp
+    if time < next { return }
+    if time - next > 0.05 { next = time }
+    #if CONSOLE_MODULE
+      let speed = fastForward ? PlayPreferences.shared.fastForwardRate : 1
+    #else
+      let speed = 1
+    #endif
+    let stepInterval = 1 / (session.rate * Double(speed))
+    let maxSteps = speed * 2
+    var steps = 0
+    repeat {
+      var input = keys | taps
+      #if DEBUG && targetEnvironment(simulator)
+        if let sample = tape.popLast() { input = sample & 1023 }
+      #endif
+      session.step(input)
+      taps = 0
+      next += stepInterval
+      steps += 1
+    } while next <= time && steps < maxSteps
+    if steps >= maxSteps { next = time + stepInterval }
+    renderCurrentFrame()
     #if !CONSOLE_MODULE
       let current: Mode =
         !session.instances.isEmpty ? .stage : session.field != nil ? .landscape : .video
@@ -391,9 +449,14 @@ public enum GameAudioSession {
     final class Hardware: UIView {
       private let console: Console
       private let deck = DeckShell(), controls = UIView()
+      private let overlayView = RetroOverlayView()
+      private let playKeys = PlayKeys()
       private let cross = DeckCross(), adaptiveCross = DeckCross()
       private let plastic = VioletPlastic(), pad = VioletPlastic(key: "pad")
       private let haptic = UIImpactFeedbackGenerator(style: .light)
+      private var prefsObserver: NSObjectProtocol?
+      private var lastDivision: CGRect?
+      private var lastInsets = UIEdgeInsets.zero
       private final class DeckButton: UIButton {
         let face = UIImageView()
         let cap: VioletPlastic
@@ -431,14 +494,21 @@ public enum GameAudioSession {
         super.init(frame: .zero)
         backgroundColor = .black
         clipsToBounds = true
+        if #available(iOS 27.1, *) {
+          addInteraction(UIHingeInteraction { [weak self] _, _ in self?.setNeedsLayout() })
+        }
         addSubview(plastic)
         addSubview(console.screen)
+        overlayView.sourceSize = CGSize(width: console.session.width, height: console.session.height)
+        overlayView.paletteApplied = true
+        addSubview(overlayView)
         addSubview(deck)
         console.shell = deck
         addSubview(controls)
         controls.addSubview(cross)
         controls.addSubview(adaptiveCross)
         adaptiveCross.addSubview(pad)
+        addSubview(playKeys)
         console.screen.accessibilityLabel = "Original display"
         console.screen.isAccessibilityElement = true
         cross.changed = { [weak console] v in
@@ -469,6 +539,22 @@ public enum GameAudioSession {
           buttons[name] = button
           controls.addSubview(button)
         }
+        playKeys.toggleSpeed = { [weak self] in
+          guard let self else { return }
+          console.fastForward.toggle()
+          syncPreferences()
+        }
+        playKeys.chooseSpeed = { [weak self] rate in
+          self?.console.fastForward = true
+          PlayPreferences.shared.fastForwardRate = rate
+        }
+        playKeys.pause = { [weak self] in self?.pause() }
+        prefsObserver = NotificationCenter.default.addObserver(
+          forName: PlayPreferences.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated { self?.syncPreferences() }
+        }
+        syncPreferences()
         deck.failed = { [weak self] in
           guard let self, let requested else { return }
           failed.insert(requested)
@@ -477,6 +563,44 @@ public enum GameAudioSession {
         deck.ready = { [weak self] in self?.refresh() }
       }
       required init?(coder: NSCoder) { fatalError() }
+
+      deinit {
+        if let prefsObserver { NotificationCenter.default.removeObserver(prefsObserver) }
+      }
+
+      private func syncPreferences() {
+        let prefs = PlayPreferences.shared
+        overlayView.overlay = prefs.activeOverlay
+        overlayView.intensity = CGFloat(prefs.overlayIntensity)
+        playKeys.show(speed: console.fastForward ? prefs.fastForwardRate : nil)
+        console.applySpeed()
+        console.renderCurrentFrame()
+      }
+
+      private func pause() {
+        var presenter = window?.rootViewController
+        while let next = presenter?.presentedViewController { presenter = next }
+        guard let presenter, !(presenter is PauseMenu) else { return }
+        release()
+        console.pause()
+        console.held = true
+        let console = console
+        let actions = PauseActions(
+          slotKey: console.session.id, frame: console.frame, canUndoLoad: console.canUndoLoad,
+          looks: .recolored,
+          capture: { try console.session.captureState() },
+          restore: { try console.restoreSnapshot($0) },
+          undoLoad: { try console.undoLastLoad() },
+          resume: { [weak self] in
+            console.held = false
+            self?.syncPreferences()
+            console.resume()
+          })
+        let menu = PauseMenu(actions)
+        presenter.present(menu, animated: true)
+        // UIKit can turn a presentation down. Never leave the game paused behind nothing.
+        if menu.presentingViewController == nil { actions.resume() }
+      }
 
       private func refresh() {
         previous = nil
@@ -516,10 +640,12 @@ public enum GameAudioSession {
         let geometry = Geometry(bounds: bounds, safe: safe, division: division)
         guard previous != geometry else { return }
         previous = geometry
+        lastDivision = division
         let ratio = CGFloat(console.session.width) / CGFloat(console.session.height)
         let insets = UIEdgeInsets(
           top: safe.minY, left: safe.minX, bottom: bounds.maxY - safe.maxY,
           right: bounds.maxX - safe.maxX)
+        lastInsets = insets
         if let plan = DeckPlan(bounds, safe: insets, division: division),
           !failed.contains(plan.name), plan.form.patches["no-flip"] != nil,
           let layout = ClassicLayout(plan: plan, ratio: ratio)
@@ -531,9 +657,11 @@ public enum GameAudioSession {
             // so it never jumps between two different layouts during loading.
             if !controls.isHidden { release() }
             controls.isHidden = true
+            playKeys.isHidden = true
             deck.isHidden = true
             plastic.isHidden = true
             console.screen.frame = layout.picture
+            overlayView.frame = layout.picture
             return
           }
           if deck.photos["no-flip"] != nil {
@@ -549,11 +677,13 @@ public enum GameAudioSession {
         let input = photo ? cross : adaptiveCross
         if input.isHidden { release() }
         controls.isHidden = false
+        playKeys.isHidden = false
         cross.isHidden = !photo
         adaptiveCross.isHidden = photo
         deck.isHidden = !photo
         plastic.isHidden = photo
         console.screen.frame = layout.picture
+        overlayView.frame = layout.picture
         controls.frame = layout.deck ?? bounds
         // DeckCross's pressed plates are local to the photographed case.
         input.frame = layout.keys["pad"]!
@@ -568,8 +698,10 @@ public enum GameAudioSession {
           pad.bounds = input.bounds
           pad.center = CGPoint(x: input.bounds.midX, y: input.bounds.midY)
         }
+        var keyFrames = [String: CGRect]()
         for (id, button) in buttons {
           button.frame = layout.keys[id]!
+          keyFrames[id] = convert(button.frame, from: controls)
           button.cap.isHidden = photo
           if let plan, let plate = deck.plate(id, plan) {
             button.face.image = UIImage(cgImage: plate.image)
@@ -580,6 +712,11 @@ public enum GameAudioSession {
             button.cap.center = CGPoint(x: button.bounds.midX, y: button.bounds.midY)
           }
         }
+        keyFrames["pad"] = convert(input.frame, from: controls)
+        playKeys.frame = bounds
+        playKeys.arrange(
+          safe: lastInsets, screen: layout.picture, division: lastDivision, keys: keyFrames,
+          plan: plan, shell: deck)
       }
     }
   }

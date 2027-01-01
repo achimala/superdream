@@ -56,6 +56,16 @@ final class Controls: UIView {
   private(set) var plan: DeckPlan?
   private var moulded: Bool { plan != nil }
   private var keys = [String: ControlKey]()
+  var keyFramesInSuperview: [String: CGRect] {
+    var result = [String: CGRect]()
+    for (name, key) in keys where !key.isHidden {
+      let id = name == "GBA" ? "flip" : name.lowercased()
+      result[id] = convert(key.frame, to: superview)
+    }
+    if !cross.isHidden { result["pad"] = convert(cross.frame, to: superview) }
+    else if !stick.isHidden { result["pad"] = convert(stick.frame, to: superview) }
+    return result
+  }
   private let order = ["A", "B", "Select", "Start", "R", "L", "GBA", "Library"]
   private var held = [UITouch: Hold]()
   private(set) var deckAvailable = true
@@ -86,6 +96,7 @@ final class Controls: UIView {
     shell.ready = { [weak self] in
       guard let self, let plan, plan.name == shell.name else { return }
       seat(plan)
+      superview?.setNeedsLayout()
     }
     shell.failed = { [weak self] in
       self?.deckAvailable = false

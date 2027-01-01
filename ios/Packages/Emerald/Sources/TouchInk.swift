@@ -195,9 +195,9 @@ final class TouchTag: UIControl {
   }
 }
 
-/// Menu, registered item, library and the original picture.
+/// Menu, registered item, library, pause, fast forward and the original picture.
 final class TouchMark: UIControl {
-  enum Glyph { case menu, cartridge, word(String), pixels(CGImage) }
+  enum Glyph { case menu, cartridge, pause, speed(Int), word(String), pixels(CGImage) }
   var glyph: Glyph { didSet { setNeedsDisplay() } }
   var changed: ((Bool) -> Void)?
   private var down = false { didSet { if oldValue != down { setNeedsDisplay() } } }
@@ -241,15 +241,33 @@ final class TouchMark: UIControl {
     sendActions(for: .primaryActionTriggered)
     return true
   }
+  /// Further choices for a mark that is held.
+  var choices: (() -> UIMenu)? { didSet { isContextMenuInteractionEnabled = choices != nil } }
+  override func contextMenuInteraction(
+    _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+  ) -> UIContextMenuConfiguration? {
+    guard let choices else { return nil }
+    return UIContextMenuConfiguration(actionProvider: { _ in choices() })
+  }
 
   override func draw(_ rect: CGRect) {
     guard let c = UIGraphicsGetCurrentContext() else { return }
     let solid: CGFloat = UIAccessibility.isDarkerSystemColorsEnabled ? 0.96 : quiet ? 0.42 : 0.66
+    let activeSpeed: Bool = {
+      if case .speed(let rate) = glyph { return rate > 1 }
+      return false
+    }()
     c.addPath(TouchInk.dab(bounds.insetBy(dx: 1, dy: 1)))
-    c.setFillColor((down ? TouchInk.crimson : TouchInk.ink.withAlphaComponent(solid)).cgColor)
+    if down {
+      c.setFillColor(TouchInk.crimson.cgColor)
+    } else if activeSpeed {
+      c.setFillColor(TouchInk.saffron.cgColor)
+    } else {
+      c.setFillColor(TouchInk.ink.withAlphaComponent(solid).cgColor)
+    }
     c.fillPath()
     let mid = CGPoint(x: bounds.midX, y: bounds.midY)
-    c.setFillColor(TouchInk.chalk.cgColor)
+    c.setFillColor((activeSpeed && !down ? TouchInk.ink : TouchInk.chalk).cgColor)
     switch glyph {
     case .menu:
       for i in 0..<3 {
@@ -282,6 +300,36 @@ final class TouchMark: UIControl {
       c.addPath(shell)
       c.fillPath(using: .evenOdd)
       c.restoreGState()
+    case .pause:
+      // Two strokes with the slant of the cartridge mark.
+      c.saveGState()
+      c.translateBy(x: mid.x, y: mid.y)
+      c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.14, d: 1, tx: 0, ty: 0))
+      c.fill([CGRect(x: -6, y: -6.5, width: 4.2, height: 13), CGRect(x: 1.8, y: -6.5, width: 4.2, height: 13)])
+      c.restoreGState()
+    case .speed(let rate):
+      if rate > 1 {
+        let color = down ? TouchInk.chalk : TouchInk.ink
+        let line = NSAttributedString(
+          string: "\(rate)×", attributes: [.font: TouchInk.lettering(14), .foregroundColor: color])
+        let size = line.size()
+        line.draw(at: CGPoint(x: mid.x - size.width / 2 - 0.5, y: mid.y - size.height / 2))
+      } else {
+        c.saveGState()
+        c.translateBy(x: mid.x, y: mid.y)
+        c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.14, d: 1, tx: 0, ty: 0))
+        for offset: CGFloat in [-4.8, 3.2] {
+          let tri = CGMutablePath()
+          tri.addLines(between: [
+            CGPoint(x: offset - 3.6, y: -5.8), CGPoint(x: offset + 4.4, y: 0),
+            CGPoint(x: offset - 3.6, y: 5.8),
+          ])
+          tri.closeSubpath()
+          c.addPath(tri)
+          c.fillPath()
+        }
+        c.restoreGState()
+      }
     case .word(let text):
       let line = NSAttributedString(
         string: text, attributes: [.font: TouchInk.lettering(14), .foregroundColor: TouchInk.chalk])

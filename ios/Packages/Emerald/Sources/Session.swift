@@ -263,6 +263,29 @@ final class Session {
       throw Failure.checkpoint
     }
   }
+  func captureState() throws -> Data {
+    var data = Data(count: size)
+    guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else {
+      throw Failure.checkpoint
+    }
+    return data
+  }
+  func restoreLiveState(_ data: Data, enhancement: Enhancement?) throws {
+    guard data.count == size, data.withUnsafeBytes({ gameRestore($0.baseAddress, data.count) }) else {
+      throw Failure.checkpoint
+    }
+    pad = Pad()
+    dialogue.reset()
+    clock.reset()
+    panels.reset()
+    pair.reset()
+    opening.reset()
+    gameClearAudio()
+    profile = enhancement?.makeProfile()
+    gameStep(0)
+    profile?.sample()
+    if profile is EmeraldProfile { opening.sample(); clock.sample() }
+  }
   func suspend() throws {
     pad = Pad()
     dialogue.reset()

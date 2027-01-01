@@ -16,9 +16,22 @@ enum { Capacity = 8192 };
 static int16_t pcm[2][Capacity];
 static atomic_uint produced, consumed;
 static bool primed;
+static int audioSpeed = 1;
+static bool audioMuteFast = false;
 void gameClearAudio(void){
     produced=consumed=0;
     primed=false;
+}
+void gameSetSpeed(int speed, bool mute){
+    int clamped = speed < 1 ? 1 : (speed > 4 ? 4 : speed);
+    audioMuteFast = mute;
+    if (core && clamped != audioSpeed) {
+        double clock = (double)core->frequency(core) * (double)clamped;
+        for (int i = 0; i < 2; i++) {
+            blip_set_rates(core->getAudioChannel(core, i), clock, 48000.0);
+        }
+    }
+    audioSpeed = clamped;
 }
 void gameAudio(float *left,float *right,uint32_t frames){
     unsigned read=atomic_load_explicit(&consumed,memory_order_relaxed);
@@ -53,6 +66,8 @@ static void collectAudio(void) {
       count = 4096;
     blip_read_samples(l, temp[0], count, 0);
     blip_read_samples(r, temp[1], count, 0);
+    if (audioSpeed > 1 && audioMuteFast)
+      continue;
     // Keep latency bounded if the audio device is interrupted.
     if (used + count > 4096)
       continue;
@@ -70,6 +85,8 @@ int gameWidth(void){return width;}
 int gameHeight(void){return height;}
 double gameRate(void){return (double)core->frequency(core)/core->frameCycles(core);}
 void gameClose(void){
+    audioSpeed = 1;
+    audioMuteFast = false;
     if(!core)return;
     releaseImage();
     mCoreConfigDeinit(&core->config);
@@ -100,6 +117,8 @@ int gameBoot(const char *rom,const char *save){
     core->setVideoBuffer(core,video,width);
     core->reset(core);
     gameClearAudio();
+    audioSpeed = 1;
+    audioMuteFast = false;
     core->setAudioBufferSize(core,4096);
     for(int i=0;i<2;i++)blip_set_rates(core->getAudioChannel(core,i),core->frequency(core),48000);
     // GB selects its model during reset, which can turn off the SGB border.
@@ -108,7 +127,13 @@ int gameBoot(const char *rom,const char *save){
     return (int)core->stateSize(core);
 }
 bool gameRestore(const void *data,size_t length){
-    return length==core->stateSize(core)&&core->loadState(core,data);
+    if (!core || length != core->stateSize(core)) return false;
+    if (!core->loadState(core, data)) return false;
+    double clock = (double)core->frequency(core) * (double)audioSpeed;
+    for (int i = 0; i < 2; i++) {
+        blip_set_rates(core->getAudioChannel(core, i), clock, 48000.0);
+    }
+    return true;
 }
 bool gameSave(void *data){return core->saveState(core,data);}
 void gameStep(int buttons) {

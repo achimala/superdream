@@ -769,18 +769,16 @@ final class Renderer {
   private let shaders: FieldShaders
   private let brush: Grove.Brush?
   private var wind: Wind?, life: Life
-  #if targetEnvironment(macCatalyst)
-    /// A checkpoint is independent of the previous camera, weather and
-    /// motion. In particular it must never dissolve in from a distant map.
-    func resetForCheckpoint() {
-      horizon = Horizon()
-      company = Company()
-      wind = Wind(gpu.queue.device, gpu.library)
-      life = Life(gpu.queue.device)
-      needsShadow = true
-      stillFor = nil
-    }
-  #endif
+  /// A checkpoint is independent of the previous camera, weather and
+  /// motion. In particular it must never dissolve in from a distant map.
+  func resetForCheckpoint() {
+    horizon = Horizon()
+    company = Company()
+    wind = Wind(gpu.queue.device, gpu.library)
+    life = Life(gpu.queue.device)
+    needsShadow = true
+    stillFor = nil
+  }
   private var meadows = [(grove: Grove, offset: V2)](), airy = false
   private let diveLens: MTLRenderPipelineState
   private var focusBand: V2?, focusAmount: Float = 0, focusBattle = false
