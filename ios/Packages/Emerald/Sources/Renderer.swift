@@ -731,11 +731,15 @@ final class Renderer {
   /// Doubles have their own reader and camera below.
   func movingBattle(_ game: Session) -> Encounter? {
     guard let event = (game.profile as? EmeraldProfile)?.encounter,
-      event.inBattle, event.take == nil, event.finish == nil, event.duel.capture == nil,
+      event.inBattle, event.take == nil, event.finish == nil,
       !game.pair.active, !transform.active, !UIAccessibility.isReduceMotionEnabled,
       case .town(_, let poses) = game.presentation
     else { return nil }
-    if let beat = event.shot {
+    if let capture = event.duel.capture {
+      // Only the player's throw has a continuous grip and flight path.
+      // Keep the shake sequence, Safari and scripted throws on their own clocks.
+      guard let swing = capture.swing, swing < 96 else { return nil }
+    } else if let beat = event.shot {
       guard !beat.collapse, poses[event.allySlot] != nil, poses[event.foeSlot] != nil
       else { return nil }
     } else {
@@ -1675,7 +1679,9 @@ final class Renderer {
       let weight =
         smooth(beat.age, 5, 91)
         * (1 - beat.resolve)
-      fy += (1 - fy) * 0.66 * weight
+      // Moving the command deck also changes the projection. Only a
+      // full-screen scripted scene needs to expand the viewport.
+      if event.take != nil { fy += (1 - fy) * 0.66 * weight }
       if event.take != nil, !transform.active { (fx, fy) = (fx > 0.55 ? 1 : fx, 1) }
     }
     let width = w * Double(fx)
@@ -2959,17 +2965,19 @@ extension Frame {
     } else if event.opponentOnly || event.sending {
       let lead =
         smooth(Float(event.entrance), 4, 140) * (1 - smooth(Float(event.releaseFrame), 0, 63))
-      let follow = smooth(event.throwTime, 23, 54)
-      let settle = smooth(event.throwTime, 43, 85)
+      // Start panning before release and let the ball trace the arc.
+      // A single turn carries the trainer framing into the command view.
+      let follow = smooth(event.throwTime, 16, 60)
+      let settle = smooth(event.throwTime, 42, 86)
       let wide = V3(10.91, 0.59, 14.43)
       let aim =
         ready + (wide - ready) * lead
-        + V3(1.66 * follow, 0.37 * sin(.pi * follow) - 0.38 * follow, 0)
+        + V3(1.66 * follow, 0.12 * sin(.pi * follow) - 0.30 * follow, 0)
       center = aim + (center - aim) * settle
-      let close = readySize + 0.05 * lead + 0.49 * sin(.pi * lead) + 0.27 * sin(.pi * follow)
+      let close = readySize + 0.05 * lead + 0.49 * sin(.pi * lead) + 0.16 * sin(.pi * follow)
       size = close + (size - close) * settle
       slope = 0.10 + 0.18 * lead + 0.36 * settle
-      theta = readyAngle * (1 - follow) - 0.62 * lead - 0.17 * settle
+      theta = readyAngle - 0.62 * lead - (readyAngle + 0.17) * smooth(event.throwTime, 17, 81)
     }
     event.composeBattle(poses, aspect: aspect, quiet: quiet, center: &center, theta: &theta,
       slope: &slope, roll: &roll, size: &size)
@@ -3088,21 +3096,15 @@ private struct BattleMotion {
         side: shot?.side, poses: poses, palettes: palettes, turf: turf)
     }
     guard let before = previous, before.matches(event, screen),
-      abs(before.lens.aspect - lens.aspect) < 0.1,
-      lens.tick - before.lens.tick == 1, t >= 0, t < 1
+      let result = lens.between(before.lens, fraction: t)
     else { return nil }
-    // Fighters and balls arrive or leave on their original frame. The
-    // trainer's grip and the ball move together on every refresh in between.
-    let ids =
-      shot == nil ? poses.keys.filter { before.poses[$0] != nil } : [before.ally, before.foe]
-    guard
-      Self.interpolate(
+    // Never blend skeletons across a skipped tick or an incompatible rig.
+    // interpolate validates every actor before touching the display copy.
+    if lens.tick - before.lens.tick == 1 {
+      let ids = shot == nil ? poses.keys.filter { before.poses[$0] != nil } : [before.ally, before.foe]
+      _ = Self.interpolate(
         ids, t, before.poses, before.palettes, &poses, &palettes, sending: shot == nil)
-    else { return nil }
-    var result = before.lens
-    result.aspect += (lens.aspect - result.aspect) * t
-    result.center += (lens.center - result.center) * t
-    result.values += (lens.values - result.values) * t
+    }
     return result
   }
 

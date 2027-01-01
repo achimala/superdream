@@ -392,7 +392,6 @@ extension Capture {
     let drop = offshore ? smooth(t, 76, 111) : smooth(t, 82, 113)
     let low = offshore ? Curve.glide(t, 157, 203) : smooth(t, 110, 190)
     let pressure = smooth(t, 150, 200)
-    let hit = sin(.pi * smooth(t, 37, 51))
     let e = breakAge
     // The cartridge pauses on the failed shake for 32 frames before
     // opening. Give the returning subject headroom during that held beat.
@@ -425,15 +424,15 @@ extension Capture {
     }
     zoom += (framing - zoom) * low
     zoom += (near - zoom) * widen
-    let orbit = Curve.glide(t, 45, 77)
-    var angle = -0.12 + 0.24 * flight - 0.53 * orbit + 0.22 * star
+    // Let the ball shake against a stationary horizon.
+    var angle: Float = -0.14
     var pitch = 0.32 + 0.17 * close - 0.23 * low + 0.10 * settle
     wallyPitch?.compose(t, aspect, &focus, &angle, &pitch, &zoom)
     center += (focus - center) * pan
     theta += (angle - theta) * pan
     slope += (pitch - slope) * pan
-    roll += pan * (0.056 * rise - 0.026 * hit)
-    size += (zoom * (1 - 0.045 * hit) - size) * pan
+    roll *= 1 - pan
+    size += (zoom - size) * pan
   }
 
   // Ball, trail, travelling light and the pressure on the turf all use

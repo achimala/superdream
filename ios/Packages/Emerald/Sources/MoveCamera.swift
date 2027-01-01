@@ -9,15 +9,50 @@ struct BattleLens {
   var center: SIMD3<Float>
   var values: SIMD4<Float>  // azimuth, incline, roll, half height
 
-  // `pace` above one is for bodies thrown faster than a calm move follows.
+  // Ease the rate-limited guide a second time. A sudden change in subject
+  // can move the guide at full speed, but the lens accelerates into the pan
+  // and coasts to a stop. The two stages never overshoot a stationary goal.
+  private(set) var guideCenter: SIMD3<Float>?
+  private(set) var guideValues: SIMD4<Float>?
+
   mutating func follow(_ previous: BattleLens, pace: Float = 1) {
-    let dt = Float(tick - previous.tick)
-    guard dt >= 0, dt <= 10, abs(aspect - previous.aspect) < 0.24 else { return }
-    let response = 1 - powf(0.68, dt * pace)
-    let radial = center - previous.center
-    center = previous.center + radial * min(response, 0.15 * dt * pace / max(0.001, length(radial)))
-    let limit = SIMD4<Float>(0.032, 0.024, 0.016, 0.061) * (dt * pace)
-    values = previous.values + simd_clamp((values - previous.values) * response, -limit, limit)
+    let ticks = tick - previous.tick
+    guard (0...10).contains(ticks), abs(aspect - previous.aspect) < 0.24 else { return }
+    guard ticks > 0 else { self = previous; return }
+    let response = 1 - powf(0.62, pace)
+    let limit = SIMD4<Float>(0.032, 0.024, 0.016, 0.061) * pace
+    let goal = center
+    var framing = values
+    var point = previous.guideCenter ?? previous.center
+    var guide = previous.guideValues ?? previous.values
+    let turn = framing.x - guide.x
+    framing.x = guide.x + atan2(sin(turn), cos(turn))
+    center = previous.center
+    values = previous.values
+    // Run once per cartridge tick, including when a display frame was missed.
+    for _ in 0..<ticks {
+      let delta = goal - point
+      point += delta * min(response, 0.15 * pace / max(0.001, length(delta)))
+      guide += simd_clamp((framing - guide) * response, -limit, limit)
+      center += (point - center) * response
+      values += (guide - values) * response
+    }
+    guideCenter = point
+    guideValues = guide
+  }
+
+  // Draw one cartridge tick behind the simulation, even when a refresh
+  // spans two ticks. A pose swap need not interrupt a continuous pan.
+  func between(_ before: BattleLens, fraction: Float) -> BattleLens? {
+    let gap = tick - before.tick
+    guard (1...3).contains(gap), abs(before.aspect - aspect) < 0.1,
+      fraction >= 0, fraction < 1 else { return nil }
+    let back = (1 - fraction) / Float(gap)
+    var result = self
+    result.aspect += (before.aspect - aspect) * back
+    result.center += (before.center - center) * back
+    result.values += (before.values - values) * back
+    return result
   }
 }
 
@@ -30,7 +65,11 @@ extension Encounter {
     // A tall opponent can cross the HP strip even before the send-out
     // bounce. Frame the neutral silhouette once, without chasing each
     // animated vertex. The lens damps changes on switches and reversals.
-    let shot = self.shot.flatMap { $0.move == .tailWhip ? nil : $0 }
+    let turn = duel.active && duel.lesson == nil && duel.safari == nil && duel.capture == nil
+      && take == nil && finish == nil && wallyIntro == nil
+    // Keep authored cameras for scripted scenes. For normal combat the
+    // action plays within one composition, including the handoff to menus.
+    let shot = turn ? nil : self.shot.flatMap { $0.move == .tailWhip ? nil : $0 }
     let crest = duel.costumes[foeSlot]?.pack.standingHeight ?? 0
     let headroom = min(1, max(0, crest - 1.73))
     let panorama = smooth(aspect, 0.78, 1.14)
@@ -47,7 +86,12 @@ extension Encounter {
       battleLens = nil
       return
     }
-    if trainerOpening && releaseFrame < 63 {
+    if turn {
+      let introduction: Float = releaseFrame == 0 ? 1 : sending ? 1 - smooth(throwTime, 26, 85) : 0
+      stage.composeTurn(aspect, introduction: introduction, headroom: headroom,
+        center: &center, theta: &theta, slope: &slope, size: &size)
+      roll = 0
+    } else if trainerOpening && releaseFrame < 63 {
       // Ease across the pitch while the trainer announces their lead.
       // The Go! line brings us back to the existing animated grip socket.
       let drift = smooth(Float(entrance), 0, 224)
@@ -1339,8 +1383,7 @@ extension Encounter {
       slope -= 0.030 * strain
       let punch = hit < 0 ? 0 : sin(.pi * smooth(hit, 0, 17))
       size *= 1 - 0.054 * punch
-      if !leer { roll += side * push * (0.046 - 0.084 * cross) + side * 0.023 * punch }
-      center.y += 0.028 * punch * sin(hit * 0.72)
+      if !leer { roll += side * push * (0.025 - 0.046 * cross) + side * 0.011 * punch }
       if beat.knockout && !beat.detonates {
         let late: Float = beat.move == .dragonRage ? 23 : 0
         let fade = smooth(hit, 21 + late, 53 + late * 0.6) * (1 - smooth(hit, 63 + late * 0.5, 89))
@@ -1348,7 +1391,7 @@ extension Encounter {
         size += (max(1.13, 1.37 / aspect) - size) * fade
       }
     }
-    if duel.active {
+    if duel.active && !turn {
       // The wide interface shifts the picture up for its command strip.
       // Leave room for the crown, especially on the lift out of the ball.
       let wide = smooth(aspect, 0.81, 1.23)
@@ -1383,20 +1426,25 @@ extension Encounter {
     }
     finish?.compose(aspect, &center, &theta, &slope, &roll, &size)
     duel.capture?.compose(aspect, &center, &theta, &slope, &roll, &size)
-    stage.compose(self, aspect: aspect, center: &center, theta: &theta, slope: &slope, size: &size)
+    if !turn {
+      stage.compose(self, aspect: aspect, center: &center, theta: &theta, slope: &slope, size: &size)
+    }
     // Hold both ends of the throw in one wide shot. Track the lane,
     // so the arc of the ball never pitches the horizon up and down.
     if let swing = duel.capture?.swing, swing < 96, poses[410] != nil {
       let stand = stage.place(V3(Capture.stand.x, 0, Capture.stand.y))
       let target = stage.place(V3(11.04, 0, 14.22))
-      let follow = Curve.glide(swing, 18, 84)
-      let weight = Curve.glide(swing, 0, 22) * (1 - Curve.glide(swing, 64, 96))
-      let goal = stand + (target - stand) * (0.24 + 0.76 * follow)
+      // Start tracking a little earlier on narrow screens so the
+      // approach and the flight do not reverse the pan at release.
+      let narrow = 1 - smooth(aspect, 0.69, 1)
+      let follow = Curve.glide(swing, 18 - 9 * narrow, 84)
+      let weight = Curve.glide(swing, 0, 22 + 7 * narrow) * (1 - Curve.glide(swing, 64, 96))
+      let goal = stand + (target - stand) * (0.24 + 0.76 * follow + 0.10 * narrow * (1 - follow))
       let tall = Capture.height(self.foe.species)
       center += (goal + V3(0, 1.05 + 0.48 * tall * follow, 0) - center) * weight
       let wide = max(1.88, max(3.05 / aspect, 0.94 * tall))
       size += (wide - size) * weight
-      theta += (0.16 - theta) * weight
+      theta += (-0.14 - theta) * weight
       slope += (0.20 - slope) * weight
       roll *= 1 - weight
     }
@@ -1550,7 +1598,9 @@ extension Encounter {
       }
       frameRecoil(&lens, shot, tall, panorama)
     }
-    var pace: Float = 1
+    // Give narrow screens a longer ease into the throw and back out of
+    // a capture. Keep the same filter across move and menu boundaries.
+    var pace: Float = (turn || duel.capture != nil) ? 0.48 + 0.14 * panorama : 1
     if let beat = shot, beat.move == .rollout, !beat.missed {
       // See the loose plates lift off the floor before the ball forms.
       // The rider rebounds while the receiver is still sliding. Open on

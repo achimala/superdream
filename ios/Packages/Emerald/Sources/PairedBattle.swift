@@ -472,12 +472,15 @@ final class PairedBattle {
     } else if !multiple && owner >= 0 {
       aim = Self.grid[owner] - V2(10, 15)
     }
-    pan += (aim - pan) * 0.105
-    wide += ((multiple ? 1 : 0) - wide) * 0.13
+    // A spread attack reports its hits one at a time. Never swing the
+    // formation from target to target as the individual bars update.
+    let selection = owner >= 0
+    pan += ((selection ? aim * 0.25 : .zero) - pan) * 0.046
+    wide += ((multiple ? 0.32 : 0) - wide) * 0.045
     // Reveal the gap under a vault along the camera axis. Keep the same
     // aperture and pivot, including as the cartridge hands off to the bar.
     let depth = fighters.indices.compactMap { effects.direction($0) }.map { abs($0.y) }.max() ?? 0
-    overhead += (smooth(depth, 0.77, 0.99) - overhead) * 0.067
+    overhead += (0.5 * smooth(depth, 0.77, 0.99) - overhead) * 0.045
     instances.removeAll(keepingCapacity: true)
     for i in fighters.indices {
       let actor = fighters[i], b = actor.live
