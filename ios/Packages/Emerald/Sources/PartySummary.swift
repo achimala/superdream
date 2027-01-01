@@ -19,7 +19,7 @@ final class PartySummary {
   private(set) var profile = PartyProfile()
   private(set) var moves = [PartyMove]()
   private var target: Request?
-  private var ready = false, neutral = false
+  private(set) var ready = false, neutral = false
   private var duration = 0
 
   func sample() {

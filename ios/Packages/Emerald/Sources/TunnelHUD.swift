@@ -116,6 +116,7 @@ import UIKit
 }
 
 final class TunnelHUD: ArcadeBezel {
+  var swipeItems: [UIView] { [yes, no] }
   private let strata = Strata()
   private let prompt = arcadeText(23)
   private let yes = StartRow(), no = StartRow()

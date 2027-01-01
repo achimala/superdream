@@ -628,6 +628,7 @@ private enum SearchGrid {
     private let confirm = StartRow()
     private let body = SearchScroll()
     private let filters = (0..<6).map { _ in SearchStroke() }
+    var swipeItems: [UIView] { options }
     private let options = (0..<18).map { _ in SearchStroke() }
     private let commands = (0..<5).map { _ in StartRow() }
     private let list = UITableView(frame: .zero, style: .plain)

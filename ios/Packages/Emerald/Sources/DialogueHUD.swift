@@ -90,6 +90,7 @@ private final class Ribbon: UIButton {
 }
 
 final class DialogueHUD: UIView {
+  var swipeItems: [UIView] { buttons }
   private let swatch = WaldaSwatch()
   private let growth = BerryGrowth()
   private let band = Ribbon(), yes = Ribbon(), no = Ribbon(), exit = Ribbon(), fourth = Ribbon()

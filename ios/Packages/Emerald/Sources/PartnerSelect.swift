@@ -615,6 +615,8 @@ struct PartnerSheet {
   }
 
   final class PartnerSelectHUD: UIView {
+    var swipeItems: [UIView] { commands }
+    var swipeCards: [UIView] { cards }
     private let board = PartnerScroll(), sheet = PartnerScroll(), veil = UIControl()
     private let heading = PartnerButton(), subject = PartnerButton()
     private let cards = (0..<6).map { _ in PartnerButton() }

@@ -63,6 +63,12 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   }()
   private var living = false  // The touch controls own the pad
   private var away = 0  // Frames since they last did
+  private var pendingMenuTap: MenuChoice?
+  private var swipeOrigin: MenuChoice?
+  private var menuTravel: MenuSwipe.Travel?
+  private var menuDrag = MenuSwipe.Drag()
+  private var betweenButtons = false
+  private var menuStep: (choice: MenuChoice, direction: Int32)?
   private let onward = TouchOnward()  // Answers a tap wherever a passive screen has no button
   private var plated = false  // Only the way to the original picture is shown, over a panel or a battle
   private var lapse = 0
@@ -211,6 +217,17 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     view.addSubview(screen)
     view.addSubview(controls)
     view.addSubview(touch)
+    let menuTap = UITapGestureRecognizer(target: self, action: #selector(confirmMenu(_:)))
+    menuTap.cancelsTouchesInView = false
+    menuTap.delegate = self
+    let menuPan = UIPanGestureRecognizer(target: self, action: #selector(navigateMenu(_:)))
+    menuPan.maximumNumberOfTouches = 1
+    menuPan.delegate = self
+    // A drag starting on a row must cancel its touch-up action.
+    menuPan.cancelsTouchesInView = true
+    view.addGestureRecognizer(menuPan)
+    menuTap.require(toFail: menuPan)
+    view.addGestureRecognizer(menuTap)
     onward.isHidden = true
     onward.isAccessibilityElement = true
     onward.accessibilityIdentifier = "Continue"
@@ -319,9 +336,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     }
     touch.advance = { [weak self] down in
       guard let self, let dialogue = game?.dialogue else { return }
-      if dialogue.startMenu.page != nil {
-        if down { touch.pilot.tap(2) }
-      } else if dialogue.page != nil {
+      // Menu taps are handled on release, after checking the highlighted choice.
+      guard dialogue.startMenu.page == nil, (dialogue.page?.choice ?? -1) < 0,
+        game?.hasMenuPage != true, game?.panels.visible != true else { return }
+      if dialogue.page != nil {
         dialogue.press(down)
       } else if down {
         touch.pilot.answer()  // Nothing native is listening. Never a dead end.
@@ -361,6 +379,11 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     renderer?.transform.flip(game, in: view) { [weak self] in self?.flip() }
   }
   private func letGo() {
+    swipeOrigin = nil
+    menuTravel = nil
+    pendingMenuTap = nil
+    menuStep = nil
+    betweenButtons = false
     controls.stick.release()
     controls.cross.release()
     touch.drop()
@@ -820,6 +843,21 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         previousField = game.presentation
         previousMap = field?.mapID
       }
+      // The field pilot rebuilds the pad on every emulated tick. Inject a
+      // single edge afterwards, only if the original menu still owns input.
+      if unclaimedTicks != 0 || game.pad.keys | game.pad.digital | game.pad.taps != 0 {
+        menuTravel = nil
+        swipeOrigin = nil
+      } else if menuTravel != nil {
+        game.pad.taps = travelKey()
+      }
+      if let step = menuStep {
+        menuStep = nil
+        if unclaimedTicks == 0, game.pad.keys | game.pad.digital | game.pad.taps == 0,
+          step.choice == menuChoice {
+          game.pad.taps = step.direction
+        }
+      }
       if unclaimedTicks > 0 { game.pad = Pad() }
       game.tick()
       if game.awaitingPresentation {
@@ -897,25 +935,39 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     // Never the new battle display over the cartridge's own.
     if let emerald { ArcadeStage.approaching(emerald.mapID) }
     let plain = game.original
-    pairHUD.update(plain ? nil : game.pair)
-    encounterHUD.update(plain || game.pair.active || game.panels.replacesBattleHUD ? nil : emerald?.encounter)
+    let moving = crossingHUD()
+    betweenButtons = moving != nil
+    if moving !== pairHUD {
+      pairHUD.update(plain ? nil : game.pair)
+    }
+    if moving !== encounterHUD {
+      encounterHUD.update(plain || game.pair.active || game.panels.replacesBattleHUD ? nil : emerald?.encounter)
+    }
     let showFieldHUD = !plain && game.field && encounterHUD.isHidden && !game.panels.visible
     locationHUD.update(showFieldHUD && !game.pair.active)
     hillWatch.update(showFieldHUD)
     dialogueHUD.update(game.field && encounterHUD.isHidden ? game.dialogue : nil)
-    startHUD.update(game.field && encounterHUD.isHidden ? game.dialogue.startMenu : nil)
+    if moving !== startHUD {
+      startHUD.update(game.field && encounterHUD.isHidden ? game.dialogue.startMenu : nil)
+    }
     // Closing a menu still cancels tracking and releases held buttons.
     // Skip only repeat clears in the same session, never an active page.
     let empty = !game.original && !game.hasMenuPage
     if !empty || clearedMenus !== game {
-      partyHUD.update(game.original ? nil : game.dialogue.party)
-      bagHUD.update(game.original ? nil : game.dialogue.bag)
+      if moving !== partyHUD {
+        partyHUD.update(game.original ? nil : game.dialogue.party)
+      }
+      if moving !== bagHUD {
+        bagHUD.update(game.original ? nil : game.dialogue.bag)
+      }
       marketHUD.update(game.original ? nil : game.dialogue.market, field: game.field)
       bookHUD.update(game.original ? nil : game.dialogue.book)
       storageHUD.update(game.original ? nil : game.dialogue.storage)
       for hud in [marketHUD, bookHUD, storageHUD] as [UIView] { arrive(hud) }
       trainerCardHUD.update(game.original ? nil : game.dialogue.trainerCard)
-      tacticsHUD.update(game.original ? nil : game.dialogue.tactics)
+      if moving !== tacticsHUD {
+        tacticsHUD.update(game.original ? nil : game.dialogue.tactics)
+      }
       summaryHUD.update(game.original ? nil : game.dialogue.summary)
       clearedMenus = empty ? game : nil
     }
@@ -1091,6 +1143,310 @@ extension GameController: ShelfCamera {
     if target != next {
       target = next
       link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: Float(next), preferred: Float(next))
+    }
+  }
+}
+
+extension GameController: UIGestureRecognizerDelegate {
+  // Retain the whole choice until release. A new menu can reuse the same
+  // row number or button while the finger is still on the glass.
+  private enum MenuChoice: Equatable {
+    case start(StartMenuPage), answer(DialoguePage), party(PartyPage), bag(BagPage)
+    case clock(Int, Int), grid(String)
+    case panel(EmeraldPanels.MenuCursor), storage(StoragePage), summary(PartySummary.ViewState)
+    case tactics(PartyTactics.Page), book(Int, Int, Bool), card(Bool)
+    case shop(MarketPage), pair(UInt64, Int), battle(String), opening(String)
+  }
+
+  private var menuChoice: MenuChoice? {
+    guard native, let game, !game.usesClassicVideo,
+      presentedViewController == nil, onward.isHidden, renderer?.transform.active != true
+    else { return nil }
+    if game.panels.visible { return game.panels.menuCursor.map(MenuChoice.panel) }
+    let dialogue = game.dialogue
+    if !storageHUD.isHidden {
+      guard let p = dialogue.storage.page, p.ready else { return nil }
+      return .storage(p)
+    }
+    if !bookHUD.isHidden {
+      guard let p = dialogue.book.state, p.ready, !p.leaving else { return nil }
+      return .book(Int(p.order), Int(p.cursor), p.detail)
+    }
+    if !trainerCardHUD.isHidden {
+      guard let p = dialogue.trainerCard.page, p.ready, !p.turning, !p.closing else { return nil }
+      return .card(p.back)
+    }
+    if !tacticsHUD.isHidden { return dialogue.tactics.page.map(MenuChoice.tactics) }
+    if !summaryHUD.isHidden {
+      guard dialogue.summary.ready else { return nil }
+      return dialogue.summary.page.map(MenuChoice.summary)
+    }
+    if !partyHUD.isHidden {
+      guard let p = dialogue.party.page, !p.departing, p.interactiveRoster || p.mode == .question
+        || p.mode == .choosingMove || p.mode == .browse else { return nil }
+      return .party(p)
+    }
+    if !bagHUD.isHidden {
+      guard let p = dialogue.bag.page, p.ready, p.notice?.talking != true
+      else { return nil }
+      return .bag(p)
+    }
+    if !marketHUD.isHidden {
+      guard let p = dialogue.market.page, p.ready, !p.talking, p.mode != MarketHandoff else { return nil }
+      return .shop(p)
+    }
+    if !pairHUD.isHidden {
+      guard let p = game.pair.page, p.options.contains(where: { $0.index == p.cursor }) else { return nil }
+      return .pair(game.pair.generation, p.cursor)
+    }
+    if !encounterHUD.isHidden { return encounterHUD.highlightedCommand.map(MenuChoice.battle) }
+    if !clockHUD.isHidden {
+      guard let p = game.clock.state, p.ready, !p.moving,
+        p.mode == BedroomClockEdit || p.mode == BedroomClockConfirm else { return nil }
+      return .clock(game.clock.actual, Int(p.cursor))
+    }
+    if !openingHUD.isHidden {
+      if let grid = openingHUD.highlightedGrid { return .grid(grid) }
+      return openingHUD.highlightedChoice.map(MenuChoice.opening)
+    }
+    if !startHUD.isHidden, let p = dialogue.startMenu.page, !p.departing { return .start(p) }
+    if !dialogueHUD.isHidden, let p = dialogue.page, p.choice >= 0 { return .answer(p) }
+    return nil
+  }
+
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    // A fresh touch takes priority over any remaining movement.
+    menuTravel = nil
+    if gestureRecognizer is UIPanGestureRecognizer {
+      menuDrag = MenuSwipe.Drag()
+      menuStep = nil
+      swipeOrigin = nil
+      guard touch.type == .direct, gestureRecognizer.numberOfTouches == 0,
+        let choice = menuChoice, !UIAccessibility.isVoiceOverRunning else { return false }
+      // Accept rows and the gaps between them. The toolbar and system
+      // edges retain their own gestures, even when a menu is open.
+      let point = touch.location(in: view)
+      let safe = view.bounds.inset(by: view.safeAreaInsets)
+      guard safe.contains(point), point.y >= safe.minY + 60 else { return false }
+      var hit = touch.view
+      while let child = hit, child !== view {
+        if child is UIControl && (child.isDescendant(of: self.touch) || child.isDescendant(of: controls)) {
+          return false
+        }
+        hit = child.superview
+      }
+      swipeOrigin = choice
+      return true
+    }
+    let anotherFinger = pendingMenuTap != nil && gestureRecognizer.numberOfTouches > 0
+    pendingMenuTap = nil
+    guard !anotherFinger, !betweenButtons, touch.type == .direct, let choice = menuChoice
+    else { return false }
+    // A control may claim a larger hit region than its visible bounds.
+    var hit = touch.view
+    while let child = hit, child !== view {
+      if child is UIControl && !(child is MenuBackdrop) { return false }
+      hit = child.superview
+    }
+    guard MenuTapArea.allows(touch.location(in: view), in: view) else { return false }
+    pendingMenuTap = choice
+    return true
+  }
+
+  // Menu lists, including both Mart inventories, follow the cursor.
+  // Let one swipe move that cursor even when it begins inside the list.
+  func gestureRecognizer(
+    _ gestureRecognizer: UIGestureRecognizer,
+    shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+  ) -> Bool {
+    guard gestureRecognizer is UIPanGestureRecognizer,
+      let list = otherGestureRecognizer.view as? UIScrollView,
+      otherGestureRecognizer === list.panGestureRecognizer else { return false }
+    return menuChoice != nil && list.isDescendant(of: view)
+  }
+
+  // Geometry comes from the current HUD after layout, including landscape,
+  // compact sheets and reordered partner cards. Indices stay cartridge indices.
+  private func navigation(_ choice: MenuChoice) -> MenuSwipe? {
+    guard let game else { return nil }
+    switch choice {
+    case .start(let p): return MenuSwipe("start\(p.rows)", p.cursor, startHUD.swipeItems)
+    case .answer(let p):
+      return MenuSwipe("dialogue\(p.menu)/\(p.labels)", Int(p.choice), dialogueHUD.swipeItems)
+    case .party(let p):
+      if let pocket = p.pocket {
+        return MenuSwipe("gift\(pocket.index)", p.cursor, count: pocket.count)
+      }
+      if p.list {
+        return MenuSwipe("team\(p.mode)/\(p.switching)", p.cursor, partyHUD.swipeCards)
+      }
+      return MenuSwipe("party\(p.mode)/\(p.selected)/\(p.actions)", p.cursor, partyHUD.swipeItems)
+    case .bag(let p):
+      if let notice = p.notice {
+        if notice.question {
+          return MenuSwipe("bagAnswer\(notice.mode)/\(notice.item)", notice.choice, bagHUD.swipeAnswers)
+        }
+        if notice.mode == BagTarget {
+          return MenuSwipe("recipient\(notice.item)", notice.cursor, count: notice.members.count)
+        }
+        return nil
+      }
+      if p.list { return MenuSwipe("pocket\(p.pocket)", p.cursor, count: p.count) }
+      return MenuSwipe("item\(p.cursor)/\(p.actions)", p.selected, bagHUD.swipeItems,
+        route: p.actions.count == 2 ? .vertical : .grid)
+    case .shop(let p):
+      switch p.mode {
+      case MarketCounter: return MenuSwipe("counter", p.cursor, marketHUD.swipeItems)
+      case MarketBrowse: return MenuSwipe("stock", p.cursor, count: p.rows.count)
+      case MarketConfirm: return MenuSwipe("buy\(p.cursor)", p.choice, marketHUD.swipeAnswers)
+      default: return nil
+      }
+    case .summary(let p):
+      if p.detail { return MenuSwipe("moves\(p.slot)/\(p.tab)", p.cursor, summaryHUD.swipeItems) }
+      return MenuSwipe("summary\(p.tab)", p.slot, count: p.count)
+    case .storage(let p):
+      guard p.mode != StorageBrowse, p.mode != StoragePicker else { return nil }
+      return MenuSwipe("storage\(p.mode)/\(p.labels)", p.cursor, storageHUD.swipeItems)
+    case .book:
+      guard let p = game.dialogue.book.state, !p.detail else { return nil }
+      if p.menu >= 0 { return MenuSwipe("shortcut", Int(p.menu), count: 4) }
+      return MenuSwipe("dex\(p.order)", Int(p.cursor), count: Int(p.count), route: .paged)
+    case .tactics(let p):
+      return MenuSwipe("tactics\(p.mode)/\(p.owner)", p.cursor, tacticsHUD.swipeItems,
+        ids: p.choices.map(\.index), route: p.mode == .target ? .cycle : .grid)
+    case .pair:
+      guard let p = game.pair.page else { return nil }
+      let route: MenuSwipe.Route = p.mode == .target ? .cycle :
+        (p.mode == .prompt || p.mode == .replacement ? .vertical : .grid)
+      return MenuSwipe("pair\(p.mode)/\(p.owner)", p.cursor, pairHUD.swipeItems,
+        ids: p.options.map(\.index), route: route)
+    case .battle:
+      guard let e = (game.profile as? EmeraldProfile)?.encounter else { return nil }
+      let route: MenuSwipe.Route = e.mode == 1 ? .horizontal : e.mode >= 4 ? .grid : .vertical
+      return MenuSwipe("battle\(e.mode)", Int(e.cursor), encounterHUD.swipeItems, route: route)
+    case .clock(_, let cursor):
+      guard game.clock.state?.mode == BedroomClockConfirm else { return nil }
+      return MenuSwipe("clock", cursor, clockHUD.swipeItems)
+    case .opening: return openingHUD.swipeMenu
+    case .panel: return game.panels.navigation(in: sheets)
+    default: return nil
+    }
+  }
+
+  private func crossingHUD() -> UIView? {
+    guard let travel = menuTravel, let choice = menuChoice, let live = navigation(choice),
+      travel.betweenButtons(live) else { return nil }
+    switch choice {
+    case .start: return startHUD
+    case .pair: return pairHUD
+    case .battle: return encounterHUD
+    case .party: return partyHUD
+    case .bag: return bagHUD
+    case .tactics: return tacticsHUD
+    default: return nil
+    }
+  }
+
+  private func travelKey() -> Int32 {
+    guard var travel = menuTravel else { return 0 }
+    guard let choice = menuChoice, let live = navigation(choice),
+      let key = travel.pulse(live) else {
+      menuTravel = nil
+      swipeOrigin = nil
+      return 0
+    }
+    menuTravel = live.cursor == travel.goal && swipeOrigin == nil ? nil : travel
+    return key
+  }
+
+  // Controls without a list of frames (for example a quantity picker)
+  // can keep steering across value changes, but never into a new prompt.
+  private func sameControl(_ a: MenuChoice, _ b: MenuChoice) -> Bool {
+    switch (a, b) {
+    case let (.shop(x), .shop(y)):
+      return x.mode == y.mode && x.cursor == y.cursor
+    case let (.panel(.sell(x)), .panel(.sell(y))):
+      return x.mode == y.mode && x.pocket == y.pocket && x.cursor == y.cursor
+    case let (.bag(x), .bag(y)):
+      return x.pocket == y.pocket && x.notice?.mode == y.notice?.mode && x.cursor == y.cursor
+    case let (.grid(x), .grid(y)):
+      return x.split(separator: "/").prefix(2) == y.split(separator: "/").prefix(2)
+    case let (.storage(x), .storage(y)):
+      return x.mode == y.mode && x.box == y.box && x.area == y.area
+    case let (.panel(.panel(x, lhs)), .panel(.panel(y, rhs))):
+      return x == y && lhs.split(separator: "/").first == rhs.split(separator: "/").first
+    default: return a == b
+    }
+  }
+
+  @objc private func navigateMenu(_ pan: UIPanGestureRecognizer) {
+    pendingMenuTap = nil
+    if pan.state == .cancelled || pan.state == .failed {
+      swipeOrigin = nil
+      menuTravel = nil
+      menuStep = nil
+      return
+    }
+    defer { if pan.state == .ended { swipeOrigin = nil } }
+    guard let origin = swipeOrigin, let choice = menuChoice else {
+      swipeOrigin = nil
+      menuTravel = nil
+      return
+    }
+    let live = navigation(choice)
+    guard let motion = menuDrag.move(pan.translation(in: view), grid: live?.isGrid == true,
+      velocity: pan.velocity(in: view))
+    else { return }
+    if menuTravel == nil && !sameControl(origin, choice) {
+      swipeOrigin = nil
+      return
+    }
+    if let live {
+      var travel = menuTravel ?? MenuSwipe.Travel(live)
+      if travel.move(motion, on: live) {
+        menuTravel = travel
+        return
+      }
+    }
+    // Preserve native pocket switching, quantity, map and keyboard controls.
+    // A diagonal can only be resolved by a visible grid, never as a raw key.
+    guard [16, 32, 64, 128].contains(motion.direction), sameControl(origin, choice) else { return }
+    menuTravel = nil
+    menuStep = (choice, motion.direction)
+  }
+
+  @objc private func confirmMenu(_ tap: UITapGestureRecognizer) {
+    defer { pendingMenuTap = nil }
+    guard let game, let choice = pendingMenuTap, choice == menuChoice,
+      MenuTapArea.allows(tap.location(in: view), in: view) else { return }
+    let dialogue = game.dialogue
+    switch choice {
+    case .storage(let p) where p.destructive:
+      return  // Release and erase still require holding the actual button.
+    case .panel(.hold): return
+    case .panel, .storage, .book, .card, .summary, .tactics, .clock, .grid:
+      menuStep = (choice, 1)
+    case .start(let p): dialogue.startMenu.select(row: p.cursor)
+    case .answer(let p): dialogue.select(p.choice)
+    case .party(let p): dialogue.party.select(p.list && p.cursor == 7 ? -1 : p.cursor)
+    case .bag(let p):
+      if let notice = p.notice {
+        if notice.question { dialogue.bag.select(.answer(notice.choice)) }
+        else { menuStep = (choice, 1) }
+      }
+      else { dialogue.bag.select(p.list ? .row(p.cursor) : .action(p.selected)) }
+    case .shop(let p):
+      switch p.mode {
+      case MarketCounter: dialogue.market.select(.counter(p.cursor))
+      case MarketBrowse: dialogue.market.select(.row(p.cursor))
+      case MarketConfirm: dialogue.market.select(.answer(p.choice))
+      case MarketQuantity: dialogue.market.select(.review)
+      default: break
+      }
+    case .pair(_, let cursor): game.pair.select(.choice(cursor))
+    case .battle:
+      if let event = (game.profile as? EmeraldProfile)?.encounter { event.select(Int(event.cursor)) }
+    case .opening: openingHUD.confirmChoice()
     }
   }
 }

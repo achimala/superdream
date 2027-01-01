@@ -1,6 +1,7 @@
 import UIKit
 
 final class PartyTacticsHUD: UIView {
+  var swipeItems: [UIView] { rows }
   private let caption = UILabel()
   private let close = UIButton(type: .system)
   private let rows = (0..<4).map { _ in StartRow() }

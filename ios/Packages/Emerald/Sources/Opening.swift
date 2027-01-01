@@ -1895,6 +1895,27 @@ private extension OpeningInk {
       return b
     }
 
+    var swipeMenu: MenuSwipe? {
+      guard let s = session?.page?.state, s.ready else { return nil }
+      return MenuSwipe("opening\(s.mode)", Int(s.cursor), targets)
+    }
+    var highlightedGrid: String? {
+      guard let s = session?.page?.state, s.ready, s.mode.keyboard || s.mode == OpeningOptions
+      else { return nil }
+      return "\(s.mode)/\(s.page)/\(s.cursor)/\(s.options)"
+    }
+    var highlightedChoice: String? {
+      guard mode == OpeningMenu || mode == OpeningTrainer || mode == OpeningConfirm,
+        let state = session?.page?.state, state.ready
+      else { return nil }
+      let i = Int(state.cursor)
+      guard targets.indices.contains(i), !targets[i].isHidden, targets[i].isEnabled else { return nil }
+      return "\(mode)/\(i)/\(targets[i].accessibilityLabel ?? "")"
+    }
+    func confirmChoice() {
+      if let state = session?.page?.state { session?.select(Int(state.cursor)) }
+    }
+
     private func lift() {
       session?.press(false)
       pressed = nil

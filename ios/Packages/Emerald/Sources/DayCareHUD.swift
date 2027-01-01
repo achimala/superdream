@@ -55,6 +55,7 @@ private final class CareCard: UIControl {
 }
 
 final class DayCareHUD: UIView {
+  var swipeItems: [UIView] { [cards[0], cards[1], exit] }
   private let gradient = CAGradientLayer()
   private let heading = type(22), prompt = type(19)
   private let cards = [CareCard(), CareCard()], exit = StartRow()

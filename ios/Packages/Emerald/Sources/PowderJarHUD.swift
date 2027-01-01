@@ -3,6 +3,7 @@ import UIKit
 // The bezel lays out its rows inside the safe area. Keep an opaque ink
 // background across the entire game surface, including landscape margins.
 final class PowderJarHUD: UIView {
+  var swipeItems: [UIView] { counter.swipeItems }
   private let counter = PowderCounter()
   private let shade = UIView()
 
@@ -35,6 +36,7 @@ final class PowderJarHUD: UIView {
 }
 
 private final class PowderCounter: ArcadeBezel {
+  var swipeItems: [UIView] { rows }
   private let prompt = arcadeText(21, arcadeMint)
   private let rows = (0..<6).map { _ in StartRow() }
   private let upRow = StartRow(), downRow = StartRow()

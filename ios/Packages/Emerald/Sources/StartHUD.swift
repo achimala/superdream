@@ -161,6 +161,7 @@ final class StartRow: UIButton {
 }
 
 final class StartHUD: UIView {
+  var swipeItems: [UIView] { buttons }
   private let shade = CAGradientLayer()
   private let caption = UILabel()
   private let buttons = (0..<8).map { _ in StartRow() }

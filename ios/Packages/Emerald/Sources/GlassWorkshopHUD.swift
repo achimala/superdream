@@ -1,6 +1,7 @@
 import UIKit
 
 final class GlassWorkshopHUD: ArcadeBezel {
+  var swipeItems: [UIView] { rows }
   private let prompt = arcadeText(21, arcadeMint)
   private let pipe = GlassPipe()
   private let rows = (0..<8).map { _ in StartRow() }

@@ -472,6 +472,7 @@ private func brush(_ c: CGContext, _ size: CGSize, wallet: Bool) {
   }
 
   final class MuseumDeskHUD: UIView {
+    var swipeItems: [UIView] { buttons }
     private let wallet = FieldMoneyWindow(), speech = DeskSpeech()
     private let buttons = [StartRow(), StartRow()]
     private let feedback = UISelectionFeedbackGenerator()

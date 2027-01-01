@@ -279,6 +279,7 @@ struct ContestEntryInk {
 
 #if canImport(UIKit)
   final class ContestEntryHUD: UIView {
+    var swipeItems: [UIView] { Array(buttons.dropFirst()) }
     var field = false
     private weak var model: ContestEntry?
     private var page: ContestEntry.Page?

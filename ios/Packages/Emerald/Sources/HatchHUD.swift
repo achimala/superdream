@@ -183,6 +183,7 @@ private final class Incubator: UIView {
 }
 
 final class HatchHUD: UIView {
+  var swipeItems: [UIView] { buttons }
   private let field = CAGradientLayer(), stage = Incubator()
   private let line = UILabel(), memo = UILabel()
   private let buttons = [StartRow(), StartRow(), StartRow()]

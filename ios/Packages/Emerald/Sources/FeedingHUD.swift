@@ -1,6 +1,7 @@
 import UIKit
 
 final class FeedingHUD: UIView {
+  var swipeItems: [UIView] { buttons }
   private let ink = FeedingInk()
   private let strip = UIScrollView(), back = UIButton(type: .system), caption = UILabel()
   private let buttons = (0..<7).map { _ in StartRow() }

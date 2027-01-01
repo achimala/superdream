@@ -67,6 +67,7 @@ private final class MoveRow: UIControl {
 }
 
 final class PartySummaryHUD: UIView {
+  var swipeItems: [UIView] { moves }
   private var page: PartySummary.ViewState?
   private weak var menu: PartySummary?
   private let gradient = CAGradientLayer(), marker = CAShapeLayer()

@@ -477,6 +477,8 @@ private final class MarketTicket: UIView {
 }
 
 final class MarketHUD: UIView {
+  var swipeItems: [UIView] { actions }
+  var swipeAnswers: [UIView] { answers }
   private let store = UIImageView(image: MartInk.symbol("storefront.fill", 21))
   private let name = MartInk.label(MartInk.type(25))
   private let wallet = MartInk.label(MartInk.digits(20), MartInk.gold, .right)

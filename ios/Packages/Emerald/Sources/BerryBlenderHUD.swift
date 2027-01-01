@@ -264,6 +264,7 @@ struct BlenderInk {
   }
 
   final class BerryBlenderHUD: ArcadeBezel {
+    var swipeItems: [UIView] { rows }
   private let dial = BlenderDial()
   private let prompt = arcadeText(20, arcadeMint)
   private let rows = [StartRow(), StartRow()]

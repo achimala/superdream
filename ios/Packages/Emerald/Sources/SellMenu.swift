@@ -623,6 +623,7 @@ struct SellLayout {
   }
 
   final class SellMenuHUD: UIView {
+    var swipeItems: [UIView] { answers }
     private let heading = SaleInk.label(SaleInk.type(25))
     private let wallet = SaleInk.label(SaleInk.digits(19), SaleInk.gold, .right)
     private let back = UIButton(type: .system)

@@ -753,6 +753,9 @@ struct LearnSheet {
   }
 
   final class LearnMoveHUD: UIView {
+    var swipeItems: [UIView] { rows }
+    var swipeCards: [UIView] { recipients }
+    var swipeAnswers: [UIView] { answers }
     private let scroll = UIScrollView(), panel = UIView()
     private let shade = UIView()
     private let face = UIImageView()

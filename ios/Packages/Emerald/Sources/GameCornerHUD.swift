@@ -119,6 +119,7 @@ class CornerBezel: ArcadeBezel {
 }
 
 final class GameCornerHUD: CornerBezel {
+  var swipeItems: [UIView] { rows }
   private let prompt = arcadeText(22)
   private let rows = (0..<6).map { _ in StartRow() }
   private weak var menu: GameCorner?

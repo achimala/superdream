@@ -23,7 +23,7 @@ final class DayCare {
   }
   private(set) var page: Page?
   private var target: Int?
-  private var ready = false, release = false
+  private(set) var ready = false, release = false
   private var frames = 0
 
   func sample() {

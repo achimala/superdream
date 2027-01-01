@@ -141,6 +141,15 @@ struct FactoryBoard {
 
 #if canImport(UIKit)
   final class FactoryHUD: UIView {
+    func swipeMenu(_ p: Factory.Page) -> MenuSwipe {
+      let board = FactoryBoard(page: p, area: area)
+      let count = p.popup ? p.buttons.count : p.members.count
+      let frames = Dictionary(uniqueKeysWithValues: (0..<count).map {
+        ($0, p.popup ? board.button($0) : board.card($0))
+      })
+      return MenuSwipe("factory\(p.mode)/\(p.popup)", p.cursor, frames: frames,
+        route: p.popup ? .vertical : .horizontal)
+    }
     private weak var model: Factory?
     private var page: Factory.Page?
     private var area = CGRect.zero

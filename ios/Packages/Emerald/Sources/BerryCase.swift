@@ -72,7 +72,7 @@ final class BerryCase {
   private var raw = [BerryCaseBlock](repeating: BerryCaseBlock(), count: 40)
   private var intent: Request?
   private var release = 0
-  private var ready = false
+  private(set) var ready = false
   private var remaining = 0
 
   func reset() {

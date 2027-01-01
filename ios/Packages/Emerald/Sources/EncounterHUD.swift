@@ -410,6 +410,7 @@ private final class GrowthSheet: UIView {
 }
 
 final class EncounterHUD: UIView {
+  var swipeItems: [UIView] { keys }
   private let stopRecord = RecordStopButton(frame: .zero)
   private let growth = GrowthSheet()
   private let score = ArenaScoreView(), scorePaper = Brush()
@@ -530,6 +531,14 @@ final class EncounterHUD: UIView {
     event.select(button.tag, reorder: true)
     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
   }
+  var highlightedCommand: String? {
+    guard let event, !commands.isHidden, !isHidden, event.duel.lesson == nil,
+      event.mode != 3 || (event.duel.active && event.duel.choices),
+      keys.indices.contains(Int(event.cursor)), !keys[Int(event.cursor)].isHidden
+    else { return nil }
+    return signature
+  }
+
   private func tap(_ i: Int) {
     defer { pressedMode = nil }
     guard let event, pressedMode == nil || pressedMode == event.mode else { return }
@@ -697,9 +706,11 @@ final class EncounterHUD: UIView {
           && e.duel.reorderFrom == nil && options.count > 1
         k.reorder.isEnabled = movable
         k.accessibilityHint = movable ? "Touch and hold to reorder" : nil
-        if e.mode == 5 && e.duel.reorderFrom != nil { k.demonstrate(i == Int(e.cursor)) }
+        let focused = !demonstrate && i == Int(e.cursor)
+          && (e.mode != 3 || (e.duel.active && e.duel.choices))
+        if focused { k.demonstrate(true) }
         k.isUserInteractionEnabled = !demonstrate
-        k.accessibilityTraits = demonstrate ? [.staticText] : [.button]
+        k.accessibilityTraits = demonstrate ? [.staticText] : focused ? [.button, .selected] : [.button]
         if demonstrate {
           let index = bag.map { $0.actionCount == 0 ? $0.cursor : $0.actionCursor } ?? e.cursor
           k.demonstrate(i == Int(index))

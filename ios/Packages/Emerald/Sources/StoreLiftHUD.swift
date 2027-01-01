@@ -1,6 +1,7 @@
 import UIKit
 
 final class StoreLiftHUD: UIView {
+  var swipeItems: [UIView] { bezel.swipeItems }
   private let bezel = LiftBezel()
 
   override init(frame: CGRect) {
@@ -35,6 +36,7 @@ private final class LiftIndicator: UIView {
 }
 
 private final class LiftBezel: ArcadeBezel {
+  var swipeItems: [UIView] { rows }
   private let shaft = LiftIndicator()
   private let stops = (0..<5).map { _ in arcadeText(23) }
   private let prompt = arcadeText(22, arcadeMint)

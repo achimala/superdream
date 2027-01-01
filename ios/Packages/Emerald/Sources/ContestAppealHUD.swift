@@ -294,6 +294,7 @@ struct AppealInk {
 
 #if canImport(UIKit)
   final class ContestAppealHUD: UIView {
+    var swipeItems: [UIView] { buttons }
     private weak var model: ContestAppeal?
     private let buttons = (0..<5).map { _ in UIButton(type: .custom) }
     private var area = CGRect.zero

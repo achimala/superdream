@@ -1,6 +1,7 @@
 import UIKit
 
 final class DecorationHUD: UIView {
+  var swipeItems: [UIView] { buttons }
   private let caption = UILabel()
   private let buttons = (0..<9).map { _ in StartRow() }
   private var page: Decorations.Page?

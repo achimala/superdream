@@ -231,6 +231,7 @@ private final class BagRecipientRow: UIControl {
 }
 
 private final class BagPromptView: UIView {
+  var swipeAnswers: [UIView] { [yes, no] }
   private let title = caption(bagType(28))
   private let units = caption(.monospacedDigitSystemFont(ofSize: 21, weight: .heavy))
   private let item = UIImageView(), slash = CAShapeLayer()
@@ -483,6 +484,8 @@ private final class BagPromptView: UIView {
 }
 
 final class BagHUD: UIView {
+  var swipeItems: [UIView] { commands }
+  var swipeAnswers: [UIView] { prompt.swipeAnswers }
   private let inventory = UIView(), prompt = BagPromptView()
   private let titles = ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"]
   private let symbols = [
@@ -497,7 +500,7 @@ final class BagHUD: UIView {
   private let scroll = UIScrollView()
   private let lines = (0..<8).map { _ in BagRow() }
   private let earlier = UIButton(type: .system), later = UIButton(type: .system)
-  private let veil = UIControl(), name = caption(bagType(23))
+  private let veil = MenuBackdrop(), name = caption(bagType(23))
   private let commands = (0..<6).map { _ in StartRow() }
   private let feedback = UIImpactFeedbackGenerator(style: .soft)
   private var space = CGRect.zero
@@ -565,7 +568,6 @@ final class BagHUD: UIView {
       scroll.addSubview(button)
     }
     veil.backgroundColor = deepBlue.withAlphaComponent(0.85)
-    veil.addAction(UIAction { [weak self] _ in self?.request(.back) }, for: .touchUpInside)
     inventory.addSubview(veil)
     inventory.addSubview(name)
     for (i, button) in commands.enumerated() {

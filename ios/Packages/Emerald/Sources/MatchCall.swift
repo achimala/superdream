@@ -728,6 +728,7 @@ enum NavigatorInk {
   }
 
   final class MatchCallHUD: UIView {
+    var swipeItems: [UIView] { buttons }
     private let shade = CAGradientLayer(), rose = CAShapeLayer(), sweep = CAShapeLayer()
     private let night = CAShapeLayer()
     private let dial = CompassFace(), speech = CallRibbon()

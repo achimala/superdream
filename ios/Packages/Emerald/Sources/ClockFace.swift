@@ -470,6 +470,7 @@ private struct ClockInk {
   }
 
   final class ClockHUD: UIView {
+    var swipeItems: [UIView] { [right, left] }
     private let canvas = ClockCanvas()
     private var dial: Dial?
     private var shown: ClockPlate?

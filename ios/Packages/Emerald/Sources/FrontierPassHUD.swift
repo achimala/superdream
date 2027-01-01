@@ -77,6 +77,7 @@ private final class PassGrounds: UIControl {
 }
 
 final class FrontierPassHUD: ArcadeBezel {
+  var swipeItems: [UIView] { entries }
   private let grounds = PassGrounds()
   private let actions = (0..<3).map { _ in StartRow() }
   private let entries = (0..<7).map { _ in UIButton(type: .custom) }

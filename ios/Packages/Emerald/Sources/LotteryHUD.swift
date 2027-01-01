@@ -119,6 +119,7 @@ private final class LotoTicket: UIView {
 }
 
 final class LotteryHUD: ArcadeBezel {
+  var swipeItems: [UIView] { rows }
   private let ticket = LotoTicket()
   private let prompt = arcadeText(22)
   private let rows = [StartRow(), StartRow()]

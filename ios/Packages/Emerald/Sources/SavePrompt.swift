@@ -436,6 +436,7 @@ private struct SaveInk {
   }
 
   final class SavePromptHUD: UIView {
+    var swipeItems: [UIView] { choices }
     private let plate = SavePlate(), speech = SaveSpeech(), mark = UIImageView()
     private let choices = [StartRow(), StartRow()]
     private let feedback = UIImpactFeedbackGenerator(style: .soft)

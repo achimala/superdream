@@ -455,6 +455,8 @@ private struct PartySheet {
 }
 
 final class PartyHUD: UIView {
+  var swipeItems: [UIView] { commands }
+  var swipeCards: [UIView] { cards }
   private let cards = (0..<6).map { _ in PartyCard() }
   private let commands = (0..<8).map { _ in StartRow() }
   private let pocket = PartyPocket()
@@ -467,7 +469,7 @@ final class PartyHUD: UIView {
   private let close = StartRow()
   private let heading = label(headline(27)), count = label(headline(21), color: lemon)
   private let prompt = label(.systemFont(ofSize: 16, weight: .bold))
-  private let shade = CAGradientLayer(), veil = UIControl()
+  private let shade = CAGradientLayer(), veil = MenuBackdrop()
   private let curtain = UIView()
   private let seal = CAShapeLayer()
   private let engraving = Markings.current?.seal
@@ -510,7 +512,7 @@ final class PartyHUD: UIView {
     veil.addAction(
       UIAction { [weak self] _ in
         guard let self, let page else { return }
-        if page.mode == .browse { select(-1) } else if page.mode != .question { select(0) }
+        if page.mode == .waiting || page.mode == .printing || page.mode == .letter { select(0) }
       }, for: .touchUpInside)
     addSubview(sheet)
     sheet.indicatorStyle = .white

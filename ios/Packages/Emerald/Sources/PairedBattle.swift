@@ -922,6 +922,7 @@ private final class PairedTile: UIControl {
 }
 
 final class PairedBattleHUD: UIView {
+  var swipeItems: [UIView] { options }
   var original: (() -> Void)?
   private weak var model: PairedBattle?
   private let cards = (0..<4).map { _ in StagePlate() }

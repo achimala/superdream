@@ -80,6 +80,335 @@ final class TouchOnward: UIControl {
   }
 }
 
+// A dimmer blocks the controls underneath it, but is itself empty space.
+final class MenuBackdrop: UIControl {}
+
+extension MenuSwipe {
+  @MainActor init(_ scope: String, _ cursor: Int, _ items: [UIView],
+    ids: [Int]? = nil, route: Route = .vertical
+  ) {
+    var frames = [Int: CGRect]()
+    for (i, view) in items.enumerated() where !view.isHidden && !view.bounds.isEmpty {
+      guard ids?.indices.contains(i) != false else { continue }
+      frames[ids?[i] ?? i] = view.convert(view.bounds, to: nil)
+    }
+    self.init(scope, cursor, frames: frames, route: route)
+  }
+}
+
+// A drag may contain several strokes. Start a turn at the farthest point
+// of the previous stroke so reversing never has to cross touch-down again.
+struct MenuSwipe {
+  static func direction(_ translation: CGPoint, grid: Bool = false, threshold: CGFloat = 24) -> Int32? {
+    let x = abs(translation.x), y = abs(translation.y)
+    guard max(x, y) >= threshold else { return nil }
+    let h: Int32 = translation.x > 0 ? 16 : 32
+    let v: Int32 = translation.y > 0 ? 128 : 64
+    // Combined directions describe a screen destination only. The cartridge
+    // always gets a sequence of individual presses.
+    if grid && min(x, y) >= max(x, y) * 0.62 { return h | v }
+    guard max(x, y) >= 1.2 * min(x, y) else { return nil }
+    return x > y ? h : v
+  }
+
+  struct Motion {
+    let direction: Int32
+    let steps: Int
+    let turning: Bool
+  }
+
+  struct Drag {
+    private var peak = CGPoint.zero
+    private var heading: Int32 = 0
+    private var remaining = 0
+    private var remainder: CGFloat = 0
+
+    // UIKit reports points per second independently of the cartridge speed.
+    // Weight only the distance just travelled, so slowing down restores fine
+    // control immediately. A fast release alone never adds a step.
+    private func gain(_ velocity: CGPoint, grid: Bool) -> CGFloat {
+      let vx = heading & 16 != 0 ? velocity.x : -velocity.x
+      let vy = heading & 128 != 0 ? velocity.y : -velocity.y
+      let speed = heading & 48 == 0 ? vy : heading & 192 == 0 ? vx : min(vx, vy)
+      guard speed.isFinite else { return 1 }
+      let t = min(1, max(0, (speed - 320) / 1380))
+      return 1 + (grid ? 1.25 : 2.25) * t * t * (3 - 2 * t)
+    }
+
+    mutating func move(_ point: CGPoint, grid: Bool, velocity: CGPoint = .zero) -> Motion? {
+      guard point.x.isFinite, point.y.isFinite else { return nil }
+      let delta = CGPoint(x: point.x - peak.x, y: point.y - peak.y)
+      guard let next = direction(delta, grid: grid, threshold: 0.1) else { return nil }
+      let turning = next != heading
+      let distance = max(abs(delta.x), abs(delta.y))
+      if turning {
+        guard distance >= 24 else { return nil }
+        heading = next
+        remaining = 9
+        remainder = 0
+      }
+      peak = point
+      // The first step always needs 24 real points. On reversals discard
+      // the previous stroke's distance and any velocity pointing the old way.
+      let scale = gain(velocity, grid: grid)
+      remainder += (distance - (turning ? 24 : 0)) * scale
+      let extra = Int(min(CGFloat(remaining), remainder / 72))
+      remaining -= extra
+      remainder -= CGFloat(extra) * 72
+      let steps = extra + (turning ? 1 : 0)
+      return steps > 0 ? Motion(direction: heading, steps: steps, turning: turning) : nil
+    }
+  }
+
+  enum Route { case vertical, paged, horizontal, grid, cycle }
+  let scope: String
+  let cursor: Int
+  let frames: [Int: CGRect]
+  let route: Route
+  let count: Int
+
+  init(_ scope: String, _ cursor: Int, frames: [Int: CGRect], route: Route = .vertical) {
+    self.scope = scope
+    self.cursor = cursor
+    self.frames = frames
+    self.route = route
+    count = 0
+  }
+
+  // Scrollable lists include off-screen entries without allocating a frame
+  // per item. Their perpendicular axis keeps the cartridge's page controls.
+  init(_ scope: String, _ cursor: Int, count: Int, route: Route = .vertical) {
+    self.scope = scope
+    self.cursor = cursor
+    self.count = count
+    frames = [:]
+    self.route = route
+  }
+
+  // Check pairs, independent of dictionary order. A centered button
+  // in an incomplete final row is not a reliable origin for both axes.
+  var isGrid: Bool {
+    guard frames.count >= 3 else { return false }
+    var wide = false, tall = false
+    for (i, a) in frames {
+      for (j, b) in frames where j > i {
+        wide = wide || abs(a.midX - b.midX) >= min(a.width, b.width) * 0.65
+        tall = tall || abs(a.midY - b.midY) >= min(a.height, b.height) * 0.65
+        if wide && tall { return true }
+      }
+    }
+    return false
+  }
+
+  func destination(_ key: Int32, steps: Int, from origin: Int? = nil, wrap: Bool = true) -> Int? {
+    guard steps > 0 else { return nil }
+    let initial = origin ?? cursor
+    if count > 0 {
+      guard key == 64 || key == 128, (0..<count).contains(initial) else { return nil }
+      if wrap && key == 64 && initial == 0 { return max(0, count - steps) }
+      if wrap && key == 128 && initial == count - 1 { return min(count - 1, steps - 1) }
+      return max(0, min(count - 1, initial + (key == 128 ? steps : -steps)))
+    }
+    guard frames[initial] != nil else { return nil }
+    var index = initial
+    for step in 0..<steps {
+      // Only a fresh stroke can wrap. A long flick from the middle stops
+      // at the edge instead of unexpectedly bouncing through a short menu.
+      if wrap && step == 0, let first = frames.keys.min(), let last = frames.keys.max() {
+        if key == 64 && index == first { index = last; continue }
+        if key == 128 && index == last { index = first; continue }
+      }
+      guard let next = neighbor(of: index, toward: key) else { break }
+      index = next
+    }
+    return index
+  }
+
+  // A swipe along a row or column must stay in that lane, even when the
+  // next cell is missing. Test the shared span to include centered last
+  // buttons and a tall command spanning several smaller neighbors.
+  private func neighbor(of index: Int, toward key: Int32) -> Int? {
+    guard let from = frames[index] else { return nil }
+    let horizontal = key & 48 != 0, vertical = key & 192 != 0
+    var best: (index: Int, score: CGFloat)?
+    for (i, to) in frames where i != index {
+      let dx = (to.midX - from.midX) * (key & 16 != 0 ? 1 : -1)
+      let dy = (to.midY - from.midY) * (key & 128 != 0 ? 1 : -1)
+      let width = max(1, min(from.width, to.width))
+      let height = max(1, min(from.height, to.height))
+      let across = dx / width, down = dy / height
+      if horizontal && across < 0.45 { continue }
+      if vertical && down < 0.45 { continue }
+      let score: CGFloat
+      if horizontal && vertical {
+        score = across + down
+      } else if horizontal {
+        guard min(from.maxY, to.maxY) - max(from.minY, to.minY) >= height * 0.25 else { continue }
+        score = across + abs(down) * 1.6
+      } else {
+        guard min(from.maxX, to.maxX) - max(from.minX, to.minX) >= width * 0.25 else { continue }
+        score = down + abs(across) * 1.6
+      }
+      if let old = best, old.score < score || (old.score == score && old.index < i) { continue }
+      best = (i, score)
+    }
+    return best?.index
+  }
+
+  // Direction only. Re-read the live cursor after each edge. A visual
+  // neighbour may be several D-pad presses away in the cartridge.
+  func key(to goal: Int) -> Int32? {
+    guard cursor != goal else { return nil }
+    switch route {
+    case .paged:
+      if abs(cursor - goal) >= 7 || goal == 0 || goal == count - 1 { return cursor < goal ? 16 : 32 }
+      return cursor < goal ? 128 : 64
+    case .vertical: return cursor < goal ? 128 : 64
+    case .horizontal: return cursor < goal ? 16 : 32
+    case .cycle: return 32
+    case .grid:
+      // Includes sparse bag commands and three-move grids.
+      var queue: [(Int, Int32)] = [(cursor, 0)]
+      var seen = Set([cursor])
+      for _ in 0..<frames.count {
+        guard !queue.isEmpty else { break }
+        let (i, first) = queue.removeFirst()
+        if i == goal { return first }
+        let neighbors: [(Int, Int32)] = [
+          (i - 2, 64), (i + 2, 128), (i ^ 1, i.isMultiple(of: 2) ? 16 : 32),
+        ]
+        for (next, key) in neighbors where frames[next] != nil && seen.insert(next).inserted {
+          queue.append((next, first == 0 ? key : first))
+        }
+      }
+      return nil
+    }
+  }
+
+  struct Travel {
+    let start: MenuSwipe
+    private(set) var goal: Int
+    private var lastSent: Int?
+    private var neutral = false
+    private var budget = 0
+    private var wrapped = false
+    private var wrapKey: Int32?
+    private var checkingWrap = 0
+    private var waiting = 0
+    private var retried = false
+
+    init(_ start: MenuSwipe) {
+      self.start = start
+      goal = start.cursor
+    }
+
+    private func matches(_ live: MenuSwipe) -> Bool {
+      live.scope == start.scope && live.route == start.route && live.count == start.count
+        && live.frames.keys == start.frames.keys && live.isGrid == start.isGrid
+    }
+
+    // The cartridge may walk through several unrelated buttons to cross
+    // one visible column. Keep the prior highlight until the goal arrives.
+    // Scrolling lists still render every row.
+    func betweenButtons(_ live: MenuSwipe) -> Bool {
+      guard matches(live), lastSent != nil, live.cursor != goal, waiting < 4,
+        live.isGrid || live.route == .grid else { return false }
+      return live.cursor != start.cursor
+    }
+
+    mutating func move(_ motion: Motion, on live: MenuSwipe) -> Bool {
+      guard matches(live) else { return false }
+      // Retarget a reversal immediately instead of draining a queue of
+      // earlier steps. A grid goal may still be between cartridge rows.
+      var origin = goal
+      if !motion.turning && wrapped { return true }
+      if motion.turning && !live.isGrid && live.route != .grid {
+        origin = live.cursor
+      }
+      let first = live.count > 0 ? 0 : live.frames.keys.min()
+      let last = live.count > 0 ? live.count - 1 : live.frames.keys.max()
+      // Wrapping is one deliberate jump. Acceleration should never carry
+      // the cursor straight back to the original choice on a short menu.
+      let crossing = motion.turning && ((motion.direction == 64 && origin == first)
+        || (motion.direction == 128 && origin == last))
+      guard let next = live.destination(motion.direction, steps: crossing ? 1 : motion.steps,
+        from: origin, wrap: motion.turning) else { return false }
+      if motion.turning {
+        lastSent = nil
+        waiting = 0
+        retried = false
+        wrapped = crossing
+        wrapKey = crossing && live.route == .vertical && origin == live.cursor ? motion.direction : nil
+        checkingWrap = 0
+      }
+      goal = next
+      budget = max(48, 8 * live.count)
+      return true
+    }
+
+    mutating func pulse(_ live: MenuSwipe) -> Int32? {
+      guard matches(live) else { return nil }
+      if neutral { neutral = false; return 0 }
+      if live.cursor == goal {
+        lastSent = nil
+        waiting = 0
+        retried = false
+        return 0
+      }
+      guard budget > 0 else { return nil }
+      budget -= 1
+      if live.cursor == lastSent {
+        // Some cartridge lists wrap on their own. If the boundary key
+        // was ignored, reach the opposite end using ordinary cursor steps.
+        if checkingWrap > 0 {
+          checkingWrap -= 1
+          if checkingWrap > 0 { return 0 }
+        } else {
+          // A just-opened menu may ignore the first edge. Retry once
+          // after a release and four quiet ticks, then relinquish input.
+          waiting += 1
+          if waiting < 5 { return 0 }
+          guard !retried else { return nil }
+          retried = true
+        }
+      } else {
+        retried = false
+      }
+      waiting = 0
+      checkingWrap = 0
+      guard let key = wrapKey ?? live.key(to: goal) else { return nil }
+      if wrapKey != nil { wrapKey = nil; checkingWrap = 4 }
+      lastSent = live.cursor
+      neutral = true
+      return key
+    }
+  }
+}
+
+struct MenuTapArea {
+  static func clear(_ point: CGPoint, in safe: CGRect, controls: [CGRect]) -> Bool {
+    guard safe.contains(point), point.y >= safe.minY + 60 else { return false }
+    return !controls.contains { $0.insetBy(dx: -20, dy: -20).contains(point) }
+  }
+
+  static func allows(_ point: CGPoint, in root: UIView) -> Bool {
+    var controls = [CGRect]()
+    func collect(_ parent: UIView) {
+      for child in parent.subviews.reversed() where !child.isHidden && child.alpha > 0.01 {
+        if child is MenuBackdrop { break }
+        if child is UIControl && child.isUserInteractionEnabled {
+          let rect = child.convert(child.bounds, to: root)
+          if rect.intersects(root.bounds) { controls.append(rect) }
+        } else if child.isUserInteractionEnabled {
+          collect(child)
+        }
+      }
+    }
+    collect(root)
+    return clear(point, in: root.bounds.inset(by: root.safeAreaInsets), controls: controls)
+  }
+}
+
 /// Everything a thumb needs while Emerald is a place instead of a screen.
 final class TouchControls: UIView {
   let pilot = TouchPilot()
@@ -140,6 +469,7 @@ final class TouchControls: UIView {
   private var taps = [Int: CGPoint]()
   private var advancing: Int?
   private var heading: Int32 = 0
+    private var remaining = 0
 
   private let turn = UISelectionFeedbackGenerator()
   private let press = UIImpactFeedbackGenerator(style: .rigid)

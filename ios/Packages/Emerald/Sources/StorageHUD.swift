@@ -599,6 +599,7 @@ private final class PCStationery: UIControl {
 }
 
 final class StorageHUD: UIView {
+  var swipeItems: [UIView] { rows }
   private let board = PCBoard()
   private let flight = PCFlight()
   private let letter = PCStationery()

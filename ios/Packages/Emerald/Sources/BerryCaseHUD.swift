@@ -75,6 +75,7 @@ private final class CaseSlot: UIControl {
 }
 
 final class BerryCaseHUD: UIView {
+  var swipeItems: [UIView] { actions }
   private let scroll = UIScrollView(), title = caseText(23), line = caseText(16),
     hint = caseText(20), detail = caseText(16)
   private let shade = UIControl(), move = UIButton(type: .system), back = UIButton(type: .system)
