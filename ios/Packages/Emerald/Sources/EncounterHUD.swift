@@ -649,9 +649,10 @@ final class EncounterHUD: UIView {
       switch e.mode {
       case 1:
         title.text = "Choose a partner"
-        options = e.partners
+        options = zip(Encounter.ids, e.partners).map { EmeraldNames.rescue($0, original: $1) }
       case 2:
-        title.text = "Choose \(e.name)?"
+        let partner = EmeraldNames.rescue(Encounter.ids[e.starter], original: e.name)
+        title.text = "Choose \(partner)?"
         options = ["Yes", "No"]
       case 4:
         title.text =
@@ -662,10 +663,11 @@ final class EncounterHUD: UIView {
       case 5:
         title.text = "Choose a move"
         if e.duel.active {
-          options = e.duel.moves.map { $0.name }
+          options = e.duel.moves.map { EmeraldNames.display(.move($0.id), original: $0.name) }
         } else {
           options = [a.first, a.second].enumerated().map { index, id in
-            Duel.calledMove(id)?.capitalized ?? "Move \(index + 1)"
+            let original = Duel.calledMove(id)?.capitalized ?? "Move \(index + 1)"
+            return EmeraldNames.display(.move(id), original: original)
           }
         }
         if e.duel.active, let held = e.duel.reorderFrom, options.indices.contains(held) {
@@ -739,6 +741,7 @@ final class EncounterHUD: UIView {
     let live = e.duel.active
     let cards = live ? e.duel.cards : nil
     func card(_ mon: Combatant, _ name: String, _ ally: Bool) -> StageCard {
+      let name = live ? name : EmeraldNames.rescue(mon.species, original: name)
       let mon = (hp: Int32(mon.hp), maxHP: Int32(mon.maxHP), level: Int32(mon.level))
       var result = StageCard(name: name, ally: ally)
       if let cards { result = ally ? cards.0 : cards.1 }

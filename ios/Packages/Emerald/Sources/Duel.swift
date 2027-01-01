@@ -342,7 +342,12 @@ struct Duel {
     reorder = f.reorder
     growth = Growth(f)
     arena = f.flags & ~UInt32(BattleRecorded) == BattleArenaSingle ? (f.judgment, f.outcome) : nil
-    cards = (BattleStage.card(a, name: allyName, ally: true), BattleStage.card(b, name: foeName, ally: false))
+    let nickname = Self.text(a.nickname)
+    let allyLabel = EmeraldNames.display(.species(a.national), original: allyName,
+                                          nickname: nickname == Self.text(a.name) ? "" : nickname)
+    let foeLabel = EmeraldNames.display(.species(b.national), original: foeName)
+    cards = (BattleStage.card(a, name: allyLabel, ally: true),
+             BattleStage.card(b, name: foeLabel, ally: false))
     allyStatus = a.status
     foeStatus = b.status
     palace = f.flags == BattlePalaceSingle

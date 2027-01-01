@@ -43,6 +43,7 @@ bool bagMenuVisible(void);
 bool bagMoveTarget(void);
 bool bagPlanting(void);
 bool bagMenuRead(BagMenuState *state, uint8_t actions[6]);
+bool bagEntryWithID(int index, char label[72], int *quantity, int *item);
 bool bagEntryRead(int index, char label[72], int *quantity);
 bool bagDescriptionRead(char text[256]);
 bool bagIconRead(uint32_t pixels[1024]);
