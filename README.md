@@ -50,6 +50,8 @@ Classic plays Game Boy, Game Boy Color and Game Boy Advance games. You can [add 
 
 The app currently runs on iOS. I’m planning other platforms, and I’ve heard the requests for Android. [Tell me which platform you’d like next](https://github.com/achimala/superdream/issues/new/choose).
 
+An early [desktop build](desktop/README.md) runs on Windows. It plays Classic and the Grove sample. Emerald’s 3D graphics are not ported to it yet.
+
 ## Found a bug?
 
 Emerald is still early. Expect bugs and unfinished areas. Please [file an issue](https://github.com/achimala/superdream/issues/new/choose) with what you did, what went wrong, your iPhone model, iOS version and whether you used Classic, public graphics or personal models. Leave ROMs, saves and personal packs out of reports.

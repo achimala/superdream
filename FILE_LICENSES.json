@@ -19,7 +19,7 @@
     },
     ".github/workflows/source.yml": {
       "license": "MIT",
-      "sha256": "406b1b9cd82a2024c0f29ffb309b10793960af7f3b88b8092424c06fd1fbc152",
+      "sha256": "bb3a41d1920815cbaba76af5fd52cd4f7ed613cafba6a5ff327db758c7141333",
       "source": "tools/licensing/source.yml"
     },
     ".gitignore": {
@@ -69,7 +69,7 @@
     },
     "README.md": {
       "license": "MIT",
-      "sha256": "342d2fe9db485012560c89dbec3e943908c936fc273cc3b69c3ecbd0fac4ad6d",
+      "sha256": "95c80e1334b8f552c4a51b3cea060ff8339f7dbadf71154164eb7d682c181a03",
       "source": "README.md"
     },
     "REVISION": {
@@ -126,6 +126,156 @@
       "license": "LicenseRef-superdream-brand",
       "sha256": "da4433f0e21046a4e336146ad5fd96990b93c87181662eb22c3ce85b616e627c",
       "source": "branding/superdream/Mark.png"
+    },
+    "desktop/CMakeLists.txt": {
+      "license": "MIT",
+      "sha256": "dddea10c22e5fbfca55fec2379ae861638c352277ec4841b4662798bec778188",
+      "source": "desktop/CMakeLists.txt"
+    },
+    "desktop/README.md": {
+      "license": "MIT",
+      "sha256": "d080445fbb7f71cfefaa4df3c9ea5ed181c460c242f7df4169601e662c74b925",
+      "source": "desktop/README.md"
+    },
+    "desktop/setup.py": {
+      "license": "MIT",
+      "sha256": "535c4bd017b6051880a4d56f9ec06870f066a3b8bbbc518df2c435ce01819b0f",
+      "source": "desktop/setup.py"
+    },
+    "desktop/src/Audio.cpp": {
+      "license": "MIT",
+      "sha256": "420d28605bbc25b05058714b675520fb204a80c72710901e1b5257215dc7b614",
+      "source": "desktop/src/Audio.cpp"
+    },
+    "desktop/src/Audio.h": {
+      "license": "MIT",
+      "sha256": "0205c91f37e1183e39674007dab01ca3b97c79db74677e939451cc007f4ec063",
+      "source": "desktop/src/Audio.h"
+    },
+    "desktop/src/Content.cpp": {
+      "license": "MIT",
+      "sha256": "6b8d8978ce5c9f096d7392621a20872f736f7d10c98cd1e8c63106407163b6ef",
+      "source": "desktop/src/Content.cpp"
+    },
+    "desktop/src/Content.h": {
+      "license": "MIT",
+      "sha256": "b6a5e464123d8794e4d0b851264a0e3d61c75cf0e0d055bf8b5217ec563300fd",
+      "source": "desktop/src/Content.h"
+    },
+    "desktop/src/Core.c": {
+      "license": "MIT",
+      "sha256": "1471d089fa7e7937781bc8ff293672f7efff82e495c7c6bd2da7c7533219284a",
+      "source": "desktop/src/Core.c"
+    },
+    "desktop/src/Files.cpp": {
+      "license": "MIT",
+      "sha256": "f574be1ecab4aab2cb74e658a9228de4f6b9d6ff732203b40309b9bca2e6227f",
+      "source": "desktop/src/Files.cpp"
+    },
+    "desktop/src/Files.h": {
+      "license": "MIT",
+      "sha256": "df70d728c13a3189bbd544f6090fdc87a82722e66f8048edf20ffcff4fe7ded5",
+      "source": "desktop/src/Files.h"
+    },
+    "desktop/src/Gl.cpp": {
+      "license": "MIT",
+      "sha256": "a67bcca509ec84b34404a60dc5a37458c1c17cd38cd9a3f6582f1383cf9d1f39",
+      "source": "desktop/src/Gl.cpp"
+    },
+    "desktop/src/Gl.h": {
+      "license": "MIT",
+      "sha256": "38465e399a0376a10dce677ca1ab5bbc1dfd1deae8b0d8dc7c986e1868d93d09",
+      "source": "desktop/src/Gl.h"
+    },
+    "desktop/src/Grove.cpp": {
+      "license": "MIT",
+      "sha256": "1259285aadb6597d9c10c28e3e68924f6f0ff2ae276bc58e537baaaa06f2a782",
+      "source": "desktop/src/Grove.cpp"
+    },
+    "desktop/src/Hash.cpp": {
+      "license": "MIT",
+      "sha256": "b6614499ba60f23b04709ff26038774f89e6049c05a3d0bed337e23f24da7ea8",
+      "source": "desktop/src/Hash.cpp"
+    },
+    "desktop/src/Hash.h": {
+      "license": "MIT",
+      "sha256": "20f66f1b0fca6087958cfbe240e40fe8d71d08da8151e25839549376ec34120e",
+      "source": "desktop/src/Hash.h"
+    },
+    "desktop/src/Input.cpp": {
+      "license": "MIT",
+      "sha256": "42c1ffa6c2c08846616ae5acc528b043e9f8038a940a47f5b800d32e0fbebe9b",
+      "source": "desktop/src/Input.cpp"
+    },
+    "desktop/src/Input.h": {
+      "license": "MIT",
+      "sha256": "ad9079d03802c3caf8d255f2e878f858adbc7d452b0dbd6d6eb412a532979d76",
+      "source": "desktop/src/Input.h"
+    },
+    "desktop/src/Library.cpp": {
+      "license": "MIT",
+      "sha256": "aef4a7ddcb0f5e8a4e58899962fdfb9f2464d956796d9cfa69c1675a1e47a688",
+      "source": "desktop/src/Library.cpp"
+    },
+    "desktop/src/Library.h": {
+      "license": "MIT",
+      "sha256": "cfe176f8b6cd9b30ce6605ce21e48fafa46af38972665a9f29283cfb28ff3eb2",
+      "source": "desktop/src/Library.h"
+    },
+    "desktop/src/Main.cpp": {
+      "license": "MIT",
+      "sha256": "8c0aad408eefff8d3c3e853366cb22164e30aa66a5e9533a606e3d7f78945a87",
+      "source": "desktop/src/Main.cpp"
+    },
+    "desktop/src/Math.h": {
+      "license": "MIT",
+      "sha256": "06d26714c24bc317d23c9520c0dcacd1fff48c25d213a60e23158eebe8839d27",
+      "source": "desktop/src/Math.h"
+    },
+    "desktop/src/Meadow.cpp": {
+      "license": "MIT",
+      "sha256": "3d31ffb12ec4c08845be224c91620ee201c7332017bb7ea80cb667419ca60295",
+      "source": "desktop/src/Meadow.cpp"
+    },
+    "desktop/src/Meadow.h": {
+      "license": "MIT",
+      "sha256": "84ac76785acbdcab5f06913f4c938ac537f4af73459c10c15c8c647c567bbb13",
+      "source": "desktop/src/Meadow.h"
+    },
+    "desktop/src/Package.h": {
+      "license": "MIT",
+      "sha256": "75cf6abd214868f513690a0cf572d978bed1064b7ab62e30730817ec65614130",
+      "source": "desktop/src/Package.h"
+    },
+    "desktop/src/Player.cpp": {
+      "license": "MIT",
+      "sha256": "84e84e43aba0aae07c638d45fa380b4abbeedeaaed8fb1fb2d35aa5c76f068df",
+      "source": "desktop/src/Player.cpp"
+    },
+    "desktop/src/Settings.cpp": {
+      "license": "MIT",
+      "sha256": "615fdaac814f3a61e12a07439aa1db9a9c84c8d22ff7b27fc42a44314076ad97",
+      "source": "desktop/src/Settings.cpp"
+    },
+    "desktop/src/Settings.h": {
+      "license": "MIT",
+      "sha256": "fa27e33a61084d940d8bc9a4f6a70ec1d35c97c026aae81adf641de521e34834",
+      "source": "desktop/src/Settings.h"
+    },
+    "desktop/src/Shell.cpp": {
+      "license": "MIT",
+      "sha256": "e6d7ffeb1d5ef3a6810c52964c2fd1a34b274267af3f2a94c1883e7b89c709db",
+      "source": "desktop/src/Shell.cpp"
+    },
+    "desktop/src/Shell.h": {
+      "license": "MIT",
+      "sha256": "39c8dad67e6f79180b52880aaab9b1076cebd23b3d4f9266d1f9a3c42e7430b8",
+      "source": "desktop/src/Shell.h"
+    },
+    "desktop/tests/Check.cpp": {
+      "license": "MIT",
+      "sha256": "2d1c8586dbab10b50b38c2fdd2864382065a0b62a78822fe95d4b14f4852bd60",
+      "source": "desktop/tests/Check.cpp"
     },
     "ios/Console/AppSettings.swift": {
       "license": "MIT",
@@ -5224,7 +5374,7 @@
     },
     "ios/Packages/Grove/fixture.py": {
       "license": "MIT",
-      "sha256": "02f6a486dd819893d3c39bfc04b8659876897eff664e29bb37e61f7c09dc06ac",
+      "sha256": "bb3bb5b18c5b40c877320c9ef66f1cbeec1c5c712d719805185db4e79b4aeac7",
       "source": "ios/Packages/Grove/fixture.py"
     },
     "ios/Packages/Grove/package.json": {

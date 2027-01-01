@@ -4,6 +4,7 @@ import hashlib
 import json
 from math import isqrt
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -525,7 +526,9 @@ def painting():
 def cartridge():
     with tempfile.TemporaryDirectory() as tmp:
         obj = Path(tmp) / 'sunseed.o'
-        subprocess.run(['xcrun', 'clang', '-target', 'armv4t-none-eabi', '-c',
+        # Xcode's clang on a Mac. Elsewhere, any clang with the ARM backend.
+        clang = ['xcrun', 'clang'] if shutil.which('xcrun') else ['clang']
+        subprocess.run([*clang, '-target', 'armv4t-none-eabi', '-c',
                         Path(__file__).with_name('Sunseed.s'), '-o', obj], check=True)
         elf = obj.read_bytes()
     # A single ARM code section with local branches. No linker or boot image.
