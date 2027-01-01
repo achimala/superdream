@@ -36,6 +36,7 @@ final class Encounter {
     view.tick = tick
     view.starter = starter
     view.releaseFrame = releaseFrame
+    view.trainerOpening = trainerOpening
     view.foeThrow = foeThrow
     view.beat = acted
     return view
@@ -352,7 +353,8 @@ final class Encounter {
       playerOpening =
         ordinary && (trainer || wild)
         && (first.command == BattleTrainerIntro
-        || (!trainer && first.command == BattlePrint && first.stringID == 0))
+          || (first.command == BattlePrint && first.stringID == 0)
+          || (trainer && intro.battlers.1.command == BattleTrainerIntro))
       trainerOpening = trainer && playerOpening
       room = intro.origin >> 8
       court = ordinary ? duel.court : nil
@@ -461,16 +463,26 @@ final class Encounter {
     rescueCaption(&buf)
     let text =
       duel.active ? duel.page : String(cString: buf).trimmingCharacters(in: .whitespacesAndNewlines)
+    // Trainer controllers own both entrances. They also cover returning
+    // from a party menu without seeing the intro or a particular caption.
+    let trainer = duel.active && duel.trainerBattle
     if mode >= 4 || (duel.active ? !playerOpening : a.hp < a.maxHP || b.hp < b.maxHP) {
       releaseFrame = 149
     }
-    if text.hasPrefix("Go!") || releaseFrame > 0 { releaseFrame = min(releaseFrame + 1, 149) }
+    if trainer && mode == 3 && duel.nearSend.launch && !sending {
+      playerOpening = true
+      trainerOpening = true
+      releaseFrame = 63  // start at the wind-up on the controller edge
+    }
+    if (!trainer && text.hasPrefix("Go!")) || releaseFrame > 0 {
+      releaseFrame = min(releaseFrame + 1, 149)
+    }
     wallyIntro?.prepare(self)
     if let age = foeThrow, age >= 0 { foeThrow = age < 112 ? age + 1 : nil }
     if mode >= 4 { foeThrow = nil }
+    if trainer && mode == 3 && duel.farSend.launch && (foeThrow ?? -1) < 0 { foeThrow = 0 }
     if text != caption {
       if duel.active {
-        if text.hasSuffix("!"), text.contains(" sent out ") { foeThrow = 0 }
         // Printers emit the move a glyph at a time. Start only on the
         // completed announcement and retain its age while the page clears.
         if take == nil, text.hasSuffix("!"),
@@ -769,7 +781,8 @@ final class Encounter {
       if swing <= 30 {
         var ball =
           poses[401]
-          ?? Pose(position: live.hand, scale: 0.79, action: SIMD4(0, 1, 0, 0), yaw: -0.83)
+          ?? Pose(position: live.hand, scale: 0.79, action: SIMD4(0, duel.capture?.kind ?? 4, 0, 0), yaw: -0.83)
+        ball.action.y = duel.capture?.kind ?? 4
         ball.position = live.hand
         ball.lift = live.height
         poses[401] = ball
@@ -779,7 +792,9 @@ final class Encounter {
     guard !duel.active || playerOpening || !duel.trainer.isEmpty, mode > 0 || departing,
       grip.count >= 7 else { return }
     if let finish, !finish.won {
-      finish.receive(grip, ball: Int32(401 + starter), poses: &poses)
+      let ball = Int32(401 + starter)
+      finish.receive(grip, ball: ball, poses: &poses)
+      poses[ball]?.action.y = duel.nearSend.ball
       return
     }
     let t = throwTime
@@ -799,7 +814,7 @@ final class Encounter {
     poses[id] = Pose(
       position: place, lift: 0.19 + (height - 0.19) * pickup + 0.72 * sin(.pi * pickup),
       scale: scale, tilt: -0.39 * (1 - pickup) + u * 6.28, flash: max(glow, open),
-      action: SIMD4<Float>(open, 0, 0, 0), yaw: pickup * 6.42 + u * 6.28)
+      action: SIMD4<Float>(open, duel.active ? duel.nearSend.ball : 4, 0, 0), yaw: pickup * 6.42 + u * 6.28)
   }
   var poses: [Int32: Pose] {
     let t = Float(tick) * 0.065
@@ -828,7 +843,7 @@ final class Encounter {
         group[Int32(401 + i)] = Pose(
           position: pos, lift: 0.19 - 0.44 * fade,
           scale: 1.18 + 0.44 * focusWeights[i], tilt: -0.39, flash: sin(.pi * absorb),
-          yaw: 0)
+          action: SIMD4(0, 4, 0, 0), yaw: 0)
       }
       group[8] = Pose(position: V2(9.04, 13.55), scale: 1.25, yaw: 0.41)
       group[400] = Pose(position: V2(10.59, 13.51), yaw: -0.2)
@@ -843,7 +858,7 @@ final class Encounter {
         position: V2(11.04, 14.22) + V2(2.68, -0.84) * (1 - u),
         lift: 0.73 + (1 - u) * (0.58 + 2.4 * u),
         scale: 0.79 * smooth(t, 0, 5) * (1 - smooth(t, 34, 42)),
-        tilt: -u * 6.28, flash: open, action: SIMD4<Float>(open, 0, 0, 0), yaw: -u * 6.28)
+        tilt: -u * 6.28, flash: open, action: SIMD4<Float>(open, duel.farSend.ball, 0, 0), yaw: -u * 6.28)
     }
     for side in [1, -1] {
       let own = side == 1

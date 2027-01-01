@@ -94,7 +94,7 @@ struct WallyIntro {
       poses[401] = Pose(
         position: V2(point.x, point.z), lift: point.y,
         scale: 0.79 * (1 - smooth(t, 42, 50)), tilt: spin,
-        flash: smooth(t, 35, 40), action: SIMD4(open, 0, 0, 0), yaw: Self.mark.yaw)
+        flash: smooth(t, 35, 40), action: SIMD4(open, 4, 0, 0), yaw: Self.mark.yaw)
     }
     pitch.stage(&poses, at: t, ready: ready, shake: 0, full: 0.79)
   }

@@ -629,7 +629,7 @@ final class PairedBattle {
       let spin = (near ? 1 : -1) * u * 2 * Float.pi
       poses[slot] = Pose(position: source + (target - source) * u, lift: height,
         scale: 0.78 * fade, tilt: spin, flash: open,
-        action: SIMD4<Float>(open, 0, 0, 0), yaw: spin)
+        action: SIMD4<Float>(open, SendOut.kind(fighters[i].live.mon.ball), 0, 0), yaw: spin)
     }
   }
 

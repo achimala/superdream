@@ -224,6 +224,7 @@ typedef struct {
 
 typedef struct {
     int species, national, level, hp, maxHP, item;
+    int ball; // origin ball from the owning party member, independent of held item
     uint32_t personality, trainerID, experience, status; // status1, including sleep/toxic counters
     char name[32], nickname[32];
     BattleMove moves[BattleMoves]; // id 0 is an empty slot

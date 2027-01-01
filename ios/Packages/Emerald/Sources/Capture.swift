@@ -18,7 +18,7 @@ struct Capture {
   private var frame: UInt32
   private var origin: UInt32
   private let target: UInt32
-  private let kind: Float  // item number of the ball: 1 Master, 2 Ultra, 3 Great, 4 the plain one
+  let kind: Float
   private var contact = Self.landing(on: SurfaceEnvironment(), at: Self.patch, time: 0)
   private var offshore: Bool { contact.floats }
   private let height: Float
@@ -88,7 +88,7 @@ struct Capture {
     frame = f.frame
     origin = f.frame
     target = f.battlers.1.mon.personality
-    kind = f.flags == 0x204 || f.flags == BattleSafari ? 4 : Float(f.item)
+    kind = f.flags == 0x204 ? 4 : f.flags == BattleSafari ? 5 : SendOut.kind(f.item)
     height = Self.heights[f.battlers.1.mon.species] ?? 1.12
     wally = f.flags == 0x204
     safari = f.flags == BattleSafari

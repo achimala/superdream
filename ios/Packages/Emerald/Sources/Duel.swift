@@ -3,6 +3,8 @@ import Foundation
 // This presentation only takes ownership of ordinary singles when both
 // appearances and the menu state are known. Use original video for everything else.
 struct Duel {
+  var nearSend = SendOut(), farSend = SendOut()
+  var trainerBattle = false
   struct Growth: Equatable {
     let name: String
     let level: Int32
@@ -259,6 +261,8 @@ struct Duel {
         rare = (RareArrival(), RareArrival())
         breach = Breach()
         met = false
+        nearSend = SendOut()
+        farSend = SendOut()
         recall = 0
         coach = 0
       }
@@ -357,7 +361,30 @@ struct Duel {
     attacker = f.attacker == 0 ? 1 : f.attacker == 1 ? -1 : nil
     canStopRecord = f.canStopRecord
     recorded = f.flags & UInt32(BattleRecorded) != 0
+    trainerBattle = f.trainer
+    nearSend = SendOut(f.battlers.0, after: nearSend, enabled: f.trainer && f.menu == BattleNoCursor)
+    farSend = SendOut(f.battlers.1, after: farSend, enabled: f.trainer && f.menu == BattleNoCursor)
     active = true
     return f.menu == BattleActionCursor ? 4 : f.menu == BattleMoveCursor ? 5 : 3
+  }
+}
+
+// Controller commands remain active across several frames. Emit one edge per
+// slot, including a replacement with the same species as its predecessor.
+struct SendOut {
+  var ball: Float = 4
+  var launch = false
+  private var slot: Int32?
+
+  static func kind(_ item: Int32) -> Float { (1...12).contains(item) ? Float(item) : 4 }
+
+  init() {}
+  init(_ b: BattleBattler, after prior: SendOut, enabled: Bool) {
+    ball = Self.kind(b.mon.ball)
+    guard enabled, !b.absent, b.mon.hp > 0,
+      b.command == BattleThrowMon || b.command == BattleSwitchIn || b.command == BattleLoadMon
+    else { return }
+    slot = b.slot
+    launch = prior.slot != slot
   }
 }

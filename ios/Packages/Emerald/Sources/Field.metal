@@ -450,8 +450,8 @@ vertex Varyings fieldVertex(const device Vertex* frameA [[buffer(0)]],
             p.y-=smoothstep(.04f,.78f,p.y)*.045*pitch;
             p.z+=smoothstep(.13f,1.34f,p.y)*.13*pitch;
         }
-        if(d.flags.x==12 && d.action.x>0 && a.r>a.g*2){
-            // The red half hinges at the back edge.
+        if(d.flags.x==12 && d.action.x>0 && (d.action.w == -401.f ? a.wind != 0 : a.r>a.g*2)){
+            // Generated lids carry a hinge bit independent of the enamel.
             float turn=-1.42*d.action.x;
             float2x2 hinge=float2x2(cos(turn),sin(turn),-sin(turn),cos(turn));
             p.yz=hinge*(p.yz+float2(0,.11))-float2(0,.11);

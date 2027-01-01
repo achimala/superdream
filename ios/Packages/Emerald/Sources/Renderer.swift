@@ -753,6 +753,7 @@ final class Renderer {
     return event
   }
   private var pairMotion = PairMotion()
+  private var battleBalls = [Int: MeshSlice]()
 
   func movingPair(_ game: Session) -> Bool {
     !game.original && game.pair.inMotion && !game.pairStage.isEmpty
@@ -1340,6 +1341,9 @@ final class Renderer {
       let maps = pack.maps
       var texture = -1
       let clearing = frame.common.eye.w > 1 && pack.scene.chunks.contains { $0.material == 10 }
+      // A pack can split the shell and button into separate textured chunks.
+      // Draw the complete replacement once per actor in each pass.
+      var drawnBalls = Set<Int32>()
       for (number, chunk) in pack.scene.chunks.enumerated() {
         if landed, !rescueActive, pack === rescue, chunk.actor != 401 { continue }
         if cast != .all {
@@ -1493,8 +1497,19 @@ final class Renderer {
               enc.setFragmentTexture(rescue?.probes ?? town.probes, index: 3)
             }
           }
-          let mesh = MeshSlice(vertices: vertices, offset: a, nextOffset: b, indices: wood?.buffer ?? vertices,
+          var mesh = MeshSlice(vertices: vertices, offset: a, nextOffset: b, indices: wood?.buffer ?? vertices,
             indexOffset: wood?.offset ?? chunk.start, count: wood?.count ?? count)
+          if chunk.material == 12, (401...403).contains(id), (1...12).contains(draw.action.y) {
+            let item = Int(draw.action.y)
+            if battleBalls[item] == nil { battleBalls[item] = BattleBall(item).mesh(vertices.device) }
+            if let ball = battleBalls[item] {
+              guard drawnBalls.insert(id).inserted else { continue }
+              mesh = ball
+              draw.flags.y = 0
+              draw.action.y = 0  // enamel is in the mesh, skip the pack decal
+              draw.action.w = -401
+            }
+          }
           if chunk.actor > 0 {
             transform.tag(enc, actor: id, at: V2(draw.pose.x, draw.pose.y))
           } else {
@@ -3126,7 +3141,8 @@ private struct BattleMotion {
       let delta = a.yaw - p.yaw
       p.yaw += atan2(sin(delta), cos(delta)) * back
       p.action.x += (a.action.x - p.action.x) * back
-      p.action.y += (a.action.y - p.action.y) * back
+      // Ball item IDs are categorical, even when two throws reuse a slot.
+      if !(401...403).contains(id) { p.action.y += (a.action.y - p.action.y) * back }
       p.action.z += (a.action.z - p.action.z) * back
       if (401...410).contains(id) {
         if abs(a.phase - p.phase) < 1.5 { p.phase += (a.phase - p.phase) * back }

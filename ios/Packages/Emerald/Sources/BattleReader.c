@@ -221,6 +221,8 @@ static bool partyMon(Core *c, unsigned p, BattleMon *m) {
     const uint32_t *attacks = data + 3*(strchr(blocks, 'A') - blocks);
     m->species = growth[0] & 0xffff;
     m->item = growth[0] >> 16;
+    const uint32_t *misc = data + 3*(strchr(blocks, 'M') - blocks);
+    m->ball = (misc[0] >> 27) & 15; // origin halfword, bits 11...14
     m->experience = growth[1];
     m->status = word(c, p+80);
     m->level = byte(c, p+84);
@@ -621,6 +623,7 @@ static bool battler(Core *c, BattleFrame *f, int id) {
     if (b->slot < 0 || (b->slot != b->partyIndex && f->opcode != 0x4d)) return false;
     const BattleMon *member = &party->slots[b->slot];
     m->national = member->national;
+    m->ball = member->ball;
     memcpy(m->name, member->name, sizeof(m->name));
     memcpy(m->nickname, member->nickname, sizeof(m->nickname));
     m->experience = word(c, p+68);
