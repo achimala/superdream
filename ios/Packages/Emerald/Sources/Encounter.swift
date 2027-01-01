@@ -52,6 +52,16 @@ final class Encounter {
   var releaseFrame = 0
   private(set) var trainerOpening = false
   private var playerOpening = false
+  // Only the first send-out. Mode 3 is reused for every attack and switch.
+  private(set) var introPending = false
+  var automaticIntroDelay: Bool {
+    guard introPending, mode == 3, entrance < 900, duel.active,
+      !duel.waiting, !duel.choices, duel.lesson == nil, duel.safari == nil,
+      duel.capture == nil, !duel.recorded, duel.rare.0.since == nil, duel.rare.1.since == nil,
+      duel.breach.clock == nil, shot == nil, finish == nil else { return false }
+    if let age = foeThrow, (0...84).contains(age) { return false }
+    return releaseFrame == 0 || throwTime <= 0 || throwTime >= 79
+  }
   // BPEE's first four Rustboro Gym trainer IDs (leader and three students).
   // regionMap() has no valid field grid while the battle callback owns VRAM.
   // Keep the court between two opponents, including leader rematches.
@@ -353,6 +363,7 @@ final class Encounter {
         ordinary && (trainer || wild)
         && (first.command == BattleTrainerIntro
         || (!trainer && first.command == BattlePrint && first.stringID == 0))
+      introPending = playerOpening
       trainerOpening = trainer && playerOpening
       room = intro.origin >> 8
       court = ordinary ? duel.court : nil
@@ -376,6 +387,7 @@ final class Encounter {
     wallyIntro = duel.lesson.flatMap(WallyIntro.init)
     let previous = mode
     mode = next
+    if mode != 3 { introPending = false }
     guard mode > 0 else { return }
     cursor = duel.active ? duel.cursor : rescueCursor(mode)
     #if DEBUG

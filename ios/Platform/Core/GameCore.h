@@ -10,6 +10,8 @@ void gameClose(void);
 int gameWidth(void);
 int gameHeight(void);
 double gameRate(void);
+void gameSetFastForward(bool enabled);
+void gameSetPlaybackRate(int speed);
 bool gameRecognizes(const char *path);
 int gameBoot(const char *rom, const char *save);
 bool gameRestore(const void *data, size_t length);

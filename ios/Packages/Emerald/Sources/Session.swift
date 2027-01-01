@@ -135,6 +135,24 @@ final class Session {
   private(set) var profile: GameProfile?
   private(set) var cartridge: Cartridge
   private(set) var rate = 59.7275
+  var fastForward = false
+  private var appliedSpeed = 1
+  var playbackSpeed: Int {
+    let base = fastForward ? 2 : 1
+    guard !usesClassicVideo, let field = profile as? EmeraldProfile, !pair.active else { return base }
+    if panels.automaticSaveDelay { return 6 }
+    guard !panels.visible, !hasMenuPage, !opening.visible else { return base }
+    return field.approachingBattle || field.encounter.automaticIntroDelay ? 4 : base
+  }
+
+  func applyPlaybackSpeed() -> Int {
+    let speed = playbackSpeed
+    if speed != appliedSpeed {
+      gameSetPlaybackRate(Int32(speed))
+      appliedSpeed = speed
+    }
+    return speed
+  }
   // Presentation belongs to the game. A cold pipeline may delay its
   // display, but must never change that choice to the cartridge picture.
   var drawable: (() -> Bool)?

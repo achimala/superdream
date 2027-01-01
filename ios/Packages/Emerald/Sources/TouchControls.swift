@@ -83,6 +83,7 @@ final class TouchOnward: UIControl {
 /// Everything a thumb needs while Emerald is a place instead of a screen.
 final class TouchControls: UIView {
   let pilot = TouchPilot()
+  let speed = TouchMark.speedButton()
   let pad = UIView()  // The stick's home, for assistive technology and tests
   private let stick = TouchStick()
   private let deed = TouchTag()
@@ -157,11 +158,11 @@ final class TouchControls: UIView {
     pad.accessibilityHint = "Drag to walk. Push further to run."
     pad.accessibilityTraits = .allowsDirectInteraction
     addSubview(pad)
-    for view in [stick, deed, item, menu, shelf, original] { addSubview(view) }
+    for view in [stick, deed, item, menu, shelf, original, speed] { addSubview(view) }
     deed.accessibilityIdentifier = "Action"
     deed.isHidden = true
     deed.changed = { [weak self] in self?.act($0) }
-    for mark in [menu, item, shelf, original] {
+    for mark in [menu, item, shelf, original, speed] {
       mark.changed = { [weak self] in self?.feel($0) }
     }
     menu.addAction(UIAction { [weak self] _ in self?.pilot.tap(8) }, for: .primaryActionTriggered)
@@ -187,6 +188,7 @@ final class TouchControls: UIView {
     item.center = next.item
     shelf.center = next.library
     original.center = next.original
+    speed.center = next.speed
     place()
   }
   private func place() {
