@@ -129,7 +129,7 @@
     },
     "ios/Console/AppSettings.swift": {
       "license": "MIT",
-      "sha256": "1afaa59d625119d03a9d518bb64dc96e53e5a957c3547f8abdba7655f6d09950",
+      "sha256": "94b425a3d15bcc0640ba2125d46a9ade9ac0c6d02d30cbc03daa41ecc82c8c37",
       "source": "ios/Console/AppSettings.swift"
     },
     "ios/Console/AppUpdates.swift": {
@@ -992,6 +992,16 @@
       "sha256": "d480026047a9d7a92c2bbae0a6617a38b8cf01255a763a821d0fdf02ebdaa5f8",
       "source": "ios/Console/Hardware/shelf/stills.bin"
     },
+    "ios/Console/Icons/Midnight.png": {
+      "license": "MIT",
+      "sha256": "0644cccb99e0da460a741fa2f6806b63ae7b2c32d8ee4531e3bb998aeebf8a06",
+      "source": "ios/Console/Icons/Midnight.png"
+    },
+    "ios/Console/Icons/Sunset.png": {
+      "license": "MIT",
+      "sha256": "4cdf17764b4702e9adc574db31c003d63906a3fb047e5e945743ac673d99d78e",
+      "source": "ios/Console/Icons/Sunset.png"
+    },
     "ios/Console/InstalledContent.swift": {
       "license": "MIT",
       "sha256": "6be838f00ee3c76b230f38a5fad1d32631e4e8691814ec2ea2f71c37c436815d",
@@ -1084,7 +1094,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "b76684df58b4b51d66481f027befcb06d1bc0c20dd55ae34b8eaa77b549569b0",
+      "sha256": "d5f72c2dea406eeddebcf147a4ffb7b5e5641aaab8adc918216b3deefca31b07",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {

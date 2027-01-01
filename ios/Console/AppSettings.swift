@@ -40,6 +40,7 @@ private struct AppSettings: View {
   var body: some View {
     NavigationStack {
       Form {
+        AppIconPicker()
         if let release = updates.release {
           Section {
             Label(
@@ -128,6 +129,91 @@ private struct AppSettings: View {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
         }
+      }
+    }
+  }
+}
+
+private struct AppIconPicker: View {
+  private enum Icon: String, CaseIterable {
+    case original = "AppIcon", sunset = "Sunset", midnight = "Midnight"
+
+    var title: String { self == .original ? "Original" : rawValue }
+  }
+
+  // Read the compiled catalog so custom and independent builds never offer
+  // an icon they don't contain. iOS represents the primary icon with nil.
+  private static let primary: Icon? = {
+    guard let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any],
+      let base = icons["CFBundlePrimaryIcon"] as? [String: Any],
+      let name = base["CFBundleIconName"] as? String, let primary = Icon(rawValue: name),
+      let alternates = icons["CFBundleAlternateIcons"] as? [String: Any],
+      Icon.allCases.allSatisfy({ $0 == primary || alternates[$0.rawValue] != nil })
+    else { return nil }
+    return primary
+  }()
+
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.dynamicTypeSize) private var textSize
+  @State private var alternate = UIApplication.shared.alternateIconName
+  @State private var pending: Icon?
+  @State private var failure: String?
+
+  var body: some View {
+    if let primary = Self.primary, UIApplication.shared.supportsAlternateIcons {
+      Section("App Icon") {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+        layout {
+          ForEach(Icon.allCases, id: \.self) { icon in
+            let selected = (alternate ?? primary.rawValue) == icon.rawValue
+            Button {
+              guard !selected, pending == nil else { return }
+              pending = icon
+              Task { @MainActor in
+                defer {
+                  alternate = UIApplication.shared.alternateIconName
+                  pending = nil
+                }
+                do {
+                  try await UIApplication.shared.setAlternateIconName(icon == primary ? nil : icon.rawValue)
+                } catch {
+                  failure = error.localizedDescription
+                }
+              }
+            } label: {
+              VStack(spacing: 8) {
+                Image("Preview" + icon.rawValue)
+                  .resizable()
+                  .frame(width: 56, height: 56)
+                  .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                  .accessibilityHidden(true)
+                Text(icon.title).font(.subheadline)
+                if pending == icon {
+                  ProgressView().controlSize(.small)
+                } else {
+                  Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                }
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 6)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(pending != nil)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("AppIcon." + icon.rawValue)
+          }
+        }
+        .onChange(of: phase, initial: true) { _, value in
+          if value == .active { alternate = UIApplication.shared.alternateIconName }
+        }
+        .alert("Couldn’t Change App Icon", isPresented: Binding(
+          get: { failure != nil }, set: { if !$0 { failure = nil } }
+        )) {
+          Button("OK") { failure = nil }
+        } message: { Text(failure ?? "") }
       }
     }
   }

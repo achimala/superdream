@@ -334,6 +334,32 @@ def export(folder, classic=False, packages=None):
             copy(name)
 
 
+ICON_CHOICES = ("Sunset", "Midnight")
+
+
+def icon_choices(catalog, original):
+    """Keep 1024px originals in app icon sets and generate small previews for Settings."""
+    info = {"author": "xcode", "version": 1}
+    catalog.mkdir()
+    (catalog / "Contents.json").write_text(json.dumps({"info": info}))
+    for name in ("AppIcon", *ICON_CHOICES):
+        image = original if name == "AppIcon" else IOS / "Console/Icons" / (name + ".png")
+        if name != "AppIcon":
+            slot = catalog / (name + ".appiconset")
+            slot.mkdir()
+            shutil.copyfile(image, slot / image.name)
+            entry = dict(filename=image.name, idiom="universal", platform="ios", size="1024x1024")
+            (slot / "Contents.json").write_text(json.dumps(dict(info=info, images=[entry])))
+        preview = catalog / ("Preview" + name + ".imageset")
+        preview.mkdir()
+        subprocess.run(
+            ["sips", "-Z", "168", image, "--out", preview / "Icon.png"],
+            check=True, stdout=subprocess.DEVNULL,
+        )
+        entry = dict(filename="Icon.png", idiom="universal", scale="3x")
+        (preview / "Contents.json").write_text(json.dumps(dict(info=info, images=[entry])))
+
+
 class Branding(NamedTuple):
     name: str
     renderer: Path
@@ -482,6 +508,9 @@ def spec(classic=False, packages=None, brand=None):
             settings["OTHER_LDFLAGS"] = settings.get("OTHER_LDFLAGS", "") + (
                 " $(SRCROOT)/../.local/$(PLATFORM_NAME)/libdracodec.a -lc++"
             )
+        if brand.official and not demo:
+            inputs.append("Generated/Alternates.xcassets")
+            settings["ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES"] = " ".join(ICON_CHOICES)
         add(
             name,
             inputs + shaders + [brand.asset_catalog],
@@ -633,6 +662,13 @@ def identity(brand=None, source_install=False):
         if brand.icon is not None:
             command.append(brand.icon)
         subprocess.run(command, check=True)
+        choices = generated / "Alternates.xcassets"
+        if brand.official:
+            icon_choices(Path(temp) / choices.name, brand.icon)
+        if choices.exists():
+            shutil.rmtree(choices)
+        if brand.official:
+            (Path(temp) / choices.name).rename(choices)
         catalog = generated / "Identity.xcassets"
         if catalog.exists():
             shutil.rmtree(catalog)
