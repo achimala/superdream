@@ -522,6 +522,16 @@ precondition(
 // Without any usable stock mesh there is nothing to alias.
 precondition(
   renderer.placeholder(id: 1001, graphic: 87, map: live, town: town([0: nil])) == nil)
+// Negative particle pose IDs (BerryPlant watering/growth beads) must not
+// trap when converted for stock-actor lookup and still borrow a placeholder.
+precondition(
+  renderer.placeholder(id: -16, graphic: nil, map: live, town: fallbackTown) == 5)
+precondition(
+  renderer.placeholder(id: -16, graphic: 87, map: live, town: graphicTown) == 87)
+precondition(
+  renderer.placeholder(id: -16, graphic: -4, map: live, town: fallbackTown) == 5)
+precondition(
+  renderer.placeholder(id: -16, graphic: nil, map: live, town: town([0: nil])) == nil)
 '''
         subprocess.run(["swift", "-"], input=program, text=True, timeout=60, check=True)
 

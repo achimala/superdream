@@ -842,7 +842,9 @@ final class Renderer {
       {
         return nil
       }
-    } else if town.scene.chunks.contains(where: { $0.actor == UInt32(id) }) {
+    } else if id >= 0, town.scene.chunks.contains(where: { $0.actor == UInt32(id) }) {
+      // Negative IDs are live-only poses (berry watering beads and growth
+      // sparkles) that never match a stock actor; casting them traps.
       return nil
     }
     let stock = town.scene.chunks.filter { $0.actor > 0 && $0.skin == nil }
@@ -2103,7 +2105,7 @@ final class Renderer {
           let actor = doubles == nil ? event.performer(slot) : game.pair.effects.actor(slot)
           let appearance = doubles == nil ? event.duel.costumes[slot] : game.pairLooks[slot]
           if Duel.builtIn.contains(species) && appearance == nil {
-            actorAliases[UInt32(species), default: []].append(slot)
+            if species >= 0 { actorAliases[UInt32(species), default: []].append(slot) }
             continue
           }
           let path = appearance?.directory ?? Duel.directory.appendingPathComponent(String(species))
@@ -2257,7 +2259,7 @@ final class Renderer {
       }
       if repeatShot == nil, repeatedPair == nil, active, let event, let rigs = rescue?.scene.rigs {
         for (key, joints) in rigs {
-          guard let id = Int32(key) else { continue }
+          guard let id = Int32(key), id >= 0 else { continue }
           let slots = actorAliases[UInt32(id)] ?? (doubles == nil ? [id] : [])
           for slot in slots where poses[slot] != nil && !replaced.contains(slot) {
             let event = doubles == nil ? event.performer(slot) : game.pair.effects.actor(slot)

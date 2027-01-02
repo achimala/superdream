@@ -4354,7 +4354,7 @@
     },
     "ios/Packages/Emerald/Sources/Renderer.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ce8274aaa438666f9abeb0b1a41d4576c5b13c57f39564f36ace7f7053ba0adb",
+      "sha256": "5e92f29ae8baa024635406707177975cfb72b59ec8a09039acd68f1f021c982e",
       "source": "ios/Packages/Emerald/Sources/Renderer.swift"
     },
     "ios/Packages/Emerald/Sources/RescueRig.swift": {
@@ -5449,7 +5449,7 @@
     },
     "ios/Tests/test_emerald.py": {
       "license": "MIT",
-      "sha256": "de5c17e69508fea509defd23f5d82b97da65be1adee106017a98279b8c93a119",
+      "sha256": "7ec0b720161b6f23afde7f66e2390021d3fd20873bd2b42d72390f14157d4962",
       "source": "ios/Tests/test_emerald.py"
     },
     "ios/Tests/test_move_cues.py": {
