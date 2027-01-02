@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 
@@ -30,16 +31,16 @@ bool fieldBloomRead(BloomFrame *out);
 // the last noninteractive page only for the pending move callback or
 // its first live task. The same loader also serves ordinary menu exits.
 static inline bool bloomLeaving(const GameReadPort *c, unsigned cb) {
-  if ((cb != 0x080860c9 && cb != 0x080860f5) ||
-      c->word(0x0203cec8) != 0x080860c9 || c->byte(0x0203ced0))
+  if ((cb != emeraldAddress(0x080860c9) && cb != emeraldAddress(0x080860f5)) ||
+      c->word(0x0203cec8) != emeraldAddress(0x080860c9) || c->byte(0x0203ced0))
     return false;
   unsigned move = c->word(0x0203ceec);
-  if (move != BloomUseScent && move != BloomUseTeleport)
+  if (move != emeraldAddress(BloomUseScent) && move != emeraldAddress(BloomUseTeleport))
     return false;
-  if (c->word(0x03005db0) == 0x081b5739)
+  if (c->word(0x03005db0) == emeraldAddress(0x081b5739))
     return true;
   for (unsigned t = 0x03005e00; t < 0x03006080; t += 40)
-    if (c->byte(t + 4) == 1 && c->word(t) == 0x081b5751)
+    if (c->byte(t + 4) == 1 && c->word(t) == emeraldAddress(0x081b5751))
       return true;
   return false;
 }

@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald, BPEE rev 0. Read only. MatchCall owns power, the three
 // main menu variants, the directory, options, and calls, including fades.
 #include "GameRead.h"
@@ -35,13 +36,13 @@ typedef struct {
 // The root and the per-screen input function change on different frames.
 // In particular 0x081c97bd is shared by every *departing* menu.
 static bool owner(const GameReadPort *c, Owner *o) {
-    if (!c || word(c,0x030022c4) != 0x081c7401 ||
-        word(c,0x080000ac) != 0x45455042 || byte(c,0x080000bc)) return false;
+    if (!c || word(c,0x030022c4) != emeraldAddress(0x081c7401) ||
+        word(c,0x080000ac) != emeraldCode() || byte(c,0x080000bc)) return false;
     unsigned root = word(c,0x0203cf40), save = word(c,0x03005d8c);
     if (!ram(root,92) || !ram(save,0x31b0) || !flag(c,save,0x862)) return false;
     unsigned task = 0x03005e00;
     for (; task < 0x03006080; task += 40)
-        if (byte(c,task+4) == 1 && word(c,task) == 0x081c742d) break;
+        if (byte(c,task+4) == 1 && word(c,task) == emeraldAddress(0x081c742d)) break;
     if (task == 0x03006080) return false;
     unsigned phase = half(c,task+8), id = word(c,root+4);
     if (phase < 2 || phase > 4 || id > 14) return false;
@@ -53,14 +54,14 @@ static bool owner(const GameReadPort *c, Owner *o) {
             if (!ram(data,16)) return false;
             unsigned menu = half(c,data);
             fn = word(c,data+12);
-            if (menu == 2 && fn == 0x081c9601) {
+            if (menu == 2 && fn == emeraldAddress(0x081c9601)) {
                 // The Ribbons tab was unlocked, but the last winner
                 // left the collection. The main reader excludes this alert.
                 if (!flag(c,save,0x89b) || word(c,root+12) || half(c,data+4) != 3) return false;
             } else if (menu == 3) {
-                if (fn != 0x081c963d && fn != 0x081c9799 && fn != 0x081c97bd) return false;
+                if (fn != emeraldAddress(0x081c963d) && fn != emeraldAddress(0x081c9799) && fn != emeraldAddress(0x081c97bd)) return false;
             } else if (menu == 4) {
-                if (fn != 0x081c96fd && fn != 0x081c97a5 && fn != 0x081c97bd) return false;
+                if (fn != emeraldAddress(0x081c96fd) && fn != emeraldAddress(0x081c97a5) && fn != emeraldAddress(0x081c97bd)) return false;
             } else return false;
             break;
         }
@@ -70,37 +71,37 @@ static bool owner(const GameReadPort *c, Owner *o) {
                 !ram(word(c,root+80),0x884) || word(c,root+80) != word(c,0x0203a144))
                 return false;
             fn = word(c,data+16);
-            if (fn != 0x081cc569 && fn != 0x081cc5dd) return false;
+            if (fn != emeraldAddress(0x081cc569) && fn != emeraldAddress(0x081cc5dd)) return false;
             break;
         case matchHandler:
             data = word(c,root+36);
-            if (!ram(data,28) || (fn = word(c,data+24)) != 0x081cacb9) return false;
+            if (!ram(data,28) || (fn = word(c,data+24)) != emeraldAddress(0x081cacb9)) return false;
             break;
         case conditionHandler:
             data = word(c,root+60);
             if (!ram(data,0x678c) || !ram(word(c,root+64),0x1830)) return false;
             fn = word(c,data+0x6304);
-            if (fn != 0x081cd08d && fn != 0x081cd111 && fn != 0x081cd19d) return false;
+            if (fn != emeraldAddress(0x081cd08d) && fn != emeraldAddress(0x081cd111) && fn != emeraldAddress(0x081cd19d)) return false;
             break;
         case searchHandler:
             data = word(c,root+44);
             if (!ram(data,36)) return false;
             fn = word(c,data);
-            if (fn != 0x081cf011 && fn != 0x081cf031 && fn != 0x081cf0b1 && fn != 0x081cf0b9)
+            if (fn != emeraldAddress(0x081cf011) && fn != emeraldAddress(0x081cf031) && fn != emeraldAddress(0x081cf0b1) && fn != emeraldAddress(0x081cf0b9))
                 return false;
             break;
         case ribbonsHandler:
             data = word(c,root+52);
             if (!flag(c,save,0x89b) || !ram(data,32)) return false;
             fn = word(c,data);
-            if (fn != 0x081cfa69 && fn != 0x081cfa89 && fn != 0x081cfb09 && fn != 0x081cfb11)
+            if (fn != emeraldAddress(0x081cfa69) && fn != emeraldAddress(0x081cfa89) && fn != emeraldAddress(0x081cfb09) && fn != emeraldAddress(0x081cfb11))
                 return false;
             break;
         case medalHandler:
             data = word(c,root+68);
             if (!flag(c,save,0x89b) || !ram(data,0x9c)) return false;
             fn = word(c,data+0x98);
-            if (fn != 0x081d04c5 && fn != 0x081d0549 && fn != 0x081d05d5) return false;
+            if (fn != emeraldAddress(0x081d04c5) && fn != emeraldAddress(0x081d0549) && fn != emeraldAddress(0x081d05d5)) return false;
             break;
         default: return false;
     }
@@ -118,14 +119,14 @@ static bool menu(const GameReadPort *c, Owner o, NavPageState *s, NavPageEntry *
     s->count = s->rows = type == 3 ? 3 : 6;
     s->cursor = half(c,o.data+2);
     if (s->cursor >= s->count) return false;
-    s->closing = o.callback != 0x081c963d && o.callback != 0x081c96fd;
+    s->closing = o.callback != emeraldAddress(0x081c963d) && o.callback != emeraldAddress(0x081c96fd);
     s->ready &= !s->closing;
     // These are image headings, indexed like the ROM help descriptors.
     static const char *const headings[] = {
         "Party Pokémon","Search","Cancel","Cool","Beauty","Cute","Smart","Tough","Cancel"
     };
     for (int i = 0; i < s->count; ++i) {
-        unsigned id = byte(c,0x0861fc59+type*6+i);
+        unsigned id = byte(c,emeraldAddress(0x0861fc59)+type*6+i);
         if (id < 5 || id > 13) return false;
         strcpy(rows[i].name,headings[id-5]);
         if (i == s->cursor && !LABEL(word(c,0x086202d4+4*id),s->detail)) return false;
@@ -140,7 +141,7 @@ static bool landmarks(const GameReadPort *c, Owner o, unsigned part, NavPageStat
     // Two halves of one city can have different streets and buildings.
     if (s->areaType == 2) {
         for (unsigned i = 0; i < 22; ++i) {
-            unsigned desc = 0x08623118 + i*8;
+            unsigned desc = emeraldAddress(0x08623118) + i*8;
             if (half(c,desc) != (unsigned)s->section || half(c,desc+2) != part) continue;
             unsigned p = word(c,o.root+32) + 0x818 + 200*i;
             for (int j = 0; j < 100; ++j) {
@@ -152,14 +153,14 @@ static bool landmarks(const GameReadPort *c, Owner o, unsigned part, NavPageStat
         }
     } else if (s->areaType == 1 || s->areaType == 4) {
         for (unsigned i = 0; i < 46; ++i) {
-            unsigned desc = 0x085b91b8+8*i;
+            unsigned desc = emeraldAddress(0x085b91b8)+8*i;
             if (byte(c,desc) != (unsigned)s->section || byte(c,desc+1) != part) continue;
             unsigned list = word(c,desc+4);
-            if (list < 0x085b8000 || list >= 0x085b91b8) return false;
+            if (list < 0x085b8000 || list >= emeraldAddress(0x085b91b8)) return false;
             for (int j = 0; j < 8; ++j) {
                 unsigned entry = word(c,list+4*j);
                 if (!entry) break;
-                if (entry < 0x085b8000 || entry >= 0x085b91b8) return false;
+                if (entry < 0x085b8000 || entry >= emeraldAddress(0x085b91b8)) return false;
                 unsigned gate = half(c,entry+4);
                 if (gate != 0xffff && !flag(c,o.save,gate)) continue;
                 char name[48];
@@ -177,12 +178,12 @@ static bool landmarks(const GameReadPort *c, Owner o, unsigned part, NavPageStat
 
 static bool map(const GameReadPort *c, Owner o, NavPageState *s) {
     unsigned p = word(c,o.root+80), fn = word(c,p+24), scale = half(c,p+0x2c);
-    if (fn != 0x081230c5 && fn != 0x08123191 && fn != 0x08123255 && fn != 0x08123335)
+    if (fn != emeraldAddress(0x081230c5) && fn != emeraldAddress(0x08123191) && fn != emeraldAddress(0x08123255) && fn != emeraldAddress(0x08123335))
         return false;
     if (scale < 128 || scale > 256 || byte(c,p+0x78) > 1) return false;
     s->kind = NPMap;
-    s->closing = o.callback == 0x081cc5dd;
-    s->ready &= !s->closing && (fn == 0x081230c5 || fn == 0x08123255);
+    s->closing = o.callback == emeraldAddress(0x081cc5dd);
+    s->ready &= !s->closing && (fn == emeraldAddress(0x081230c5) || fn == emeraldAddress(0x08123255));
     s->enlarged = byte(c,p+0x78);
     s->zoom = 256-scale;
     s->section = half(c,p);
@@ -200,13 +201,13 @@ static bool map(const GameReadPort *c, Owner o, NavPageState *s) {
     // interpolated already, so use the selected cell as the fixed pivot.
     s->focusX = 12 + s->x*8;
     s->focusY = 20 + s->y*8;
-    if (fn == 0x08123191) {
+    if (fn == emeraldAddress(0x08123191)) {
         unsigned remaining = byte(c,p+0x7a);
         if (remaining > 4) return false;
         int elapsed = 4-remaining;
         s->focusX += (int8_t)byte(c,p+0x7b)*elapsed*2;
         s->focusY += (int8_t)byte(c,p+0x7c)*elapsed*2;
-    } else if (fn == 0x08123335) {
+    } else if (fn == emeraldAddress(0x08123335)) {
         s->focusX = 56 + (int16_t)half(c,p+0x5c);
         s->focusY = 72 + (int16_t)half(c,p+0x5e);
     }
@@ -239,7 +240,7 @@ bool navPagesAtlas(uint8_t terrain[NPTerrain], uint8_t sections[NPCells]) {
             }
         }
     }
-    for (unsigned i = 0; i < NPCells; ++i) sections[i] = byte(c,mapGrid+i);
+    for (unsigned i = 0; i < NPCells; ++i) sections[i] = byte(c,emeraldAddress(mapGrid)+i);
     return true;
 }
 
@@ -257,8 +258,8 @@ static bool profile(const GameReadPort *c, Owner o, NavPageState *s) {
     unsigned role = 0, name = 0, text = 0, rematch = id;
     if (byte(c,row) == 1) {
         if (id >= 21) return false;
-        unsigned p = word(c,0x086252a8+4*id);
-        if (p < 0x08624d7c || p >= 0x086252a8) return false;
+        unsigned p = word(c,emeraldAddress(0x086252a8)+4*id);
+        if (p < emeraldAddress(0x08624d7c) || p >= emeraldAddress(0x086252a8)) return false;
         if (id == 2 || id == 3 || id == 7) {
             role = word(c,p+4);
             name = word(c,p+8);
@@ -273,16 +274,16 @@ static bool profile(const GameReadPort *c, Owner o, NavPageState *s) {
     } else if (byte(c,row)) return false;
     if (!text) {
         if (rematch >= 78) return false;
-        unsigned trainer = half(c,0x085500a4+16*rematch);
+        unsigned trainer = half(c,emeraldAddress(0x085500a4)+16*rematch);
         if (!trainer || trainer >= 855) return false;
-        unsigned p = 0x08310030+40*trainer;
+        unsigned p = emeraldAddress(0x08310030)+40*trainer;
         if (!name) name = p+4;
         if (!role) {
             unsigned cls = byte(c,p+1);
             if (cls > 65) return false;
-            role = 0x0830fcd4+13*cls;
+            role = emeraldAddress(0x0830fcd4)+13*cls;
         }
-        text = 0x08622028+16*rematch;
+        text = emeraldAddress(0x08622028)+16*rematch;
     }
     char line1[72], line2[72], job[48], place[48];
     if (area > 0xd5 || !LABEL(area == 0xd5 ? 0x085ec00f : word(c,sectionNames+8*area),place) ||
@@ -327,7 +328,7 @@ static bool member(const GameReadPort *c, unsigned slot, NavPageEntry *row, NavP
     const uint32_t *growth = data+3*(strchr(blocks,'G')-blocks);
     unsigned species = growth[0]&65535;
     if (!species || species > 411 || (species > 251 && species < 277)) return false;
-    unsigned info = 0x083203cc+28*species, ratio = byte(c,info+16);
+    unsigned info = emeraldAddress(0x083203cc)+28*species, ratio = byte(c,info+16);
     row->gender = ratio == 255 ? 0 : ratio == 254 || (pid&255) < ratio ? 2 : 1;
     row->species = species;
     row->rank = half(c,slot+2);
@@ -336,7 +337,7 @@ static bool member(const GameReadPort *c, unsigned slot, NavPageEntry *row, NavP
         unsigned curve = byte(c,info+19);
         if (curve > 5) return false;
         int level = 1;
-        while (level < 100 && growth[1] >= word(c,0x0831f72c+4*(curve*101+level+1))) ++level;
+        while (level < 100 && growth[1] >= word(c,emeraldAddress(0x0831f72c)+4*(curve*101+level+1))) ++level;
         row->level = level;
     }
     if (stats) {
@@ -358,7 +359,7 @@ static bool ranking(const GameReadPort *c, Owner o, unsigned team, NavPageState 
     // it and the live top row at +888 are zero.
     s->first = half(c,list+0x888);
     s->cursor = s->first + half(c,list+0x88e);
-    s->closing = o.callback != (awards ? 0x081cfa89 : 0x081cf031);
+    s->closing = o.callback != (awards ? emeraldAddress(0x081cfa89) : emeraldAddress(0x081cf031));
     s->ready &= !s->closing;
     if ((unsigned)s->first > half(c,list+0x88c) || s->cursor >= s->count ||
         s->cursor-s->first >= NPWindow) return false;
@@ -372,8 +373,8 @@ static bool ranking(const GameReadPort *c, Owner o, unsigned team, NavPageState 
 static bool medals(const GameReadPort *c, Owner o, unsigned team, NavPageState *s) {
     unsigned p = o.data;
     if (word(c,p+8) != team) return false;
-    s->kind = o.callback == 0x081d0549 ? NPInspect : NPCollection;
-    s->closing = o.callback == 0x081d05d5;
+    s->kind = o.callback == emeraldAddress(0x081d0549) ? NPInspect : NPCollection;
+    s->closing = o.callback == emeraldAddress(0x081d05d5);
     s->ready &= !s->closing;
     s->regular = half(c,p+16);
     s->gift = half(c,p+18);
@@ -394,15 +395,15 @@ static bool medals(const GameReadPort *c, Owner o, unsigned team, NavPageState *
     else if (cell >= 27 && cell < 27+s->gift) s->cursor = s->regular+cell-27;
     else return false;
     unsigned id = s->medals[s->cursor], text;
-    if (id < 25) text = 0x086239ac+8*id;
+    if (id < 25) text = emeraldAddress(0x086239ac)+8*id;
     else {
         unsigned event = byte(c,o.save+0x31a8+(id-25));
         if (!event || event > 64) return false;
-        text = 0x08623df8+8*(event-1);
+        text = emeraldAddress(0x08623df8)+8*(event-1);
     }
     // Gift descriptions 55–62 share an intentionally empty second line.
     unsigned second = word(c,text+4);
-    return LABEL(word(c,text),s->title) && (second == 0x08623d11 || LABEL(second,s->detail));
+    return LABEL(word(c,text),s->title) && (second == emeraldAddress(0x08623d11) || LABEL(second,s->detail));
 }
 
 static bool roster(const GameReadPort *c, Owner o, NavPageState *s, NavPageEntry *rows) {
@@ -424,7 +425,7 @@ static bool roster(const GameReadPort *c, Owner o, NavPageState *s, NavPageEntry
     bool party = o.id == 7;
     if (byte(c,o.data+0x6300) != !party) return false;
     s->kind = party ? NPParty : NPStats;
-    s->closing = o.callback == 0x081cd19d;
+    s->closing = o.callback == emeraldAddress(0x081cd19d);
     s->ready &= !s->closing;
     s->cursor = s->member;
     s->first = party ? 0 : s->member;
@@ -435,7 +436,7 @@ static bool roster(const GameReadPort *c, Owner o, NavPageState *s, NavPageEntry
         if (party && index == s->count-1) strcpy(rows[i].name,"Cancel");
         else if (!member(c,team+4+4*index,rows+i,index == s->member ? s : NULL)) return false;
     }
-    if (o.callback == 0x081cd111) {
+    if (o.callback == emeraldAddress(0x081cd111)) {
         unsigned mark = word(c,0x0203a124);
         if (party || !ram(mark,12) || mark != word(c,o.root+64)+0x1824) return false;
         s->kind = NPMarks;
@@ -460,7 +461,7 @@ bool navPagesRead(NavPageState *s, NavPageEntry rows[NPWindow]) {
     if (o.id <= 5) return menu(c,o,s,rows);
     // The allocation exists during state 4 but the looped init task
     // hasn't finished building the map, rank order or sprite bindings.
-    if (o.phase == 4 || o.callback == 0x081cf011 || o.callback == 0x081cfa69) {
+    if (o.phase == 4 || o.callback == emeraldAddress(0x081cf011) || o.callback == emeraldAddress(0x081cfa69)) {
         s->ready = false;
         return true;
     }
@@ -486,7 +487,7 @@ bool navPagesPortrait(uint32_t pixels[4096]) {
     for (unsigned p = sprites; p < sprites+64*68; p += 68) {
         if ((byte(c,p+62)&5) != 1 || half(c,p+2)>>14 != 3) continue;
         if (o.id == 11 ? word(c,check+32) != p :
-            o.id == 13 ? half(c,display+16) != (p-sprites)/68 : word(c,p+28) != 0x081ced11) continue;
+            o.id == 13 ? half(c,display+16) != (p-sprites)/68 : word(c,p+28) != emeraldAddress(0x081ced11)) continue;
         return menuPortrait(c,p,3,pixels);
     }
     return false;
@@ -498,14 +499,14 @@ bool navPagesRibbonSheet(uint32_t pixels[32 * 1024]) {
     const GameReadPort *c = gameReadFrame();
     Owner o;
     if (!pixels || !owner(c,&o) || o.id != 13 || o.phase == 4) return false;
-    unsigned src = word(c,0x08624c78);
-    if (src != 0x08624280 || word(c,src) != 0x00180010) return false;
+    unsigned src = word(c,emeraldAddress(0x08624c78));
+    if (src != emeraldAddress(0x08624280) || word(c,src) != 0x00180010) return false;
     src += 4;
     uint8_t tiles[0x1800];
     for (unsigned n = 0; n < sizeof(tiles);) {
         unsigned flags = byte(c,src++);
         for (unsigned bit = 128; bit && n < sizeof(tiles); bit >>= 1) {
-            if (src >= 0x08624bb7) return false;
+            if (src >= emeraldAddress(0x08624bb7)) return false;
             unsigned v = byte(c,src++);
             if (!(bit & flags)) {
                 tiles[n++] = v;
@@ -518,11 +519,11 @@ bool navPagesRibbonSheet(uint32_t pixels[32 * 1024]) {
         }
     }
     for (unsigned i = 0; i < 32; ++i) {
-        unsigned desc = 0x08624bf8+4*i, shape = half(c,desc), color = half(c,desc+2);
+        unsigned desc = emeraldAddress(0x08624bf8)+4*i, shape = half(c,desc), color = half(c,desc+2);
         if (shape >= 12 || color >= 5) return false;
         uint32_t palette[16] = {0};
         for (int k = 1; k < 16; ++k) {
-            unsigned v = half(c,0x08623ff8+32*color+2*k);
+            unsigned v = half(c,emeraldAddress(0x08623ff8)+32*color+2*k);
             palette[k] = 0xff000000u | (v&31)*255/31 |
                          (((v>>5&31)*255/31)<<8) | (((v>>10&31)*255/31)<<16);
         }

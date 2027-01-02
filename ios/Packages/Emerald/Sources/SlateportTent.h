@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 
@@ -13,13 +14,13 @@ enum {
 };
 
 static inline bool slateportPool(const GameReadPort *c) {
-  return c->crc32 == 0x1f1c08fb &&
-         c->word(0x0203bc88) == SlateportTentTrainers &&
-         c->word(0x0203bc8c) == SlateportTentSets;
+  return c->crc32 == emeraldCRC() &&
+         c->word(0x0203bc88) == emeraldAddress(SlateportTentTrainers) &&
+         c->word(0x0203bc8c) == emeraldAddress(SlateportTentSets);
 }
 
 static inline bool slateportSelection(const GameReadPort *c, bool rental) {
-  return c->word(0x03000e48) == (rental ? 0x08208eb4 : 0x08208ffc) &&
+  return c->word(0x03000e48) == (rental ? emeraldAddress(0x08208eb4) : emeraldAddress(0x08208ffc)) &&
          slateportPool(c);
 }
 
@@ -27,7 +28,7 @@ static inline bool slateportBattle(const GameReadPort *c, unsigned flags,
                                    int map, unsigned id, unsigned size) {
   // 52-byte trainer records end at the start of the rental sets.
   return flags == SlateportTentSingle && map == SlateportTentRoom &&
-         id < (SlateportTentSets - SlateportTentTrainers) / 52 && size == 3 &&
+         id < (emeraldAddress(SlateportTentSets) - emeraldAddress(SlateportTentTrainers)) / 52 && size == 3 &&
          slateportPool(c);
 }
 
@@ -38,7 +39,7 @@ bool slateportMemberSpecies(const GameReadPort *c, unsigned mon, unsigned *id);
 // walks for the player while the invisible avatar stays at the camera tile.
 // Return only that anchor, never add the hidden sprite to the field cast.
 static inline unsigned slateportCamera(const GameReadPort *c, int map) {
-  if (!c || c->crc32 != 0x1f1c08fb || c->word(0x030022c4) != 0x08085e5d)
+  if (!c || c->crc32 != emeraldCRC() || c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return 0;
   unsigned pc = c->word(0x03000e48);
   unsigned index = c->byte(0x02037594);
@@ -52,8 +53,8 @@ static inline unsigned slateportCamera(const GameReadPort *c, int map) {
   if (y != 1 || !c->byte(0x03000f2c))
     return 0;
   if (map == SlateportTentLobby && x == 6)
-    return pc == 0x082089f1 || pc == 0x082089f7 ? object : 0;
+    return pc == emeraldAddress(0x082089f1) || pc == emeraldAddress(0x082089f7) ? object : 0;
   if (map == SlateportTentCorridor && x == 2)
-    return pc == 0x08208ede || pc == 0x08208ee4 ? object : 0;
+    return pc == emeraldAddress(0x08208ede) || pc == emeraldAddress(0x08208ee4) ? object : 0;
   return 0;
 }

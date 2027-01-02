@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "ContestPainting.h"
 #include "BagText.h"
 
@@ -7,8 +8,8 @@
 // The record and string buffers both survive the return to the field.
 bool contestPaintingRead(ContestPaintingState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || c->word(0x030022c4) != 0x0812fdf9 ||
-      c->word(0x030022c8) != 0x080f8acd)
+  if (!c || !out || c->word(0x030022c4) != emeraldAddress(0x0812fdf9) ||
+      c->word(0x030022c8) != emeraldAddress(0x080f8acd))
     return false;
   unsigned winner = c->word(0x030061c0);
   if (winner != 0x02039f3c)

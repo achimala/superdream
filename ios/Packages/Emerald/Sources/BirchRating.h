@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 #include "MatchCall.h"
@@ -10,8 +11,8 @@ static bool birchRating(const GameReadPort *c, unsigned entry,
                         MatchCallState *s) {
   if (c->byte(entry) != 1 || c->half(entry + 2) != 1)
     return false;
-  unsigned profile = c->word(0x086252a8 + 4);
-  if (profile != 0x08624df0 || c->half(profile + 2) != 0x119)
+  unsigned profile = c->word(emeraldAddress(0x086252a8) + 4);
+  if (profile != emeraldAddress(0x08624df0) || c->half(profile + 2) != 0x119)
     return false;
   unsigned role = c->word(profile + 4), name = c->word(profile + 8);
   return role >= 0x08000000 && role <= 0x08ffffe0 && name >= 0x08000000 &&

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 
 #include "BattleReader.h"
@@ -17,27 +18,27 @@ enum {
 
 static inline bool towerPartyRoom(const GameReadPort *c) {
   unsigned save = c->word(0x03005d8c);
-  return c->crc32 == 0x1f1c08fb && !(save & 3) && save >= 0x02000000 &&
+  return c->crc32 == emeraldCRC() && !(save & 3) && save >= 0x02000000 &&
          save <= 0x02040000 - 6 && c->half(save + 4) == 0x111a &&
-         c->word(0x0203bc88) == TowerPartyPool && c->half(0x02038bca) < 300 &&
+         c->word(0x0203bc88) == emeraldAddress(TowerPartyPool) && c->half(0x02038bca) < 300 &&
          c->half(0x02038bcc) < 300 && c->half(TowerPartyPartner) < 300;
 }
 
 static inline bool towerPreview(const GameReadPort *c, unsigned cb) {
-  if ((cb != 0x081b01e1 && cb != 0x081b01b1) ||
+  if ((cb != emeraldAddress(0x081b01e1) && cb != emeraldAddress(0x081b01b1)) ||
       c->word(0x02022fec) != TowerPartyPreview || !towerPartyRoom(c) ||
-      c->byte(0x020244e9) != 2 || c->word(0x0203cec8) != 0x08037d2d ||
+      c->byte(0x020244e9) != 2 || c->word(0x0203cec8) != emeraldAddress(0x08037d2d) ||
       c->byte(0x0203ced0) != 0x35)
     return false;
   unsigned state = c->word(0x0203cec4);
   if ((state & 3) || state < 0x02000000 || state > 0x02040000 - 24 ||
-      c->word(state) != 0x081b917d)
+      c->word(state) != emeraldAddress(0x081b917d))
     return false;
-  if (cb == 0x081b01e1)
+  if (cb == emeraldAddress(0x081b01e1))
     return true;
   unsigned fn = c->word(0x03005e00);
-  return c->byte(0x03005e04) == 1 && (fn == 0x081b917d || fn == TowerSlide ||
-                                      fn == TowerHold || fn == 0x081b12f9);
+  return c->byte(0x03005e04) == 1 && (fn == emeraldAddress(0x081b917d) || fn == emeraldAddress(TowerSlide) ||
+                                      fn == emeraldAddress(TowerHold) || fn == emeraldAddress(0x081b12f9));
 }
 
 // Each trainer occupies two of three slots. The controller interleaves

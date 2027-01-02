@@ -46,6 +46,12 @@ struct EmeraldLayout {
     let code: String
     let groups, layouts: Int // file offsets
     let banks: [Int: TileKey.Bank]
+    var speciesNames: Int { Self.releases[code]!.2 }
+
+    // Japanese has different RAM offsets. It remains available to the
+    // offline terrain checker but must not select the international adapter.
+    static let supported = releases.filter { ["BPEE", "BPEF", "BPED", "BPES", "BPEI"].contains($0.key) }
+    static let digests = Set(supported.values.map { $0.0 })
 
     // Regional identities and table locations documented in REGIONS.md.
     private static let releases: [String: (String, Int, Int, Int)] = [

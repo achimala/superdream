@@ -86,7 +86,7 @@ struct StoragePage: Equatable {
     switch mode {
     case StorageTerminal: return "PC"
     case StoragePersonal: return "TRAINER PC"
-    case StorageItems: return cartridgeText(0x085e_ab41)
+    case StorageItems: return cartridgeText(emeraldAddress(0x085e_ab41))
     case StorageInbox, StorageRecipient: return boxName
     case StorageLetter: return "From   " + selected.name
     case StoragePicker: return boxName

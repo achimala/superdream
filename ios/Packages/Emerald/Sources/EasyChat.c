@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev 0. Read the working copy, never the caller's saved
 // phrase.
 #include "EasyChat.h"
@@ -15,10 +16,10 @@ static bool label(const GameReadPort *c, unsigned p, char *out) {
 static bool decode(const GameReadPort *c, unsigned id, ChatCell *cell) {
   unsigned group = id >> 9, index = id & 511;
   if (group == 0 || group == 21)
-    return index <= 411 && label(c, 0x083185c8 + 11 * index, cell->label);
+    return index <= 411 && label(c, emeraldAddress(0x083185c8) + 11 * index, cell->label);
   if (group == 18 || group == 19)
-    return index <= 354 && label(c, 0x0831977c + 13 * index, cell->label);
-  unsigned entry = 0x0859d004 + 8 * group;
+    return index <= 354 && label(c, emeraldAddress(0x0831977c) + 13 * index, cell->label);
+  unsigned entry = emeraldAddress(0x0859d004) + 8 * group;
   if (group >= 22 || index >= c->half(entry + 4))
     return false;
   return label(c, c->word(c->word(entry) + 12 * index), cell->label);
@@ -29,16 +30,16 @@ static bool prompt(const GameReadPort *c, EasyChatState *s, unsigned form,
   unsigned a = c->word(form + 8), b = c->word(form + 12);
   switch (s->mode) {
   case 4:
-    a = kind == 4 ? 0x085ec3b4 : 0x085ec3a6;
+    a = kind == 4 ? emeraldAddress(0x085ec3b4) : emeraldAddress(0x085ec3a6);
     b = 0;
     if (kind == 15 || kind == 16) {
-      a = 0x085ec706;
-      b = 0x085ec727;
+      a = emeraldAddress(0x085ec706);
+      b = emeraldAddress(0x085ec727);
     }
     break;
   case 5:
-    a = 0x085ec410;
-    b = 0x085ec42f;
+    a = emeraldAddress(0x085ec410);
+    b = emeraldAddress(0x085ec42f);
     break;
   case 6:
   case 10:
@@ -50,24 +51,24 @@ static bool prompt(const GameReadPort *c, EasyChatState *s, unsigned form,
     b = 0;
     switch (command) {
     case 29:
-      a = 0x085ec743;
+      a = emeraldAddress(0x085ec743);
       break;
     case 30:
-      a = 0x085ec752;
+      a = emeraldAddress(0x085ec752);
       break;
     case 31:
-      a = 0x085ec4c9;
-      b = 0x085ec4e9;
+      a = emeraldAddress(0x085ec4c9);
+      b = emeraldAddress(0x085ec4e9);
       break;
     case 32:
-      a = 0x085ec765;
+      a = emeraldAddress(0x085ec765);
       break;
     case 33:
-      a = 0x085ec520;
+      a = emeraldAddress(0x085ec520);
       break;
     case 34:
-      a = 0x085ec672;
-      b = 0x085ec688;
+      a = emeraldAddress(0x085ec672);
+      b = emeraldAddress(0x085ec688);
       break;
     default:
       return false;
@@ -92,14 +93,14 @@ static bool groups(const GameReadPort *c, EasyChatState *s, unsigned p,
   for (int i = 0; i < 4 * width && width * s->top + i < s->total; i++) {
     if (s->alphabet) {
       // 0811b908 maps the uneven keyboard to 1...26 and the "other" bucket.
-      unsigned key = c->byte(0x08597748 + i);
+      unsigned key = c->byte(emeraldAddress(0x08597748) + i);
       if (key)
         cells[i].label[0] = 'A' + key - 1;
-      else if (i == 6 && !label(c, c->word(0x08597c90) + 27, cells[i].label))
+      else if (i == 6 && !label(c, c->word(emeraldAddress(0x08597c90)) + 27, cells[i].label))
         return false;
     } else {
       unsigned g = c->half(list + 2 + 2 * (2 * s->top + i));
-      if (g >= 22 || !label(c, c->word(0x0859e5d4 + 4 * g), cells[i].label))
+      if (g >= 22 || !label(c, c->word(emeraldAddress(0x0859e5d4) + 4 * g), cells[i].label))
         return false;
     }
   }
@@ -113,14 +114,14 @@ static bool groups(const GameReadPort *c, EasyChatState *s, unsigned p,
 
 bool easyChatRead(EasyChatState *s, ChatCell draft[9], ChatCell window[28]) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      c->word(0x030022c4) != 0x0811a279)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() ||
+      c->word(0x030022c4) != emeraldAddress(0x0811a279))
     return false;
   // Task 0811a2fc runs the input dispatcher only in state 1. State 2
   // drives animation, 0 and 3...5 are entry/exit and handoff.
   unsigned task = 0x03005e00;
   while (task < 0x03006080 &&
-         (!c->byte(task + 4) || c->word(task) != 0x0811a2fd))
+         (!c->byte(task + 4) || c->word(task) != emeraldAddress(0x0811a2fd)))
     task += 40;
   if (task == 0x03006080)
     return false;
@@ -130,7 +131,7 @@ bool easyChatRead(EasyChatState *s, ChatCell draft[9], ChatCell window[28]) {
   if (phase > 5 || !ram(p, 80) || !ram(ui, 0x1300) || !ram(list, 0x3ba4))
     return false;
   unsigned kind = c->byte(p), index = c->byte(p + 1),
-           form = 0x08597550 + 24 * index;
+           form = emeraldAddress(0x08597550) + 24 * index;
   if (index > 20 || kind != c->half(task + 10) || c->byte(form) != kind ||
       c->byte(p + 2) != c->byte(form + 1) ||
       c->byte(p + 3) != c->byte(form + 2))

@@ -10,24 +10,24 @@ struct FieldMenuLabels {
   let pockets: [String]
   let backToField: String
 
-  static let current: FieldMenuLabels = {
-    switch Profiles.previewCode {
-    case "BPED":
+  static var current: FieldMenuLabels {
+    switch emeraldCode() {
+    case 0x44455042: // BPED
       return .init(bag: "Beutel", save: "Sichern", option: "Optionen", retire: "Aufgeben",
                    rest: "Pause", exit: "Zurück",
                    pockets: ["Items", "Pokébälle", "TMs & VMs", "Beeren", "Basis-Items"],
                    backToField: "Zurück zum Spiel.")
-    case "BPEF":
+    case 0x46455042: // BPEF
       return .init(bag: "Sac", save: "Sauver", option: "Options", retire: "Abandonner",
                    rest: "Pause", exit: "Retour",
                    pockets: ["Objets", "Poké Balls", "CT & CS", "Baies", "Objets rares"],
                    backToField: "Retour au jeu.")
-    case "BPES":
+    case 0x53455042: // BPES
       return .init(bag: "Mochila", save: "Guardar", option: "Opciones", retire: "Retirarse",
                    rest: "Descansar", exit: "Salir",
                    pockets: ["Objetos", "Poké Balls", "MT y MO", "Bayas", "Objetos clave"],
                    backToField: "Volver al juego.")
-    case "BPEI":
+    case 0x49455042: // BPEI
       return .init(bag: "Zaino", save: "Salva", option: "Opzioni", retire: "Ritirati",
                    rest: "Riposa", exit: "Esci",
                    pockets: ["Strumenti", "Poké Ball", "MT e MN", "Bacche", "Strumenti base"],
@@ -38,7 +38,7 @@ struct FieldMenuLabels {
                    pockets: ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"],
                    backToField: "Return to the field.")
     }
-  }()
+  }
 }
 
 final class StartRow: UIButton {

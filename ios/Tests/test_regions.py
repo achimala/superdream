@@ -10,9 +10,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
 import regions
-import region_preview as preview
+import re
 from build_region_check import build, profiles
-from region_symbols import translate
 
 ROM = Path(sys.argv.pop()) if __name__ == "__main__" and len(sys.argv) == 2 and not sys.argv[-1].startswith("-") else None
 
@@ -30,7 +29,10 @@ class RegionTests(unittest.TestCase):
                    "BPES": (0x08085e71, 0x08098169, 0x0809fa49)}
         for code, expected in anchors.items():
             with self.subTest(code=code):
-                table = preview.load(code)
+                source = (regions.EMERALD / "Sources/EditionData.h").read_text()
+                entries = source.split(f"Address {code}[] = ")[1].split("};")[0]
+                table = {int(a, 16): int(b, 16) for a, b in
+                         re.findall(r"\{0x(\w+), 0x(\w+)\}", entries)}
                 sha, *offsets = releases[code]
                 self.assertIn(sha, html)
                 self.assertEqual([table[a] for a in (0x08486578, 0x083185c8, 0x0831977c)],
@@ -45,32 +47,13 @@ class RegionTests(unittest.TestCase):
                         self.assertLess(table[start], table[end])
                     self.assertNotEqual(table[0x085e9bb5] - table[0x085e9b96], 31)
 
-    def test_reject_modified_and_unsupported(self):
-        for code in ("BPEE", "BPEJ", "BPED", "BPEF", "BPES", "BPEI"):
-            data = bytearray(1 << 24)
-            data[0xac:0xb0] = code.encode()
-            with self.assertRaises(ValueError):
-                preview.mapping(code, data)
-
-    def test_preview_rewrites_only_literals(self):
-        table = {0x08000123: 0x0800045e}
-        text = '0x0800_0123+i "0x08000123" /* 0x08000123 */ // 0x08000123'
-        self.assertEqual(preview.rewrite(text, table),
-                         '(0x0800045e)+i "0x08000123" /* 0x08000123 */ // 0x08000123')
-        # Adjacent odd script data must never inherit a Thumb bit.
-        self.assertEqual(translate({0x08080301, 0x08280301}, {
-            0x08080300: 0x08080310, 0x08280300: 0x08280400}), {0x08080301: 0x08080311})
-
-    def test_bracketed_callbacks(self):
-        candidates = {"08001001": "08001011", "08001101": "08001111",
-                      "08001201": "08001221", "08002201": "08002221"}
-        table = {}
-        preview.supplement(table, candidates, {0x08001021, 0x08001022, 0x08001121, 0x08001221})
-        self.assertEqual(table[0x08001021], 0x08001031)
-        for key in (0x08001022, 0x08001121, 0x08001221):
-            self.assertNotIn(key, table)
-        with self.assertRaises(ValueError):
-            preview.supplement({0x08001001: 0x08001021}, candidates, set())
+    @unittest.skipUnless(sys.platform == "darwin", "requires CommonCrypto")
+    def test_cartridge_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "editions"
+            subprocess.run(["clang", "-O2", "-ISources", "Sources/Edition.c",
+                            "Tests/Editions.c", "-o", exe], cwd=regions.EMERALD, check=True)
+            subprocess.run([exe], check=True)
 
     def test_callback_relocation(self):
         data = bytearray(4096)

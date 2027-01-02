@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald, Ranking Hall. The two specials at 081a4aa0/081a4ae8
 // share one window, but run the ranking calculation anew on each page.
 #include "FrontierRecords.h"
@@ -14,10 +15,10 @@ static unsigned stringAt(const GameReadPort *c, unsigned slot) {
 }
 
 static bool headings(const GameReadPort *c, FrontierRecordsState *s) {
-  unsigned row = 0x08611cb0 + 8 * s->category;
+  unsigned row = emeraldAddress(0x08611cb0) + 8 * s->category;
   unsigned facility = stringAt(c, row), format = stringAt(c, row + 4);
-  unsigned level = stringAt(c, 0x08611d00 + 4 * s->openLevel);
-  unsigned metric = stringAt(c, 0x08611d08 + 4 * s->category);
+  unsigned level = stringAt(c, emeraldAddress(0x08611d00) + 4 * s->openLevel);
+  unsigned metric = stringAt(c, emeraldAddress(0x08611d08) + 4 * s->category);
   // The title format starts with the facility substitution. The score
   // format ends with a space and a substitution for the right-aligned number.
   if (!facility || !format || !level || !metric || c->half(format) != 0x02fd ||
@@ -106,7 +107,7 @@ static bool results(const GameReadPort *g, unsigned pc,
   unsigned kind = desk->formats == 1 ? 0 : g->half(0x020375e4);
   if (kind >= desk->formats)
     return false;
-  unsigned wait = desk->wait + kind * 25;
+  unsigned wait = emeraldAddress(desk->wait) + kind * 25;
   if (pc != wait - 1 && pc != wait && pc != wait + 3)
     return false;
   unsigned map = g->word(0x03005d8c), save = g->word(0x03005d90);
@@ -118,21 +119,21 @@ static bool results(const GameReadPort *g, unsigned pc,
     return false;
   FrontierRecordsState s = {.lobby = true, .category = index * 4 + kind};
   s.ready = pc == wait && g->byte(0x03000e41) == 2 &&
-            g->word(0x03000e44) == 0x0809ac99;
+            g->word(0x03000e44) == emeraldAddress(0x0809ac99);
   // Put the trainer in the ledger alongside the heading, omitting the
   // possessive placeholder. End metric strings before the score separator.
   if (!readPartyName(g, save, 7, s.level) ||
-      !menuText(g, desk->titles[kind] + 5, 40, s.facility, sizeof s.facility) ||
-      !menuTextUntil(g, desk->metric, 24, s.metric, sizeof s.metric, 0xf0) ||
-      !menuText(g, 0x085ee319, 12, s.record, sizeof s.record))
+      !menuText(g, emeraldAddress(desk->titles[kind]) + 5, 40, s.facility, sizeof s.facility) ||
+      !menuTextUntil(g, emeraldAddress(desk->metric), 24, s.metric, sizeof s.metric, 0xf0) ||
+      !menuText(g, emeraldAddress(0x085ee319), 12, s.record, sizeof s.record))
     return false;
   if (index == 1 || index == 5) {
-    unsigned extra = index == 1 ? 0x085ee349 : 0x085ee36d;
+    unsigned extra = index == 1 ? emeraldAddress(0x085ee349) : emeraldAddress(0x085ee36d);
     if (!menuTextUntil(g, extra, 24, s.extra, sizeof s.extra, 0xf0) ||
-        !menuText(g, 0x085ee332, 12, s.total, sizeof s.total))
+        !menuText(g, emeraldAddress(0x085ee332), 12, s.total, sizeof s.total))
       return false;
   } else if (index == 4 &&
-             !menuText(g, 0x085ee326, 20, s.extra, sizeof s.extra))
+             !menuText(g, emeraldAddress(0x085ee326), 20, s.extra, sizeof s.extra))
     return false;
 
   // Seven single formats, then Tower double/multi/link, Dome double,
@@ -143,8 +144,8 @@ static bool results(const GameReadPort *g, unsigned pc,
   for (unsigned level = 0; level < 2; level++) {
     FrontierResult *r = s.levels + level;
     unsigned pos = save + kind * 4 + level * 2;
-    unsigned status = (active & (1u << level)) ? 0x085ee311 : 0x085ee320;
-    if (!menuText(g, level ? 0x085ee2f9 : 0x085ee2f2, 14, r->level,
+    unsigned status = (active & (1u << level)) ? emeraldAddress(0x085ee311) : emeraldAddress(0x085ee320);
+    if (!menuText(g, level ? emeraldAddress(0x085ee2f9) : emeraldAddress(0x085ee2f2), 14, r->level,
                   sizeof r->level) ||
         !menuText(g, status, 12, r->status, sizeof r->status))
       return false;
@@ -163,29 +164,29 @@ static bool results(const GameReadPort *g, unsigned pc,
 
 bool frontierRecordsRead(FrontierRecordsState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      c->word(0x030022c4) != 0x08085e5d || !c->byte(0x03000f2c))
+  if (!c || !out || !c->advanced || c->crc32 != emeraldCRC() ||
+      c->word(0x030022c4) != emeraldAddress(0x08085e5d) || !c->byte(0x03000f2c))
     return false;
   unsigned pc = c->word(0x03000e48);
   // Hold the last printed sheet through the next special, including the
   // multi-frame print. Only the native wait accepts a fresh A or B.
-  if (pc != 0x0825e526 && pc != 0x0825e529 && pc != 0x0825e52a &&
-      pc != 0x0825e52d)
+  if (pc != emeraldAddress(0x0825e526) && pc != emeraldAddress(0x0825e529) && pc != emeraldAddress(0x0825e52a) &&
+      pc != emeraldAddress(0x0825e52d))
     return results(c, pc, out);
   unsigned map = c->word(0x03005d8c), save = c->word(0x03005d90);
   unsigned category = c->half(0x020375e2); // VAR_0x8005, set by the sign
   unsigned window = c->byte(0x0203ab74);
   unsigned slot = 0x02020004 + 12 * window;
   if (!inWork(map, 6) || c->half(map + 4) != 0x281a || !inWork(save, 0xe22) ||
-      category >= 9 || window >= 32 || c->word(slot) != c->word(0x08611c84) ||
-      c->word(slot + 4) != c->word(0x08611c88) ||
+      category >= 9 || window >= 32 || c->word(slot) != c->word(emeraldAddress(0x08611c84)) ||
+      c->word(slot + 4) != c->word(emeraldAddress(0x08611c88)) ||
       !inWork(c->word(slot + 8), 26 * 17 * 32))
     return false;
 
   FrontierRecordsState s = {.category = category,
-                            .openLevel = pc >= 0x0825e52a};
-  s.ready = (pc == 0x0825e526 || pc == 0x0825e52a) &&
-            c->byte(0x03000e41) == 2 && c->word(0x03000e44) == 0x0809ac99;
+                            .openLevel = pc >= emeraldAddress(0x0825e52a)};
+  s.ready = (pc == emeraldAddress(0x0825e526) || pc == emeraldAddress(0x0825e52a)) &&
+            c->byte(0x03000e41) == 2 && c->word(0x03000e44) == emeraldAddress(0x0809ac99);
   if (!headings(c, &s) || !rankings(c, save, &s))
     return false;
   *out = s;

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "DayCare.h"
 #include "BagIcon.h"
@@ -13,21 +14,21 @@ enum { cb=0x030022c4, summary=0x0203cf1c, sprites=0x02020630, shell=sprites+68,
 // remaining-cycle field. No species, stats, parents or moves escape here.
 static bool eggInfo(const GameReadPort *c,HatchState *s) {
     unsigned p=word(c,summary), handler=word(c,0x03005e00);
-    if (p<0x02000000 || p>0x0203be00 || word(c,p)!=party || word(c,p+4)!=0x081b3895 ||
+    if (p<0x02000000 || p>0x0203be00 || word(c,p)!=party || word(c,p+4)!=emeraldAddress(0x081b3895) ||
         half(c,p+0x72)!=412 || byte(c,p+0x74)!=1 || byte(c,p+0x40c0) ||
         byte(c,p+0x40bc) || !byte(c,0x03005e04) ||
-        (handler!=0x081c0511 && handler!=0x081c0705 && handler!=0x081c0485)) return false;
+        (handler!=emeraldAddress(0x081c0511) && handler!=emeraldAddress(0x081c0705) && handler!=emeraldAddress(0x081c0485))) return false;
     int slot=byte(c,p+0x40be), size=byte(c,count);
     if (size<1 || size>6 || slot>=size || (byte(c,party+100*slot+19)&7)!=6) return false;
     unsigned cycles=byte(c,p+0xa0), source=byte(c,p+0x79);
-    unsigned message=cycles<=5 ? 0x085ea4a2 : cycles<=10 ? 0x085ea475 :
-                     cycles<=40 ? 0x085ea442 : 0x085ea40b;
-    unsigned memo=source==0x20 ? 0x085ea647 : source==0xfd ? 0x085ea6d7 : 0;
+    unsigned message=cycles<=5 ? emeraldAddress(0x085ea4a2) : cycles<=10 ? emeraldAddress(0x085ea475) :
+                     cycles<=40 ? emeraldAddress(0x085ea442) : emeraldAddress(0x085ea40b);
+    unsigned memo=source==0x20 ? emeraldAddress(0x085ea647) : source==0xfd ? emeraldAddress(0x085ea6d7) : 0;
     if (!memo || !menuText(c,message,100,s->caption,sizeof(s->caption)) ||
         !menuText(c,memo,100,s->note,sizeof(s->note))) return false;
     s->slot=slot;
     s->count=size;
-    s->ready=handler==0x081c0511 && !(byte(c,0x02037fdb)&128);
+    s->ready=handler==emeraldAddress(0x081c0511) && !(byte(c,0x02037fdb)&128);
     return true;
 }
 
@@ -35,12 +36,12 @@ static bool eggInfo(const GameReadPort *c,HatchState *s) {
 // the outgoing Egg's already decoded page until the next member is ready.
 bool hatchSummaryChanging(int slot) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || word(c, cb) != 0x081bfab5 || word(c, 0x03005e00) != 0x081c0705 ||
+  if (!c || word(c, cb) != emeraldAddress(0x081bfab5) || word(c, 0x03005e00) != emeraldAddress(0x081c0705) ||
       !byte(c, 0x03005e04))
     return false;
   unsigned p = word(c, summary), size = byte(c, count);
   return p >= 0x02000000 && p <= 0x0203be00 && word(c, p) == party &&
-         word(c, p + 4) == 0x081b3895 && !byte(c, p + 0x40bc) &&
+         word(c, p + 4) == emeraldAddress(0x081b3895) && !byte(c, p + 0x40bc) &&
          !byte(c, p + 0x40c0) && size <= 6 && (unsigned)slot < size &&
          (byte(c, party + 100 * slot + 19) & 7) == 6;
 }
@@ -51,19 +52,19 @@ bool hatchRead(HatchState *s) {
     unsigned owner=word(c,cb);
     // The hatch script owns the screen before the shell sprite exists.
     // Show the still shell without reading the field's stale sprite slots.
-    if ((owner == 0x080717a1 ||
-         (owner == 0x08071a95 && word(c, 0x03005e00) == 0x08199b85)) &&
-        word(c, 0x03000e48) == 0x08291fcd) {
+    if ((owner == emeraldAddress(0x080717a1) ||
+         (owner == emeraldAddress(0x08071a95) && word(c, 0x03005e00) == emeraldAddress(0x08199b85))) &&
+        word(c, 0x03000e48) == emeraldAddress(0x08291fcd)) {
       *s = (HatchState){.phase = 1, .choice = -1, .frame = word(c, 0x030022e0)};
       return true;
     }
-    if (owner!=0x081bfab5 && owner!=0x08071a95) return false;
+    if (owner!=emeraldAddress(0x081bfab5) && owner!=emeraldAddress(0x08071a95)) return false;
     *s=(HatchState){.choice=-1,.frame=word(c,0x030022e0)};
-    if (owner==0x081bfab5) return eggInfo(c,s);
-    if (word(c,0x02020004)!=0x1a0f0200 || word(c,shell+8)!=0x0832bfd4 ||
+    if (owner==emeraldAddress(0x081bfab5)) return eggInfo(c,s);
+    if (word(c,0x02020004)!=0x1a0f0200 || word(c,shell+8)!=emeraldAddress(0x0832bfd4) ||
         !(byte(c,shell+62)&1) || !(byte(c,sprites+62)&1)) return false;
     unsigned phase=word(c,shell+28);
-    switch(phase) {
+    switch(emeraldKey(phase)) {
         case 0x08007429: s->phase=(byte(c,shell+62)&4) ? 8:1; break;
         case 0x08071e35: s->phase=2; break;
         case 0x08071e8d: s->phase=3; break;

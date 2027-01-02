@@ -92,6 +92,7 @@ def fingerprints(data):
 
 def referenced():
     return {a.lower() for p in (EMERALD / "Sources").glob("*.[ch]")
+            if p.name not in ("Edition.c", "EditionData.h")
             for a in re.findall(r"\b0x08[012][a-f0-9]{4}[13579bdf]\b", p.read_text(), re.I)}
 
 

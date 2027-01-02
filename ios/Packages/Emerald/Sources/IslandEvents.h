@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 
@@ -13,21 +14,21 @@ enum {
 };
 
 static inline int islandSite(const GameReadPort *c) {
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC())
     return 0;
   unsigned save = c->word(0x03005d8c);
   if (save < 0x02000000 || save > 0x0203fffa || (save & 3))
     return 0;
   unsigned map = c->half(save + 4), events = c->word(0x0203731c);
-  if (map == FarawayGrass && events == 0x0853d7c8)
+  if (map == FarawayGrass && events == emeraldAddress(0x0853d7c8))
     return FarawayGrass;
-  if (map == BirthShore && events == 0x0853d814)
+  if (map == BirthShore && events == emeraldAddress(0x0853d814))
     return BirthShore;
-  if (map == SouthernGrove && events == 0x0853b8e8)
+  if (map == SouthernGrove && events == emeraldAddress(0x0853b8e8))
     return SouthernGrove;
-  if (map == NavelSummit && events == 0x0853dbb0)
+  if (map == NavelSummit && events == emeraldAddress(0x0853dbb0))
     return NavelSummit;
-  if (map == NavelBasin && events == 0x0853dd70)
+  if (map == NavelBasin && events == emeraldAddress(0x0853dd70))
     return NavelBasin;
   return 0;
 }
@@ -36,15 +37,15 @@ static inline int islandSite(const GameReadPort *c) {
 // During the pan the opponent slot still belongs to the previous battle.
 static inline unsigned islandOpponent(const GameReadPort *c) {
   unsigned pc = c->word(0x03000e48);
-  if (pc == 0x08267e5d && islandSite(c) == FarawayGrass)
+  if (pc == emeraldAddress(0x08267e5d) && islandSite(c) == FarawayGrass)
     return 151;
-  if (pc == 0x0826800d && islandSite(c) == BirthShore)
+  if (pc == emeraldAddress(0x0826800d) && islandSite(c) == BirthShore)
     return 410;
-  if (pc == 0x082691e4 && islandSite(c) == NavelSummit)
+  if (pc == emeraldAddress(0x082691e4) && islandSite(c) == NavelSummit)
     return 250;
-  if (pc == 0x08269308 && islandSite(c) == NavelBasin)
+  if (pc == emeraldAddress(0x08269308) && islandSite(c) == NavelBasin)
     return 249;
-  if (pc == 0x08242b53 && islandSite(c) == SouthernGrove) {
+  if (pc == emeraldAddress(0x08242b53) && islandSite(c) == SouthernGrove) {
     // Southern Island offers the other color from the TV conversation.
     unsigned save = c->word(0x03005d8c);
     if (save > 0x02040000 - 0x1548 || !(c->byte(save + 0x1386) & 8))
@@ -66,7 +67,7 @@ static inline bool islandBattle(void) {
 // Only the pauses in the entrance, reveal, cry and triangle scripts.
 // Keep unrelated locks (including Start and the save prompt) with their owners.
 static inline bool islandScript(const GameReadPort *c, unsigned pc) {
-  switch (pc) {
+  switch (emeraldKey(pc)) {
   case 0x08267da3:
   case 0x08267db0:
   case 0x08267dba:

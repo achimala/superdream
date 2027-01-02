@@ -8,13 +8,13 @@ final class PowderJar {
     let list, count, first, cursor: Int
     var title: String {
       switch list {
-      case 2: return cartridgeText(0x0828_1dfb, until: 0xfe).capitalized
+      case 2: return cartridgeText(emeraldAddress(0x0828_1dfb), until: 0xfe).capitalized
       case 3, 4: return "Decorations"
       case 5: return "Vitamins"
       case 6: return "Held Items"
       case 8: return "Frontier Guide"
       case 9, 10: return "Move Tutor"
-      case 87: return cartridgeText(0x085e_d91c)
+      case 87: return cartridgeText(emeraldAddress(0x085e_d91c))
       default: return "Powder Jar"
       }
     }

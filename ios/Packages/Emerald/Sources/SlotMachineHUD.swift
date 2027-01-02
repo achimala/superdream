@@ -20,10 +20,10 @@ extension SlotMachine.Page {
   }
   fileprivate var prompt: String? {
     switch phase {
-    case 6, 7: return cartridgeText(0x085e_f734)
-    case 22: return cartridgeText(0x085e_f6e9)
-    case 23, 24: return cartridgeText(0x085e_f6f8)
-    case 25, 26: return cartridgeText(0x085e_f710)
+    case 6, 7: return cartridgeText(emeraldAddress(0x085e_f734))
+    case 22: return cartridgeText(emeraldAddress(0x085e_f6e9))
+    case 23, 24: return cartridgeText(emeraldAddress(0x085e_f6f8))
+    case 25, 26: return cartridgeText(emeraldAddress(0x085e_f710))
     default: return nil
     }
   }

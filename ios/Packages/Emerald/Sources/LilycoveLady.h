@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 
@@ -6,7 +7,7 @@
 // from location alone. Object 4 is the Lady in all three variants.
 static inline bool talkingToLilycoveLady(const GameReadPort *c) {
   unsigned save = c->word(0x03005d8c);
-  return c->crc32 == 0x1f1c08fb && save >= 0x02000000 && save <= 0x0203fff8 &&
+  return c->crc32 == emeraldCRC() && save >= 0x02000000 && save <= 0x0203fff8 &&
          !(save & 3) && c->half(save + 4) == 0x060d && c->half(0x020375f2) == 4;
 }
 
@@ -17,9 +18,9 @@ static inline unsigned lilycoveBagActions(const GameReadPort *c) {
   if ((location != 7 && location != 8) || !talkingToLilycoveLady(c))
     return 0;
   unsigned resume = c->word(0x0203ce58), pc = c->word(0x03000e48);
-  if (location == 7 && resume == 0x081adebd && pc == 0x082a8477)
-    return 0x0861404d; // Favor: Give, Cancel
-  if (location == 8 && resume == 0x081adf01 && pc == 0x082a8798)
-    return 0x0861404f; // Quiz prize: Confirm, Cancel
+  if (location == 7 && resume == emeraldAddress(0x081adebd) && pc == emeraldAddress(0x082a8477))
+    return emeraldAddress(0x0861404d); // Favor: Give, Cancel
+  if (location == 8 && resume == emeraldAddress(0x081adf01) && pc == emeraldAddress(0x082a8798))
+    return emeraldAddress(0x0861404f); // Quiz prize: Confirm, Cancel
   return 0;
 }

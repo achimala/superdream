@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev. 0. Read the list Emerald actually built, including
 // gaps, alternate sort orders, and the results of its seen-bit consistency checks.
 #include "GameRead.h"
@@ -18,15 +19,15 @@ enum {
 };
 
 static unsigned snapshot(const GameReadPort *c, IndexBookState *s) {
-    if (!c || !c->advanced || word(c, mainCallback) != 0x080bb775 ||
+    if (!c || !c->advanced || word(c, mainCallback) != emeraldAddress(0x080bb775) ||
         !byte(c, task + 4)) return 0;
     uint32_t crc = c->crc32;
-    if (crc != 0x1f1c08fb) return 0;
+    if (crc != emeraldCRC()) return 0;
     unsigned p = word(c, viewPtr), fn = word(c, task);
     if (p < 0x02000000 || p > 0x02040000 - 0x664 || (p & 3)) return 0;
     // State 3 resets the length and appends sorted rows across VBlanks.
     // Neither the old cursor nor the partial list is usable at this point.
-    if (fn == build && byte(c, 0x030026f8) <= 3) {
+    if (fn == emeraldAddress(build) && byte(c, 0x030026f8) <= 3) {
         *s = (IndexBookState){.menu = -1};
         return p;
     }
@@ -63,11 +64,11 @@ static unsigned snapshot(const GameReadPort *c, IndexBookState *s) {
             unsigned child = task + id * 40;
             if (!byte(c, child + 4)) break; // one frame before list reconstruction
             unsigned sub = word(c, child);
-            if (sub != drawInfo && sub != readInfo && sub != turnPage && sub != leaveInfo) return 0;
+            if (sub != emeraldAddress(drawInfo) && sub != emeraldAddress(readInfo) && sub != emeraldAddress(turnPage) && sub != emeraldAddress(leaveInfo)) return 0;
             if (byte(c, p + 0x64d) > 3)
               return 0;
             s->detail = true;
-            s->ready = neutral && sub == readInfo;
+            s->ready = neutral && sub == emeraldAddress(readInfo);
             break;
         }
         case closing: s->leaving = true; break;
@@ -78,29 +79,29 @@ static unsigned snapshot(const GameReadPort *c, IndexBookState *s) {
 
 bool indexBookRead(IndexBookState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!out || !c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!out || !c || !c->advanced || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = word(c, mainCallback);
-  if (cb == 0x080bb775)
+  if (cb == emeraldAddress(0x080bb775))
     return snapshot(c, out) != 0;
 
   // The view doesn't exist yet on entry and has already been freed on
   // return. Require Start's Dex action, not just the shared field loader.
-  if ((cb != 0x080bb535 && cb != 0x08086195 && cb != 0x080860f5) ||
-      word(c, 0x03005df4) != 0x0809fbb5 || byte(c, 0x030026f8) > 3)
+  if ((cb != emeraldAddress(0x080bb535) && cb != emeraldAddress(0x08086195) && cb != emeraldAddress(0x080860f5)) ||
+      word(c, 0x03005df4) != emeraldAddress(0x0809fbb5) || byte(c, 0x030026f8) > 3)
     return false;
-  if (cb == 0x08086195 && word(c, task) != closing)
+  if (cb == emeraldAddress(0x08086195) && word(c, task) != emeraldAddress(closing))
     return false;
-  if (cb == 0x080860f5 && word(c, 0x03005db0) != 0x080af6a5 &&
-      word(c, 0x03005db0) != 0x0809fa01) {
+  if (cb == emeraldAddress(0x080860f5) && word(c, 0x03005db0) != emeraldAddress(0x080af6a5) &&
+      word(c, 0x03005db0) != emeraldAddress(0x0809fa01)) {
     bool start = false;
     for (unsigned t = task; t < task + 16 * 40; t += 40)
-      if (byte(c, t + 4) == 1 && word(c, t) == 0x080af661)
+      if (byte(c, t + 4) == 1 && word(c, t) == emeraldAddress(0x080af661))
         start = true;
     if (!start || word(c, 0x03005db0))
       return false;
   }
-  *out = (IndexBookState){.menu = -1, .leaving = cb != 0x080bb535};
+  *out = (IndexBookState){.menu = -1, .leaving = cb != emeraldAddress(0x080bb535)};
   return true;
 }
 
@@ -118,7 +119,7 @@ static bool registration(const GameReadPort *c, unsigned a, unsigned b, unsigned
 
 bool indexBookCaught(int number) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || number < 1 || number > 386)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() || number < 1 || number > 386)
     return false;
   unsigned bit = number - 1, seen, caught;
   return registration(c, word(c, 0x03005d8c), word(c, 0x03005d90), bit / 8, &seen, &caught) &&
@@ -145,7 +146,7 @@ int indexBookSurvey(uint8_t marks[386], uint32_t *frame) {
     return 386;
   uint8_t regional[202];
   for (unsigned i = 0; i < 202; i++) {
-    unsigned n = half(c, 0x0831dfb8 + 2 * i);
+    unsigned n = half(c, emeraldAddress(0x0831dfb8) + 2 * i);
     if (!n || n > 386)
       return 0;
     regional[i] = marks[n - 1];
@@ -208,7 +209,7 @@ bool indexBookList(IndexBookRow *rows, int count) {
     uint16_t ids[387] = {0};
     for (int id = 1; id <= 411; id++) {
         if (!validID(id)) continue;
-        unsigned n = half(c, national + 2 * (id - 1));
+        unsigned n = half(c, emeraldAddress(national) + 2 * (id - 1));
         if (!n || n > 386 || ids[n]) return false;
         ids[n] = id;
     }
@@ -221,7 +222,7 @@ bool indexBookList(IndexBookRow *rows, int count) {
     for (int i = 0; i < count; i++) {
         int n = half(c, p + i * 4), flags = byte(c, p + i * 4 + 2) & 3;
         if (!n || n > 386 || flags == 2) return false;
-        int id = ids[n], number = s.national ? n : (int)half(c, hoenn + 2 * (id - 1));
+        int id = ids[n], number = s.national ? n : (int)half(c, emeraldAddress(hoenn) + 2 * (id - 1));
         if (number < 1 || number > (s.national ? 386 : 202) ||
             (!s.order && number != i + first))
           return false;
@@ -229,7 +230,7 @@ bool indexBookList(IndexBookRow *rows, int count) {
         if (!(flags & 1)) continue;
         rows[i].species = id;
         rows[i].caught = flags == 3;
-        if (!decode(c, names + id * 11, 11, rows[i].name, sizeof(rows[i].name))) return false;
+        if (!decode(c, emeraldAddress(names) + id * 11, 11, rows[i].name, sizeof(rows[i].name))) return false;
     }
     return true;
 }
@@ -240,7 +241,7 @@ static int visibility(const GameReadPort *c, int row, int id) {
     IndexBookState s;
     unsigned p = snapshot(c, &s);
     if (!p || row < 0 || row >= s.count || !validID(id)) return 0;
-    if (half(c, p + 4 * row) != half(c, national + 2 * (id - 1))) return 0;
+    if (half(c, p + 4 * row) != half(c, emeraldAddress(national) + 2 * (id - 1))) return 0;
     return byte(c, p + 4 * row + 2) & 3;
 }
 
@@ -250,11 +251,11 @@ bool indexBookEntry(int row, int species, IndexBookEntry *out) {
     const GameReadPort *c = gameReadFrame();
     int flags = visibility(c, row, species);
     if (!(flags & 1)) return false;
-    unsigned foot = word(c, prints + 4 * species);
+    unsigned foot = word(c, emeraldAddress(prints) + 4 * species);
     if (foot < 0x08000000 || foot > 0x08ffffe0) return false;
     for (int i = 0; i < 32; i++) out->footprint[i] = byte(c, foot + i);
     if (!(flags & 2)) return true;
-    unsigned a = entries + 32 * half(c, national + 2 * (species - 1));
+    unsigned a = emeraldAddress(entries) + 32 * half(c, emeraldAddress(national) + 2 * (species - 1));
     // Match the cartridge's integer conversions before rounding.
     out->inches = (half(c, a + 12) * 10000 / 254 + 5) / 10;
     out->tenthsLb = (half(c, a + 14) * 100000 / 4536 + 5) / 10;
@@ -289,8 +290,8 @@ bool indexBookSprite(int row, int species, uint32_t pixels[4096]) {
     const GameReadPort *c = gameReadFrame();
     if (!pixels || !(visibility(c, row, species) & 1)) return false;
     uint8_t image[2048], colors[32];
-    if (!unpack(c, word(c, fronts + species * 8), image, sizeof(image)) ||
-        !unpack(c, word(c, palettes + species * 8), colors, sizeof(colors))) return false;
+    if (!unpack(c, word(c, emeraldAddress(fronts) + species * 8), image, sizeof(image)) ||
+        !unpack(c, word(c, emeraldAddress(palettes) + species * 8), colors, sizeof(colors))) return false;
     uint32_t palette[16] = {0};
     for (int i = 1; i < 16; i++) {
         unsigned rgb = colors[i*2] + 256 * colors[i*2+1];

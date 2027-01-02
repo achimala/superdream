@@ -656,7 +656,7 @@ final class EncounterHUD: UIView {
       case 4:
         title.text =
           lesson == nil && safari == nil
-          ? cartridgeText(0x085c_c9f3, until: 0xfd) + e.name + cartridgeText(0x085c_c9ff)
+          ? cartridgeText(emeraldAddress(0x085c_c9f3), until: 0xfd) + e.name + cartridgeText(emeraldAddress(0x085c_c9ff))
           : e.duel.page
         options = safari?.actions ?? ["Fight", "Bag", "Pokémon", "Run"]
       case 5:

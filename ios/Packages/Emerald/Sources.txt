@@ -183,6 +183,9 @@ EasyChat.h
 EasyChat.swift
 EasyChatHUD.swift
 ElectrikeRig.swift
+Edition.c
+Edition.h
+EditionData.h
 Emerald.c
 EmeraldPanels.swift
 EmeraldProfile.swift
@@ -203,6 +206,7 @@ Flight.metal
 FlightPose.swift
 FlightStage.swift
 GyaradosRig.swift
+Latin.h
 PersonalPreview.metal
 RareArrival.swift
 RareBurst.swift

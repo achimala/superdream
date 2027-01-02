@@ -13,9 +13,9 @@ struct DialoguePage: Equatable {
     case 2: return ["Mach", "Acro"]
     case 3:
       return [
-        cartridgeText(0x085e_b7b8).capitalized.replacingOccurrences(of: " Of ", with: " of "),
-        cartridgeText(0x085e_b7c7).capitalized, cartridgeText(0x085e_b7d0).capitalized,
-        cartridgeText(0x085e_b7db),
+        cartridgeText(emeraldAddress(0x085e_b7b8)).capitalized.replacingOccurrences(of: " Of ", with: " of "),
+        cartridgeText(emeraldAddress(0x085e_b7c7)).capitalized, cartridgeText(emeraldAddress(0x085e_b7d0)).capitalized,
+        cartridgeText(emeraldAddress(0x085e_b7db)),
       ]
     default: return ["Yes", "No"]
     }

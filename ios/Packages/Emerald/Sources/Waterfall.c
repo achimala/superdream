@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald v0. Presentation only. Never write the map, the badge,
 // the party, input or an effect timer, including during a mid-step restore.
 #include "GameRead.h"
@@ -51,7 +52,7 @@ static WaterfallSpan span(const Grid *g, int x, int z) {
 }
 
 static bool spans(const GameReadPort *c, WaterfallState *s) {
-    if (c->word(0x080000ac) != 0x45455042 || c->byte(0x080000bc) != 0)
+    if (c->word(0x080000ac) != emeraldCode() || c->byte(0x080000bc) != 0)
         return false;
     int id = regionMap(); // checks field callback and live layout against SaveBlock1
     int x, z, otherX = 0, otherZ = 0;
@@ -87,11 +88,11 @@ static bool prompt(const GameReadPort *c) {
     // msgbox uses the same printer for all field scripts. Its return PC
     // identifies the question, the move announcement or the refusal.
     unsigned pc = c->word(script+8);
-    if (pc == 0x08290a4a || pc == 0x08290a84) return true;
+    if (pc == emeraldAddress(0x08290a4a) || pc == emeraldAddress(0x08290a84)) return true;
     if (c->byte(script) != 1) return false;
-    switch (c->word(script+12)) {
-    case 0x08290a68: return pc == 0x08271338 || pc == 0x0827133b;
-    case 0x08290a7b: case 0x08290a8c: return pc >= 0x0827132f && pc <= 0x08271331;
+    switch (emeraldKey(c->word(script+12))) {
+    case 0x08290a68: return pc == emeraldAddress(0x08271338) || pc == emeraldAddress(0x0827133b);
+    case 0x08290a7b: case 0x08290a8c: return pc >= emeraldAddress(0x0827132f) && pc <= emeraldAddress(0x08271331);
     default: return false;
     }
 }
@@ -109,10 +110,10 @@ static int waterfallTask(const GameReadPort *c, WaterfallState *s) {
     for (unsigned p = tasks; p < tasks + 16*40; p += 40) {
         if (c->byte(p+4) != 1) continue;
         unsigned fn = c->word(p);
-        if (fn == taskWaterfall && c->half(p+10) < 6) step = c->half(p+8);
-        if (!child || (fn != showOutside && fn != showInside)) continue;
+        if (fn == emeraldAddress(taskWaterfall) && c->half(p+10) < 6) step = c->half(p+8);
+        if (!child || (fn != emeraldAddress(showOutside) && fn != emeraldAddress(showInside))) continue;
         // Outside uses data[5]. In caves the shutter scroll is data[1].
-        bool cave = fn == showInside;
+        bool cave = fn == emeraldAddress(showInside);
         int scroll = -(int16_t)c->half(p+(cave ? 10 : 18));
         int extent = cave ? 1376 : 1248;
         if (scroll >= 0 && scroll <= extent) charge = (float)scroll / extent;

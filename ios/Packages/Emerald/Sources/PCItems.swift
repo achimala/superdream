@@ -33,7 +33,7 @@ struct PCItemsPage: Equatable {
     if depositing { return "Deposit" }
     return operation == PCToss ? "Toss" : "Withdraw"
   }
-  var storageTitle: String { cartridgeText(0x085e_ab41).capitalized }
+  var storageTitle: String { cartridgeText(emeraldAddress(0x085e_ab41)).capitalized }
   var stackLimit: Int { depositing ? bagLimit : Int(PCStackLimit) }
   var status: String {
     if mode == PCMove { return "Choose an insertion point" }
@@ -603,7 +603,7 @@ struct PCItemsLayout {
       page = p
       let item = p.selected
       icon.image = item == nil ? UIImage(systemName: "externaldrive.fill") : image
-      headline.text = item?.name ?? (p.depositing ? "BAG" : cartridgeText(0x085e_ab41))
+      headline.text = item?.name ?? (p.depositing ? "BAG" : cartridgeText(emeraldAddress(0x085e_ab41)))
       text.text = p.message
       status.text = p.status
       status.textColor = p.mode == PCConfirm || p.important ? ItemInk.gold : ItemInk.mint
@@ -612,7 +612,7 @@ struct PCItemsLayout {
       switch p.mode {
       case PCList:
         text.text = p.detail.isEmpty ? p.status : p.detail
-        if item == nil { status.text = p.depositing ? "BAG   →   PC" : cartridgeText(0x085e_ab41) }
+        if item == nil { status.text = p.depositing ? "BAG   →   PC" : cartridgeText(emeraldAddress(0x085e_ab41)) }
       case PCQuantity:
         headline.text = "\(p.quantity) / \(item?.stock ?? 0)"
         accessibilityTraits = .adjustable

@@ -27,7 +27,7 @@ struct SafariBattle {
       cue = .enter
     } else if f.outcome == BattleFoeFled {
       cue = .flee
-    } else if f.script == 0x082d_bec9 {
+    } else if f.script == emeraldAddress(0x082d_bec9) {
       cue = .approach
     } else if f.battlers.0.command == BattleAnimation {
       cue = .feed

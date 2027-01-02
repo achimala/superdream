@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Game.h"
 #include "BagText.h"
 #include <stdlib.h>
@@ -25,9 +26,9 @@ static bool exhibit(const GameReadPort *c, unsigned save, unsigned pc,
       {0x0821993f, 0x08219950, 2, 6, 0x262},
   };
   for (unsigned i = 0; i < 5; ++i) {
-    unsigned title = 0x082199ad + 14 * i;
+    unsigned title = emeraldAddress(0x082199ad) + 14 * i;
     bool message = depth == 1 &&
-                   (pc == 0x08271321 || pc == 0x08271327 || pc == 0x08271328);
+                   (pc == emeraldAddress(0x08271321) || pc == emeraldAddress(0x08271327) || pc == emeraldAddress(0x08271328));
     if (!(message && (caller == title || caller == frames[i].empty)) &&
         !(depth == 0 &&
           (pc == frames[i].lock || pc == title + 2 || pc == title + 4)))
@@ -54,8 +55,8 @@ static bool exhibit(const GameReadPort *c, unsigned save, unsigned pc,
 static bool offer(const GameReadPort *c, unsigned pc, unsigned depth,
                   unsigned caller, ContestGalleryState *s) {
   unsigned origin = depth ? caller : pc;
-  bool east = origin >= 0x0821a436 && origin < 0x0821a533;
-  unsigned awardReturn = east ? 0x0821a49b : 0x0821a2cb;
+  bool east = origin >= emeraldAddress(0x0821a436) && origin < emeraldAddress(0x0821a533);
+  unsigned awardReturn = east ? emeraldAddress(0x0821a49b) : emeraldAddress(0x0821a2cb);
   if (depth && depth <= 2 && caller == awardReturn) {
     // After the east script's extra setflag, the two award sequences
     // have identical offsets from the start of the walk.
@@ -63,26 +64,26 @@ static bool offer(const GameReadPort *c, unsigned pc, unsigned depth,
     unsigned ribbon =
         (depth == 2 ? c->word(script + 16) : pc) - (east ? 0x1d3 : 0);
     if (depth == 2) {
-      if ((pc != 0x08271330 && pc != 0x08271331) ||
-          (ribbon != 0x0821a342 && ribbon != 0x0821a34d &&
-           ribbon != 0x0821a356 && ribbon != 0x0821a35e))
+      if ((pc != emeraldAddress(0x08271330) && pc != emeraldAddress(0x08271331)) ||
+          (ribbon != emeraldAddress(0x0821a342) && ribbon != emeraldAddress(0x0821a34d) &&
+           ribbon != emeraldAddress(0x0821a356) && ribbon != emeraldAddress(0x0821a35e)))
         return false;
-    } else if (ribbon != 0x0821a323 && ribbon != 0x0821a330 &&
-               ribbon != 0x0821a33a && ribbon != 0x0821a34e)
+    } else if (ribbon != emeraldAddress(0x0821a323) && ribbon != emeraldAddress(0x0821a330) &&
+               ribbon != emeraldAddress(0x0821a33a) && ribbon != emeraldAddress(0x0821a34e))
       return false;
   } else if (depth == 1) {
-    bool question = caller == 0x0821a292 || caller == 0x0821a2ec ||
-                    caller == 0x0821a463 || caller == 0x0821a4bc;
+    bool question = caller == emeraldAddress(0x0821a292) || caller == emeraldAddress(0x0821a2ec) ||
+                    caller == emeraldAddress(0x0821a463) || caller == emeraldAddress(0x0821a4bc);
     if (question) {
-      if (pc != 0x08271338 && pc != 0x0827133b)
+      if (pc != emeraldAddress(0x08271338) && pc != emeraldAddress(0x0827133b))
         return false;
-    } else if ((pc != 0x08271330 && pc != 0x08271331) ||
-               (caller != 0x0821a284 && caller != 0x0821a2b2 &&
-                caller != 0x0821a2ff && caller != 0x0821a456 &&
-                caller != 0x0821a482 && caller != 0x0821a4cf))
+    } else if ((pc != emeraldAddress(0x08271330) && pc != emeraldAddress(0x08271331)) ||
+               (caller != emeraldAddress(0x0821a284) && caller != emeraldAddress(0x0821a2b2) &&
+                caller != emeraldAddress(0x0821a2ff) && caller != emeraldAddress(0x0821a456) &&
+                caller != emeraldAddress(0x0821a482) && caller != emeraldAddress(0x0821a4cf)))
       return false;
   } else if (!depth) {
-    switch (pc) {
+    switch (emeraldKey(pc)) {
     case 0x0821a265:
     case 0x0821a272:
     case 0x0821a27c:
@@ -115,7 +116,7 @@ static bool offer(const GameReadPort *c, unsigned pc, unsigned depth,
       c->byte(temporary + 33) != 8u + s->category)
     return false;
   // The artist approaches with the back of the canvas facing us.
-  s->covered = origin <= (east ? 0x0821a459 : 0x0821a287);
+  s->covered = origin <= (east ? emeraldAddress(0x0821a459) : emeraldAddress(0x0821a287));
   s->species = c->half(temporary + 8);
   s->trainer = c->word(temporary + 4);
   s->personality = c->word(temporary);
@@ -143,18 +144,18 @@ static bool offer(const GameReadPort *c, unsigned pc, unsigned depth,
 
 bool contestGalleryRead(ContestGalleryState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !out || !c->advanced || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = c->word(0x030022c4);
-  if (cb != field && cb != 0x0812fded && cb != 0x0812fe0d && cb != resume &&
-      cb != 0x080861cd && cb != 0x080860f5)
+  if (cb != emeraldAddress(field) && cb != emeraldAddress(0x0812fded) && cb != emeraldAddress(0x0812fe0d) && cb != emeraldAddress(resume) &&
+      cb != emeraldAddress(0x080861cd) && cb != emeraldAddress(0x080860f5))
     return false;
   unsigned save = c->word(0x03005d8c);
   if ((save & 3) || save < 0x02000000 || save > 0x0203c000 || !gameLocked())
     return false;
   unsigned map = c->half(save + 4), layout = c->word(0x02037318);
-  if (!((map == museum && layout == 0x0842b484) ||
-        (map == lobby && layout == 0x0842b78c)))
+  if (!((map == museum && layout == emeraldAddress(0x0842b484)) ||
+        (map == lobby && layout == emeraldAddress(0x0842b78c))))
     return false;
   unsigned pc = c->word(script + 8), depth = c->byte(script);
   unsigned caller = c->word(script + 12);
@@ -168,28 +169,28 @@ bool contestGalleryRead(ContestGalleryState *out) {
   // Only the suspended showcontestpainting command may own the black
   // setup/teardown callbacks. The resume pointer survives in the field.
   bool viewer =
-      !depth && (map == museum ? pc == 0x082199b1u + 14 * s.category
-                               : pc == 0x0821a289 || pc == 0x0821a45b);
-  if (cb != field || viewer) {
-    if (!viewer || c->word(0x030022c8) != resume ||
-        c->word(script + 4) != 0x08099ca9 || c->byte(script + 1) != 1)
+      !depth && (map == museum ? pc == emeraldAddress(0x082199b1u) + 14 * s.category
+                               : pc == emeraldAddress(0x0821a289) || pc == emeraldAddress(0x0821a45b));
+  if (cb != emeraldAddress(field) || viewer) {
+    if (!viewer || c->word(0x030022c8) != emeraldAddress(resume) ||
+        c->word(script + 4) != emeraldAddress(0x08099ca9) || c->byte(script + 1) != 1)
       return false;
   } else if (c->byte(script + 1) != 2 && c->byte(script + 1) != 1) {
     return false;
   }
 
-  s.fade = cb == field ? (c->half(0x02037fd8) >> 6) & 31 : 16;
+  s.fade = cb == emeraldAddress(field) ? (c->half(0x02037fd8) >> 6) & 31 : 16;
   if (s.fade > 16)
     return false;
   FieldDialogue d;
-  if (depth && cb == field && fieldDialogueRead(&d, s.text, sizeof s.text)) {
+  if (depth && cb == emeraldAddress(field) && fieldDialogueRead(&d, s.text, sizeof s.text)) {
     s.speaking = d.choice == -1;
     s.waiting = d.waiting;
     s.ready = d.ready;
     s.choice = d.choice;
     if (d.choice >= 0 &&
-        (pc != 0x0827133b || d.choice > 1 ||
-         !menuText(c, 0x085ee491, 7, s.answers, sizeof s.answers)))
+        (pc != emeraldAddress(0x0827133b) || d.choice > 1 ||
+         !menuText(c, emeraldAddress(0x085ee491), 7, s.answers, sizeof s.answers)))
       return false;
   } else {
     if (!viewer && !fieldDialogueVisible())

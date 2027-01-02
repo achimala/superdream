@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include <string.h>
 #include "GameRead.h"
 #include "GameCorner.h"
@@ -19,21 +20,21 @@ static bool ram(unsigned p,unsigned size) {
 }
 bool cornerCounter(CounterState *out) {
     const GameReadPort *c=gameReadFrame();
-    if (!out || !c || word(c,cb)!=0x08085e5d || !byte(c,0x03000f2c) ||
+    if (!out || !c || word(c,cb)!=emeraldAddress(0x08085e5d) || !byte(c,0x03000f2c) ||
         word(c,windows)!=0x1b0f0200) return false;
     unsigned save=word(c,0x03005d8c),trainer=word(c,0x03005d90);
     if (!ram(save,0x498) || !ram(trainer,0xb0) || half(c,save+4)!=0x030a) return false;
     unsigned cash=word(c,windows+12);
-    if (cash!=0x0a010100 && cash!=0x08010100) return false;
+    if (cash!=0x0a010100 && cash!=emeraldAddress(0x08010100)) return false;
     unsigned pc=word(c,script),caller=word(c,script+4);
     unsigned mask=word(c,trainer+0xac),money=word(c,save+0x490)^mask;
     unsigned coins=half(c,save+0x494)^(mask&0xffff);
     if (money>999999 || coins>9999) return false;
     *out=(CounterState){.money=money,.coins=coins,.ready=!(byte(c,0x02037fdb)&128)};
-    if (active(c,0x080e2059)) {
+    if (active(c,emeraldAddress(0x080e2059))) {
         // The wallet overwrites the last message buffer while the prize
         // list is open. Identify exactly the three active menu scripts.
-        switch (pc) {
+        switch (emeraldKey(pc)) {
             case 0x0820fbeb: out->mode=CornerCoins; out->count=3; break;
             case 0x0820fd30: out->mode=CornerDolls; out->count=4; break;
             case 0x0820fede: out->mode=CornerTMs; out->count=6; break;
@@ -42,18 +43,18 @@ bool cornerCounter(CounterState *out) {
         out->cursor=byte(c,picker);
         return out->cursor<out->count && byte(c,picker+2)==(unsigned)out->count-1;
     }
-    out->wager=pc==0x082a5b11;
-    if (!out->wager && (byte(c,script-8)!=1 || caller<0x0820fbc3 || caller>=0x08210140))
+    out->wager=pc==emeraldAddress(0x082a5b11);
+    if (!out->wager && (byte(c,script-8)!=1 || caller<emeraldAddress(0x0820fbc3) || caller>=emeraldAddress(0x08210140)))
         return false;
     // The roulette attendant waits for A/B without opening a yes/no window.
-    if (out->wager && cash == 0x08010100 && active(c, 0x081429a1)) {
+    if (out->wager && cash == emeraldAddress(0x08010100) && active(c, emeraldAddress(0x081429a1))) {
       out->mode = CornerNotice;
       out->count = 1;
       return menuText(c, message, 180, out->message, sizeof(out->message));
     }
-    unsigned task=active(c,out->wager ? 0x08121fdd:0x080e215d);
+    unsigned task=active(c,out->wager ? emeraldAddress(0x08121fdd):emeraldAddress(0x080e215d));
     if (task) {
-        if ((!out->wager && pc!=0x0827133b) || byte(c,picker)>1 ||
+        if ((!out->wager && pc!=emeraldAddress(0x0827133b)) || byte(c,picker)>1 ||
             word(c,windows+24)!=0x05091500) return false;
         out->mode=CornerConfirm;
         out->count=2;
@@ -61,7 +62,7 @@ bool cornerCounter(CounterState *out) {
         out->ready=out->ready && (out->wager || half(c,task+12)>=5);
     } else {
         unsigned end=word(c,printer);
-        if (out->wager || (pc!=0x08271330 && pc!=0x08271331 && pc!=0x0827133b) ||
+        if (out->wager || (pc!=emeraldAddress(0x08271330) && pc!=emeraldAddress(0x08271331) && pc!=emeraldAddress(0x0827133b)) ||
             end<message || end>message+200 || half(c,printer+4)!=0x0100) return false;
         out->mode=CornerNotice;
         out->count=1;
@@ -75,13 +76,13 @@ bool cornerCounter(CounterState *out) {
             }
             unsigned line=i;
             while(line>0 && byte(c,message+line-1)!=0xfe)line--;
-            out->ready=out->ready && !byte(c,printer+27) && pc==0x08271331;
+            out->ready=out->ready && !byte(c,printer+27) && pc==emeraldAddress(0x08271331);
             if(!menuTextUntil(c,message+line,180-line,out->message,128,0xfa))return false;
             size_t used=strlen(out->message);
             out->message[used++]=' ';
             return menuText(c,message+i+1,179-i,out->message+used,sizeof(out->message)-used);
         }
-        out->ready=out->ready && !byte(c,printer+27) && pc==0x08271331;
+        out->ready=out->ready && !byte(c,printer+27) && pc==emeraldAddress(0x08271331);
     }
     return menuText(c,message,180,out->message,sizeof(out->message));
 }
@@ -91,8 +92,8 @@ enum { reelScreen=0x0812a671, reelData=0x0203ab34, sprites=0x02020630 };
 
 bool cornerReels(ReelsState *s,int16_t marks[30]) {
     const GameReadPort *c=gameReadFrame();
-    if (!s || !marks || !c || word(c,cb)!=reelScreen || !byte(c,tasks+5*40+4) ||
-        word(c,tasks+5*40)!=0x0812aac9) return false;
+    if (!s || !marks || !c || word(c,cb)!=emeraldAddress(reelScreen) || !byte(c,tasks+5*40+4) ||
+        word(c,tasks+5*40)!=emeraldAddress(0x0812aac9)) return false;
     unsigned p=word(c,reelData);
     if (!ram(p,64)) return false;
     int phase=byte(c,p);
@@ -107,15 +108,15 @@ bool cornerReels(ReelsState *s,int16_t marks[30]) {
         s->choice=byte(c,picker);
     }
     if(phase==8) {
-        unsigned info=active(c,0x0812dcd5);
+        unsigned info=active(c,emeraldAddress(0x0812dcd5));
         s->ready=s->ready && info && half(c,info+8)==6;
     }
     // START collects the entire payout only once the win fanfare finishes.
     if (phase == 15) {
       s->replay = (half(c, p + 8) & 4) != 0; // free spin branch at 0812b0aa
-      unsigned pay = active(c, 0x0812bafd);
+      unsigned pay = active(c, emeraldAddress(0x0812bafd));
       s->ready = s->ready && pay && half(c, pay + 8) == 1 && s->payout > 0 &&
-                 !active(c, 0x080a3141);
+                 !active(c, emeraldAddress(0x080a3141));
       // 0812cf34 arms the five line sprites. Their callback 0812d024
       // blends data[3] while data[1] is set, even on a zero-coin replay.
       if (!ram(p, 0x49))
@@ -123,7 +124,7 @@ bool cornerReels(ReelsState *s,int16_t marks[30]) {
       for (unsigned i = 0; i < 5; i++) {
         unsigned id = byte(c, p + 0x44 + i), obj = sprites + 68 * id;
         if (id >= 64 || !(byte(c, obj + 62) & 1) ||
-            word(c, obj + 28) != 0x0812d025 || half(c, obj + 46) != i ||
+            word(c, obj + 28) != emeraldAddress(0x0812d025) || half(c, obj + 46) != i ||
             half(c, obj + 48) != 1)
           continue;
         unsigned light = half(c, obj + 54);
@@ -132,26 +133,26 @@ bool cornerReels(ReelsState *s,int16_t marks[30]) {
       }
     }
     if(phase==10) {
-        unsigned task=active(c,0x0812d4ed);
+        unsigned task=active(c,emeraldAddress(0x0812d4ed));
         // The bonus task retires one tick before the main reels resume.
-        if(!task && word(c,tasks+240)==0x0812d4ed &&
+        if(!task && word(c,tasks+240)==emeraldAddress(0x0812d4ed) &&
            (half(c,tasks+248)==13 || half(c,tasks+248)==18)) task=tasks+240;
         if(!task || half(c,task+8)>18 || half(c,p+22)>6)return false;
         s->stage=half(c,task+8);
         // Display the machine's moving counter, never the outcome before
         // its reveal. The mascot streams frames into one 64x64 OBJ.
         // 0812bce8 reads the strip one position ahead at the center.
-        s->dial = byte(c, 0x085a76ad + (half(c, p + 22) + 1) % 6);
+        s->dial = byte(c, emeraldAddress(0x085a76ad) + (half(c, p + 22) + 1) % 6);
         if (s->dial > 5)
           return false;
         unsigned mascot=sprites+31*68;
-        if(word(c,mascot+28)==0x0812e425 && byte(c,mascot+42)<=5 && byte(c,mascot+43)<4)
+        if(word(c,mascot+28)==emeraldAddress(0x0812e425) && byte(c,mascot+42)<=5 && byte(c,mascot+43)<4)
             s->pose=4*byte(c,mascot+42)+byte(c,mascot+43);
     }
     for (int i=0;i<15;i++) {
         unsigned obj=sprites+68*i;
         int tile=half(c,obj+4)&1023;
-        if(!(byte(c,obj+62)&1) || word(c,obj+28)!=0x0812e155 ||
+        if(!(byte(c,obj+62)&1) || word(c,obj+28)!=emeraldAddress(0x0812e155) ||
             half(c,obj+46)!=(unsigned)(i/5) || tile<64 || tile>160 || tile%16)return false;
         marks[2*i]=tile/16-4;
         marks[2*i+1]=(int16_t)half(c,obj+34)+(int16_t)half(c,obj+38);
@@ -161,17 +162,17 @@ bool cornerReels(ReelsState *s,int16_t marks[30]) {
 
 bool reelSymbol(int index,uint32_t pixels[1024]) {
     const GameReadPort *c=gameReadFrame();
-    if(!c || !pixels || index<0 || index>=7 || word(c,cb)!=reelScreen)return false;
+    if(!c || !pixels || index<0 || index>=7 || word(c,cb)!=emeraldAddress(reelScreen))return false;
     // The Info sheet needs all seven symbols, including the ones beyond the
     // visible reels. They occupy consecutive runs of 16 tiles in OBJ VRAM.
-    return word(c,sprites+28)==0x0812e155 &&
+    return word(c,sprites+28)==emeraldAddress(0x0812e155) &&
         menuTiles(c,(half(c,sprites+4)&0xf000)+64+16*index,2,pixels);
 }
 
 bool reelMascot(uint32_t pixels[4096]) {
     const GameReadPort *c=gameReadFrame();
     unsigned obj=sprites+31*68;
-    return c && pixels && word(c,cb)==reelScreen && word(c,obj+28)==0x0812e425 &&
+    return c && pixels && word(c,cb)==emeraldAddress(reelScreen) && word(c,obj+28)==emeraldAddress(0x0812e425) &&
         menuPortrait(c,obj,3,pixels);
 }
 
@@ -179,15 +180,15 @@ enum { wheelScreen=0x08140239, wheelData=0x0203ab88 };
 
 bool wheelSymbol(int index,uint32_t pixels[256]) {
     const GameReadPort *c=gameReadFrame();
-    if (!c || !pixels || index<0 || index>=4 || word(c,cb)!=wheelScreen) return false;
+    if (!c || !pixels || index<0 || index>=4 || word(c,cb)!=emeraldAddress(wheelScreen)) return false;
     unsigned obj=sprites+68*(17+index);
-    return word(c,obj+28)==0x0814390d && menuPortrait(c,obj,1,pixels);
+    return word(c,obj+28)==emeraldAddress(0x0814390d) && menuPortrait(c,obj,1,pixels);
 }
 
 bool wheelGuest(uint32_t pixels[1024]) {
     const GameReadPort *c=gameReadFrame();
     unsigned obj=sprites+68*54;
-    return c && pixels && word(c,cb)==wheelScreen && (byte(c,obj+62)&5)==1 &&
+    return c && pixels && word(c,cb)==emeraldAddress(wheelScreen) && (byte(c,obj+62)&5)==1 &&
         menuIcon(c,obj,pixels);
 }
 
@@ -196,7 +197,7 @@ static void rescueBall(const GameReadPort *c,WheelState *s) {
     // jumping guest. Unlike the ball, these sprites move their base origin.
     unsigned obj=sprites+68*54;
     unsigned tile=half(c,obj+4)&1023;
-    switch(word(c,obj+28)) {
+    switch(emeraldKey(word(c,obj+28))) {
         case 0x08144c71: case 0x08144d95:
             if(tile<16 || tile>64) return;
             break;
@@ -220,8 +221,8 @@ static void rescueBall(const GameReadPort *c,WheelState *s) {
 
 bool cornerWheel(WheelState *s,int16_t positions[36]) {
     const GameReadPort *c=gameReadFrame();
-    if (!s || !c || !positions || word(c,cb)!=wheelScreen || !byte(c,tasks+4) ||
-        !byte(c,tasks+44) || word(c,tasks+40)!=0x08140815) return false;
+    if (!s || !c || !positions || word(c,cb)!=emeraldAddress(wheelScreen) || !byte(c,tasks+4) ||
+        !byte(c,tasks+44) || word(c,tasks+40)!=emeraldAddress(0x08140815)) return false;
     unsigned p=word(c,wheelData);
     if (!ram(p,184)) return false;
     *s=(WheelState){.credit=half(c,tasks+34),.cell=half(c,tasks+16),
@@ -231,17 +232,17 @@ bool cornerWheel(WheelState *s,int16_t positions[36]) {
     if (s->credit>9999 || s->wager<1 || s->wager>6 || s->balls>6 ||
         s->cell>19 || s->landed>19 || s->multiplier>12 || (s->occupied>>20)) return false;
     unsigned task = word(c, tasks);
-    switch (task) {
+    switch (emeraldKey(task)) {
     case 0x08141041:
     case 0x08140fc5: {
       // The odds counter is a sprite. It changes as cells fill, even
       // when the cursor is over an entire row or column.
       unsigned obj = sprites + 12 * 68, index = byte(c, obj + 43);
-      if (!s->cell || index > 4 || word(c, obj + 28) != 0x0814390d)
+      if (!s->cell || index > 4 || word(c, obj + 28) != emeraldAddress(0x0814390d))
         return false;
       s->multiplier = (int[]){0, 3, 4, 6, 12}[index];
       // The accept frame still has the previous bet in task data.
-      s->phase = task == 0x08141041 ? WheelBet : WheelSpin;
+      s->phase = task == emeraldAddress(0x08141041) ? WheelBet : WheelSpin;
       break;
     }
     case 0x08140f6d:
@@ -260,7 +261,7 @@ bool cornerWheel(WheelState *s,int16_t positions[36]) {
     case 0x08141ef9:
       // A single shared delay task handles the introduction, a brief
       // pause after landing, the result and the six-ball board clear.
-      switch (word(c, p + 0xac)) {
+      switch (emeraldKey(word(c, p + 0xac))) {
       case 0x08140969:
         s->phase = WheelGuide;
         break;
@@ -276,7 +277,7 @@ bool cornerWheel(WheelState *s,int16_t positions[36]) {
       case 0x08140995:
         // Out of credit. The delay task accepts A/B or times out.
         if (s->credit >= s->wager ||
-            !menuText(c, word(c, 0x08141d04), 64, s->notice, sizeof(s->notice)))
+            !menuText(c, word(c, emeraldAddress(0x08141d04)), 64, s->notice, sizeof(s->notice)))
           return false;
         s->phase = WheelEmpty;
         break;
@@ -314,7 +315,7 @@ bool cornerWheel(WheelState *s,int16_t positions[36]) {
     // offsets, including rebounds and the final snap into each pocket.
     for (int i=0;i<18;i++) {
         unsigned obj=sprites+68*(i<12 ? i+42 : i-12);
-        if (i<12 && word(c,obj+28)!=0x08143281) return false;
+        if (i<12 && word(c,obj+28)!=emeraldAddress(0x08143281)) return false;
         if ((byte(c,obj+62)&5)==1) s->visible|=1u<<i;
         positions[2*i]=(int16_t)half(c,obj+36);
         positions[2*i+1]=(int16_t)half(c,obj+38);
@@ -334,29 +335,29 @@ bool cornerWheel(WheelState *s,int16_t positions[36]) {
 
 bool lotteryDesk(TicketState *s) {
     const GameReadPort *c=gameReadFrame();
-    if (!s || !c || word(c,cb)!=0x08085e5d || !byte(c,0x03000f2c)) return false;
+    if (!s || !c || word(c,cb)!=emeraldAddress(0x08085e5d) || !byte(c,0x03000f2c)) return false;
     unsigned save=word(c,0x03005d8c);
     if (!ram(save,8) || half(c,save+4)!=0x100d) return false;
     // Two identical clerks share the counter. Only one runs the lottery.
     unsigned pc=word(c,script), caller=word(c,script+4), depth=byte(c,script-8);
-    if (!depth && (pc<0x0821f69c || pc>0x0821f82e)) return false;
-    if (depth && (caller<0x0821f69c || caller>0x0821f82e)) return false;
+    if (!depth && (pc<emeraldAddress(0x0821f69c) || pc>emeraldAddress(0x0821f82e))) return false;
+    if (depth && (caller<emeraldAddress(0x0821f69c) || caller>emeraldAddress(0x0821f82e))) return false;
     *s=(TicketState){.number=-1,.matching=-1};
     if (!depth) {
-        s->picking=pc==0x0821f6cf;
-        s->checking=pc>=0x0821f6ec && pc<=0x0821f708;
+        s->picking=pc==emeraldAddress(0x0821f6cf);
+        s->checking=pc>=emeraldAddress(0x0821f6ec) && pc<=emeraldAddress(0x0821f708);
         s->dormant=true;
         if (s->checking) s->number=half(c,0x020375e8);
         return true;
     }
-    if (caller==0x0821f6e2) {
+    if (caller==emeraldAddress(0x0821f6e2)) {
         // Never reveal the number in advance. The field printer must first
         // pass all five digits, including any leading zeros.
         unsigned end=word(c,printer);
         if (end>=message+31 && end<=message+160 && byte(c,message+32)==0xfb)
             s->number=half(c,0x020375e8);
-    } else if ((caller>=0x0821f720 && caller<=0x0821f767) ||
-               caller==0x0821f7a9 || caller==0x0821f7b7) {
+    } else if ((caller>=emeraldAddress(0x0821f720) && caller<=emeraldAddress(0x0821f767)) ||
+               caller==emeraldAddress(0x0821f7a9) || caller==emeraldAddress(0x0821f7b7)) {
         // Rank, reward and ticket are script outputs. The game checks the
         // party AND stored creatures, so don't compare with the trainer ID.
         unsigned rank=half(c,0x020375e0);

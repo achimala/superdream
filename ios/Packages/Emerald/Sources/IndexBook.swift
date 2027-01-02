@@ -666,7 +666,7 @@ extension IndexBook.Catalog {
         weightValue.text = "\(data.tenthsLb / 10).\(data.tenthsLb % 10) lbs"
         sheet.set(dexText(data.text))
       } else {
-        category.text = cartridgeText(0x085e_86b8).uppercased()
+        category.text = cartridgeText(emeraldAddress(0x085e_86b8)).uppercased()
         heightValue.text = "??′??″"
         weightValue.text = "????.? lbs"
         sheet.set(nil)

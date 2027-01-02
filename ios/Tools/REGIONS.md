@@ -1,10 +1,23 @@
-# Emerald region checks
+# Emerald editions
 
-Enhanced play still requires English revision 0. The offline checks below can
-identify the English, Spanish, French, German, Italian and Japanese retail
-releases. They read only the supplied cartridge and never launch the emulator,
-touch saves, or install a pack. A clean report is evidence about data layout
-only. It cannot establish gameplay compatibility.
+Import an unmodified English, French, German, Spanish or Italian revision 0
+cartridge through the library and install the Emerald graphics pack as usual.
+Regional support is in beta. French has early-game testing. German, Spanish
+and Italian still need gameplay testing. Japanese is recognized by the offline
+checker only.
+
+The console matches exact cartridge digests to the same package. Pack updates,
+personal artwork and enabling or disabling enhancements apply to all five.
+Battery saves, resume states and library entries use the actual game digest.
+At launch the package validates the cartridge and binds its address table
+before reading the first frame. The emulator runs the original cartridge.
+Readers use stable English symbol addresses as keys, resolving them before
+dereferencing or comparing them with live pointers. Unmapped keys retain
+their original values, so missing relocations can cause missed scenes.
+
+The optional offline tools below inspect a local file without launching the
+emulator, touching saves or installing a pack. They test layout compatibility
+only.
 
 ## Send a tester one file
 
@@ -44,41 +57,13 @@ discarding duplicate signatures. Short functions, data and similar routines
 can produce false matches. Check candidates against symbols, callers and
 live frame traces before using them. The app never consumes these reports.
 
-## Run an experimental 3D preview
+## Gameplay checks
 
-Normal app builds continue to offer Enhanced play only to the English release.
-The following command builds a separate Debug app for one booted iOS simulator.
-It needs Xcode, xcodegen, a local unpacked compatible Emerald pack and the
-player's own exact unmodified dump. Run `./setup simulator` in this checkout
-first. Pick a booted device from `xcrun simctl list devices booted`. Use a
-new build directory outside the repo and the pack for each run.
-
-```sh
-python3 -B ios/Tools/region_preview.py BPED "/path/to/game.gba" "/path/to/pack" \
-  "/tmp/emerald-de-preview" --device "$UDID"
-```
-
-| Code | Edition | Starting evidence |
-| --- | --- | --- |
-| BPED | German | Source symbols and script offsets, six independent anchors and matching terrain from a partial link |
-| BPEF | French | Source symbols and script offsets, local retail cartridge checks and early gameplay |
-| BPES | Spanish | Public anchors and local callback matching, awaiting a cartridge test |
-| BPEI | Italian | Public anchors and local callback matching, awaiting a cartridge test |
-
-The command checks the digest, map assignments, grids and terrain. It copies
-the iOS sources to the new directory and adjusts address literals in that copy.
-It imports the game into a simulator app per language and validates a local
-copy of the pack. The normal downloads and library are separate. Each app uses
-the cartridge digest for saves. Reinstalling the same preview can resume the
-same save. Use a disposable simulator for a clean start. Delete the preview
-app when done to free its private copies, including its test saves.
-
-Before the first field, the preview can display cartridge video for missing
+Before the first field, the app can display cartridge video for missing
 intro handlers. Later unrecognized screens retain the usual pause and Classic
 option. Start menu labels and bag headings follow the cartridge. Some other
 controls, battle captions and text-dependent effects still assume English.
 Unmatched literals can cause missed scenes or incorrect interpretation.
-The command is for testing only. Use a fresh test game.
 
 For an initial smoke test, start a new game, exit the truck, read the first
 conversation, enter the house, move, open Start, open the bag and return.
@@ -88,7 +73,7 @@ cartridge video or a paused unsupported screen. Keep the game and save local.
 
 ### Rebuilding the address metadata
 
-`region_symbols.json` holds bus address pairs. The inputs are the public
+`EditionData.h` holds bus address pairs. The inputs are the public
 [English symbols](https://github.com/40Cakes/pokebot-gen3/blob/main/modules/data/symbols/pokeemerald.sym)
 and [regional overrides](https://github.com/40Cakes/pokebot-gen3/blob/main/modules/data/symbols/patches/language/pokeemerald.yml)
 from 40Cakes, plus symbol listings from the
@@ -103,18 +88,17 @@ to use the committed tables.
 
 ```sh
 python3 -B ios/Tools/region_symbols.py pokeemerald.sym pokeemerald.yml \
-  --german de.nm --french fr.nm > /tmp/regional-symbols.json
-diff ios/Tools/region_symbols.json /tmp/regional-symbols.json
+  --german de.nm --french fr.nm > /tmp/EditionData.h
+diff ios/Packages/Emerald/Sources/EditionData.h /tmp/EditionData.h
 ```
 
 The generator checks key RAM locations, matches names and infers some
 interior addresses between nearby labels with equal shifts. Text boundaries
-need separate handling. For Spanish and Italian the preview supplements
-public entries from the exact local cartridge. It uses unique masked matches
-and nearby odd pointers bracketed by two matches with the same displacement.
-A conflict with a public callback stops generation. Inferred addresses are
-experimental. Neither the app nor the builder accepts an external JSON
-report as input.
+need separate handling. For Spanish and Italian the app supplements
+public entries with header pointers and unique masked callback matches
+from the local cartridge at launch. Public entries take precedence.
+Missing and ambiguous matches are skipped. Neither the app nor the builder
+accepts an external JSON report as input.
 
 ## Developer checks
 
@@ -126,20 +110,11 @@ diff ios/Tools/region_reference.json /tmp/reference.json
 ```
 
 The first command checks regional anchors, rejection of modified inputs,
-address rewriting, synthetic callback relocation and ambiguity.
+switching editions in one process, synthetic callback relocation and ambiguity.
 The English run also checks all move IDs, map and terrain equivalence,
 relocation of map tables, duplicate layout tables and modified ROM rejection.
 The reference contains digests and addresses only. Regenerate it after
 reviewing intentional changes to terrain interpretation or reader addresses.
-
-## Remaining integration
-
-Before enabling any additional digest, verify save-block and object locations,
-field transitions, input handoff, battle scripts, text encoding, localized
-captions and menus in that exact build. Check pack compatibility separately
-from the save slot, which belongs to the actual cartridge digest. Keep
-unknown revisions in Classic. Never redirect a regional save to the English
-slot or use a report as an allowlist.
 
 ## Data sources
 

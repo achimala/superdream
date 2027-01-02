@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English BPEE. No save, video or task writes. The intro owns task slot zero
 // until it hands off to the naming screen or the overworld.
 #include "GameRead.h"
@@ -59,7 +60,7 @@ static bool startupFlash(const GameReadPort *c) {
       const uint32_t *part = slot + j * words;
       unsigned footer = part[0xff4 / 4], id = footer & 0xffff;
       if (id >= sectors || (seen & (1u << id)) ||
-          part[0xff8 / 4] != 0x08012025 || part[0xffc / 4] != generation)
+          part[0xff8 / 4] != emeraldAddress(0x08012025) || part[0xffc / 4] != generation)
         return false;
       // Section lengths from this cartridge's save layout. Only the
       // payload is summed. Padding before the footer does not count.
@@ -88,14 +89,14 @@ static bool knownSave(unsigned status) {
 static bool studio(const GameReadPort *c, OpeningState *s) {
     unsigned blend = half(c, display+0x50), alpha = byte(c, display+0x52);
     if (blend && (blend != 0x3f40 || alpha > 16)) return false;
-    if (word(c, task+40) == 0x0816f1e1 && byte(c, task+44) == 1 && half(c, task+48) == 2) {
+    if (word(c, task+40) == emeraldAddress(0x0816f1e1) && byte(c, task+44) == 1 && half(c, task+48) == 2) {
       // The seal task outlives the letters by 13 frames. The last
       // expanding ring is still visible as the letters disappear.
       unsigned left = half(c, task + 50);
       if (!left || left > 16 || blend != 0x3f40 || alpha)
         return false;
       s->handoff = 1 - left / 16.f;
-    } else if (word(c, sprites+28) != 0x0816fb39 || word(c, sprites+9*68+28) != 0x0816fd45 ||
+    } else if (word(c, sprites+28) != emeraldAddress(0x0816fb39) || word(c, sprites+9*68+28) != emeraldAddress(0x0816fd45) ||
                !(byte(c, sprites+62) & 1) || !(byte(c, sprites+9*68+62) & 1)) return false;
     static const unsigned tile[] = {0x50,0x54,0x58,0x5c,0x60,0x64,0x5c,0x54,0x68};
     unsigned oam = 0x07000000;
@@ -137,7 +138,7 @@ static bool studio(const GameReadPort *c, OpeningState *s) {
 // BPEE slot zero changes function at the cuts. A skip keeps the current
 // function through the first white title load, including mid-scene loads.
 static int movieShot(unsigned fn) {
-  switch (fn) {
+  switch (emeraldKey(fn)) {
   case 0x0816d191:
     return FilmPool;
   case 0x0816d355:
@@ -186,24 +187,24 @@ static bool movie(const GameReadPort *c, OpeningState *s, unsigned fn,
     return false;
   unsigned step = half(c, task + 8), timer = half(c, task + 20);
   unsigned bg = word(c, display + 8), layers = word(c, display + 12);
-  if (vb != 0x0816cbe9 &&
-      (vb || control || (fn != 0x0816d48d && fn != 0x0816d4e5)))
+  if (vb != emeraldAddress(0x0816cbe9) &&
+      (vb || control || (fn != emeraldAddress(0x0816d48d) && fn != emeraldAddress(0x0816d4e5))))
     return false;
   switch (shot) {
   case FilmPool: {
     // Same parent as the seal. Wait for its countdown to actually expire.
     unsigned child = word(c, task + 40);
-    if (child != 0x0816d2a1 &&
-        (child != 0x0816f1e1 || half(c, task + 48) != 2 || half(c, task + 50)))
+    if (child != emeraldAddress(0x0816d2a1) &&
+        (child != emeraldAddress(0x0816f1e1) || half(c, task + 48) != 2 || half(c, task + 50)))
       return false;
     for (unsigned i = 0; i < 6; i++) {
       unsigned sp = sprites + i * 68;
       if ((byte(c, sp + 62) & 5) != 1)
         continue;
       unsigned cb = word(c, sp + 28);
-      if (cb == 0x0816f751) {
+      if (cb == emeraldAddress(0x0816f751)) {
         s->rain[i / 3][0] = (int16_t)half(c, sp + 34) - 160;
-      } else if (cb == 0x0816f319) {
+      } else if (cb == emeraldAddress(0x0816f319)) {
         unsigned matrix = (half(c, sp + 2) >> 9) & 31;
         unsigned inv = half(c, 0x07000006 + matrix * 32);
         if (inv >= 192)
@@ -222,8 +223,8 @@ static bool movie(const GameReadPort *c, OpeningState *s, unsigned fn,
     }
     break;
   case FilmTrail:
-    if (step != 1 || word(c, sprites + 13 * 68 + 28) != 0x0816d9c1 ||
-        word(c, sprites + 14 * 68 + 28) != 0x0816f9d5 ||
+    if (step != 1 || word(c, sprites + 13 * 68 + 28) != emeraldAddress(0x0816d9c1) ||
+        word(c, sprites + 14 * 68 + 28) != emeraldAddress(0x0816f9d5) ||
         (control != 0x1e40 && control) ||
         (control && (bg != 0x0f059000 || layers != 0x06030702)))
       return false;
@@ -240,7 +241,7 @@ static bool movie(const GameReadPort *c, OpeningState *s, unsigned fn,
     break;
   case FilmEarth:
   case FilmSea:
-    if (!(fn == 0x0816e889 && control == 0x3740) &&
+    if (!(fn == emeraldAddress(0x0816e889) && control == 0x3740) &&
         (control != 0x3641 || bg != 0x1c059000 || layers != 0x0603b880))
       return false;
     if (shot == FilmEarth)
@@ -248,7 +249,7 @@ static bool movie(const GameReadPort *c, OpeningState *s, unsigned fn,
     else {
       // The main substate loops back during the breach. Follow the
       // continuous phase of the first scanline wave instead.
-      if (step > 13 || word(c, task + 40) != 0x080ba175 ||
+      if (step > 13 || word(c, task + 40) != emeraldAddress(0x080ba175) ||
           byte(c, task + 44) != 1 || half(c, task + 52) != 64)
         return false;
       s->camera = (half(c, task + 54) * 2 + half(c, task + 56)) / 128.f;
@@ -276,18 +277,18 @@ static bool movie(const GameReadPort *c, OpeningState *s, unsigned fn,
 static bool logoSetup(const GameReadPort *c, OpeningState *s, unsigned phase, unsigned fn, unsigned vblank) {
     unsigned control = half(c, display);
     if (phase > 5 || control != (phase == 5 ? 0xb441 : 0) ||
-        vblank != (phase >= 4 ? 0x080aa781 : 0) ||
+        vblank != (phase >= 4 ? emeraldAddress(0x080aa781) : 0) ||
         (phase < 5 && half(c, 0x05000000) != 0x7fff)) return false;
-    if (phase == 1 && (movieShot(fn) >= 0 || fn == 0x0816d12d)) {
-      if (byte(c, task + 4) != (fn != 0x0816ee91) || word(c, display + 8))
+    if (phase == 1 && (movieShot(fn) >= 0 || fn == emeraldAddress(0x0816d12d))) {
+      if (byte(c, task + 4) != (fn != emeraldAddress(0x0816ee91)) || word(c, display + 8))
         return false;
     } else {
       if (word(c, 0x0600d800 + 5 * 64) != 0xe059e058)
         return false;
       if (phase <= 2) {
-        if (fn != 0x080a9179 || byte(c, task + 4))
+        if (fn != emeraldAddress(0x080a9179) || byte(c, task + 4))
           return false;
-      } else if (fn != 0x080aab45 || byte(c, task + 4) != 1 ||
+      } else if (fn != emeraldAddress(0x080aab45) || byte(c, task + 4) != 1 ||
                  word(c, task + 8) != 256 || word(c, task + 12) != 0xffe0fff0 ||
                  (phase == 5 && word(c, display + 8) != 0x1b0e1a0b))
         return false;
@@ -324,19 +325,19 @@ static bool bootSequence(const GameReadPort *c, OpeningState *s, unsigned cb) {
       return false;
     if (pc == 0x1c)
       pc = lr;
-    return (pc >= 0x082e0600 && pc < 0x082e0900) ||
-           (pc >= 0x082e6dc0 && pc < 0x082e6df0) ||
-           (pc >= 0x082e1880 && pc < 0x082e1920);
+    return (pc >= emeraldAddress(0x082e0600) && pc < emeraldAddress(0x082e0900)) ||
+           (pc >= emeraldAddress(0x082e6dc0) && pc < emeraldAddress(0x082e6df0)) ||
+           (pc >= emeraldAddress(0x082e1880) && pc < emeraldAddress(0x082e1920));
   }
   if (frame < 13 || tick > frame - 13)
     return false;
-  if (cb == 0x0816cead) {
+  if (cb == emeraldAddress(0x0816cead)) {
     if (!tick)
       return !phase && !control && !fn && !vblank &&
              half(c, 0x05000000) == 0x7fff;
     if (tick > 162 || phase != (tick > 141 ? 141 : tick) || control != 0x140 ||
-        vblank != 0x0816cbe9 || word(c, 0x030022d8) != 0x0816ccb9 ||
-        fn != 0x080a9179 || byte(c, task + 4) ||
+        vblank != emeraldAddress(0x0816cbe9) || word(c, 0x030022d8) != emeraldAddress(0x0816ccb9) ||
+        fn != emeraldAddress(0x080a9179) || byte(c, task + 4) ||
         half(c, display + 8) != (tick == 1 ? 0 : 0x700) ||
         word(c, 0x06003990) != 0x00040003 || word(c, 0x06003b20) != 0x00210020)
       return false;
@@ -344,31 +345,31 @@ static bool bootSequence(const GameReadPort *c, OpeningState *s, unsigned cb) {
     s->light = fraction(fg - bg, 31);
     return true;
   }
-  if (tick < 163 || word(c, 0x030022d8) != 0x0800ba39)
+  if (tick < 163 || word(c, 0x030022d8) != emeraldAddress(0x0800ba39))
     return false;
-  if (cb == 0x080aa7a5 && phase)
+  if (cb == emeraldAddress(0x080aa7a5) && phase)
     return logoSetup(c, s, phase, fn, vblank);
   // The natural ending destroys slot zero before installing the skip
   // callback.
-  bool retired = fn == 0x0816ee91 && cb != 0x0816cc01;
+  bool retired = fn == emeraldAddress(0x0816ee91) && cb != emeraldAddress(0x0816cc01);
   if (!phase && byte(c, task + 4) == (retired ? 0 : 1) &&
       movie(c, s, fn, control, vblank)) {
-    if (cb == 0x0816cc55)
+    if (cb == emeraldAddress(0x0816cc55))
       s->flash += (1 - s->flash) * 0.18f;
-    if (cb == 0x080aa7a5)
+    if (cb == emeraldAddress(0x080aa7a5))
       s->flash += (1 - s->flash) * 0.55f;
     return true;
   }
   if (phase || byte(c, task + 4) != 1 || half(c, 0x05000000))
     return false;
   s->mode = OpeningStudio;
-  if (fn == 0x0816cf19) {
+  if (fn == emeraldAddress(0x0816cf19)) {
     // Battery scan under the darkened credits, then VRAM decompression.
-    if (cb != 0x0816cc01 || half(c, display + 8) != 0x700)
+    if (cb != emeraldAddress(0x0816cc01) || half(c, display + 8) != 0x700)
       return false;
     // A populated bank holds the old credit layer for longer. Use
     // the live display and interrupt owner, not the blank-file timing.
-    if (control == 0x140 && vblank == 0x0816cbe9)
+    if (control == 0x140 && vblank == emeraldAddress(0x0816cbe9))
       return tick <= 201;
     return tick >= 192 && tick <= 204 && !control && !vblank;
   }
@@ -379,13 +380,13 @@ static bool bootSequence(const GameReadPort *c, OpeningState *s, unsigned cb) {
     return false;
   // Only the cartridge decides when to skip. Its two callbacks still
   // display the forest while the title takes ownership.
-  if (cb == 0x0816cc55)
+  if (cb == emeraldAddress(0x0816cc55))
     s->flash = 0.18f;
-  if (cb == 0x080aa7a5)
+  if (cb == emeraldAddress(0x080aa7a5))
     s->flash = 0.55f;
-  if (fn == 0x0816d12d)
+  if (fn == emeraldAddress(0x0816d12d))
     return !control && !vblank;
-  return fn == 0x0816d191 && control == 0x1f40 && vblank == 0x0816cbe9 &&
+  return fn == emeraldAddress(0x0816d191) && control == 0x1f40 && vblank == emeraldAddress(0x0816cbe9) &&
          studio(c, s);
 }
 
@@ -473,7 +474,7 @@ static bool readName(const GameReadPort *c, unsigned p, int length, char *text) 
 static bool subject(const GameReadPort *c, OpeningState *s, unsigned id) {
     if (!id || (id > 251 && id < 277) || id > 411) return false;
     s->species = id;
-    return menuText(c, 0x083185c8 + id*11, 11, s->subject, sizeof(s->subject));
+    return menuText(c, emeraldAddress(0x083185c8) + id*11, 11, s->subject, sizeof(s->subject));
 }
 
 // Both the registration task and the nickname keyboard return through
@@ -485,7 +486,7 @@ static bool catchSource(const GameReadPort *c) {
   unsigned save = word(c, 0x03005d8c);
   return flags == BattleSafari && ram(save, 6) &&
          battleSafariMap(half(c, save + 4)) &&
-         word(c, 0x03005d60) == 0x08159389;
+         word(c, 0x03005d60) == emeraldAddress(0x08159389);
 }
 
 // The lab and battle templates share the same title, but have different
@@ -494,14 +495,14 @@ static bool namingOwner(const GameReadPort *c, OpeningState *s, unsigned p) {
     unsigned layout = word(c, p + 0x1e28), kind = byte(c, p + 0x1e2c);
     unsigned dest = word(c, p + 0x1e30), owner = word(c, p + 0x1e3c);
     unsigned id = half(c, p + 0x1e34);
-    if (layout == 0x0858bfa8 && kind == 0) {
+    if (layout == emeraldAddress(0x0858bfa8) && kind == 0) {
         s->limit = 7;
         s->girl = id == 1;
-        return owner == 0x08031679 && dest == word(c, 0x03005d90) && ram(dest, 9) && id <= 1;
+        return owner == emeraldAddress(0x08031679) && dest == word(c, 0x03005d90) && ram(dest, 9) && id <= 1;
     }
-    if (layout == 0x0858bfb4 && kind == 1) {
+    if (layout == emeraldAddress(0x0858bfb4) && kind == 1) {
         unsigned storage = word(c, 0x03005d94);
-        if (owner != 0x080c7ded || !ram(storage, 0x83d0)) return false;
+        if (owner != emeraldAddress(0x080c7ded) || !ram(storage, 0x83d0)) return false;
         unsigned box = byte(c, storage);
         s->limit = 8;
         return box < 14 && dest == storage + 0x8344 + box*9 &&
@@ -512,36 +513,36 @@ static bool namingOwner(const GameReadPort *c, OpeningState *s, unsigned p) {
       return s->limit == 15 && menuText(c, word(c, layout + 8), 24, s->subject,
                                         sizeof(s->subject));
     }
-    if (layout != 0x0858bfc0 || !subject(c, s, id)) return false;
+    if (layout != emeraldAddress(0x0858bfc0) || !subject(c, s, id)) return false;
     s->limit = 10;
     s->gender = half(c, p + 0x1e36);
     if (s->gender != 0 && s->gender != 254 && s->gender != 255) return false;
     if (kind == 3) {
         // Hatching uses a separate script destination from gifts.
-        return (owner == 0x080efe99 && dest == 0x02021dc4) ||
-               (owner == 0x080719fd && dest == 0x02021ec4);
+        return (owner == emeraldAddress(0x080efe99) && dest == 0x02021dc4) ||
+               (owner == emeraldAddress(0x080719fd) && dest == 0x02021ec4);
     }
     unsigned battle = word(c, 0x0202449c);
-    return kind == 2 && owner == 0x08038421 && ram(battle, 0x78) &&
+    return kind == 2 && owner == emeraldAddress(0x08038421) && ram(battle, 0x78) &&
            dest == battle + 0x6d && catchSource(c) &&
-           word(c, 0x02024214) == 0x082dbdaf && byte(c, 0x02024332) == 3;
+           word(c, 0x02024214) == emeraldAddress(0x082dbdaf) && byte(c, 0x02024332) == 3;
 }
 
 bool openingIcon(int species, uint32_t pixels[1024]) {
     const GameReadPort *c = gameReadFrame();
-    if (!c || !pixels || word(c, 0x030022c4) != 0x080e4f59) return false;
+    if (!c || !pixels || word(c, 0x030022c4) != emeraldAddress(0x080e4f59)) return false;
     unsigned p = word(c, 0x02039f94), icon = sprites + 17*68;
     OpeningState s = {0};
     return ram(p, 0x1e40) && namingOwner(c, &s, p) && s.species && s.species == species &&
-        (byte(c, icon+62) & 1) && word(c, icon+28) == 0x08007429 && menuIcon(c, icon, pixels);
+        (byte(c, icon+62) & 1) && word(c, icon+28) == emeraldAddress(0x08007429) && menuIcon(c, icon, pixels);
 }
 
 static bool naming(const GameReadPort *c, OpeningState *s, char *text, char *keys) {
     unsigned p = word(c, 0x02039f94);
     if (!ram(p, 0x1e40) || !namingOwner(c, s, p) ||
-        word(c, task) != 0x080e465d || word(c, task + 80) != 0x080e31b1 ||
+        word(c, task) != emeraldAddress(0x080e465d) || word(c, task + 80) != emeraldAddress(0x080e31b1) ||
         byte(c, task + 84) != 1 || half(c, display) != 0x1f40 ||
-        word(c, sprites + 28) != 0x080e3b31 || !(byte(c, sprites + 62) & 1)) return false;
+        word(c, sprites + 28) != emeraldAddress(0x080e3b31) || !(byte(c, sprites + 62) & 1)) return false;
     unsigned phase = byte(c, p + 0x1e10), index = byte(c, p + 0x1e22);
     if (!phase || phase > 9 || index > 2 ||
         !window(c, 3, 0x11060803, 0x00300a02) || !window(c, 4, 0x11040803, 0x00520a02) ||
@@ -553,13 +554,13 @@ static bool naming(const GameReadPort *c, OpeningState *s, char *text, char *key
     // On the turn, the two keyboard BGs exchange priority halfway through,
     // before the input task commits its new page and clamps the cursor.
     unsigned turnTask = task + 3*40;
-    if (phase == 5 && (word(c, turnTask) != 0x080e375d || byte(c, turnTask + 4) != 1 ||
+    if (phase == 5 && (word(c, turnTask) != emeraldAddress(0x080e375d) || byte(c, turnTask + 4) != 1 ||
                        half(c, turnTask + 8) > 3)) return false;
     s->page = phase == 5 && half(c, turnTask + 8) >= 2 ? index : (index + 2) % 3;
     // The ROM stores lower, upper, symbols, but cycles upper, lower, symbols.
     static const unsigned tables[] = {1, 0, 2};
     unsigned table = tables[s->page];
-    s->columns = byte(c, 0x0858bea0 + table);
+    s->columns = byte(c, emeraldAddress(0x0858bea0) + table);
     if (s->columns != (s->page == 2 ? 6 : 8)) return false;
     unsigned x = half(c, sprites + 46), y = half(c, sprites + 48);
     unsigned width = index == 0 ? 6 : 8;
@@ -586,7 +587,7 @@ static bool naming(const GameReadPort *c, OpeningState *s, char *text, char *key
     }
     size_t n = 0;
     for (int i = 0; i < 32; ++i)
-        if (!append(keys, 128, &n, byte(c, 0x0858be40 + table*32 + i))) return false;
+        if (!append(keys, 128, &n, byte(c, emeraldAddress(0x0858be40) + table*32 + i))) return false;
     return true;
 }
 
@@ -595,7 +596,7 @@ static bool naming(const GameReadPort *c, OpeningState *s, char *text, char *key
 // into the nickname prompt while the battle script still owns opcode F2.
 static bool registration(const GameReadPort *c, OpeningState *s, char *text) {
     unsigned fn = word(c, task), phase = byte(c, 0x02024332);
-    bool leaving = fn == 0x080c012d;
+    bool leaving = fn == emeraldAddress(0x080c012d);
     unsigned step = half(c, task + 8), screen = half(c, display);
     // The new windows and identity are installed before sprite zero exists.
     // While uploads are in flight only a matching pack portrait can draw.
@@ -605,15 +606,15 @@ static bool registration(const GameReadPort *c, OpeningState *s, char *text) {
     if (word(c, 0x02022fec) == BattleSafari)
       loadingScreen &= ~0xa000u;
     bool setup =
-        fn == 0x080bfe39 && step >= 1 && step <= 6 &&
+        fn == emeraldAddress(0x080bfe39) && step >= 1 && step <= 6 &&
         (loadingScreen == 0x40 || (step == 1 && loadingScreen == 0x1f40));
-    if (phase < 2 || phase > 5 || word(c, 0x03005d04) != 0x0803d819 ||
+    if (phase < 2 || phase > 5 || word(c, 0x03005d04) != emeraldAddress(0x0803d819) ||
         !catchSource(c) || byte(c, 0x0202406c) != 2 || byte(c, 0x0202433a) ||
-        (!leaving && fn != 0x080bfe39 && fn != 0x080c0089))
+        (!leaving && fn != emeraldAddress(0x080bfe39) && fn != emeraldAddress(0x080c0089)))
       return false;
     if (!setup && (step != 6 || !(byte(c, sprites + 62) & 1) ||
                    half(c, sprites + 2) >> 14 != 3 ||
-                   (leaving && word(c, sprites + 28) != 0x080c01cd)))
+                   (leaving && word(c, sprites + 28) != emeraldAddress(0x080c01cd))))
       return false;
     if (byte(c, task+4)) {
       if (phase != 2 || (!setup && screen != 0x1c40) ||
@@ -629,15 +630,15 @@ static bool registration(const GameReadPort *c, OpeningState *s, char *text) {
     if (!ram(trainer, 0x60) || !subject(c, s, id)) return false;
     // Both the dex number and the two public identifiers must agree with
     // the actual captured mon before a new registration can cover the game.
-    unsigned n = half(c, 0x0831dc82 + 2*(id-1));
+    unsigned n = half(c, emeraldAddress(0x0831dc82) + 2*(id-1));
     if (!n || n > 386 || half(c, task+10) != n ||
         word(c, task+32) != word(c, 0x020240dc+84) ||
         word(c, task+36) != word(c, 0x020240dc+72) ||
         !(byte(c, trainer+0x28+(n-1)/8) & (1u << ((n-1)%8)))) return false;
     bool national = byte(c, trainer+0x1a) == 0xda;
-    s->number = national ? n : half(c, 0x0831d94c + 2*(id-1));
+    s->number = national ? n : half(c, emeraldAddress(0x0831d94c) + 2*(id-1));
     if (!s->number || s->number > (national ? 386 : 202)) return false;
-    unsigned entry = 0x0856b5b0 + 32*n;
+    unsigned entry = emeraldAddress(0x0856b5b0) + 32*n;
     unsigned description = word(c, entry+16);
     if (!menuText(c, entry, 12, s->category, sizeof(s->category)) ||
         description < 0x08000000 || description > 0x08ffff40) return false;
@@ -653,13 +654,13 @@ static bool registration(const GameReadPort *c, OpeningState *s, char *text) {
     if (rows != 4) return false;
     // Bring up the painted card during setup, then let the palette fade
     // finish the reveal. The reset palette between uploads isn't a flash.
-    if (fn == 0x080bfe39)
+    if (fn == emeraldAddress(0x080bfe39))
       s->opacity =
           setup ? 0.25f + 0.25f * fraction(step, 6) : 0.5f + 0.5f * s->opacity;
     s->mode = OpeningRegistration;
     s->inches = (half(c, entry+12)*10000/254 + 5)/10;
     s->tenthsLb = (half(c, entry+14)*100000/4536 + 5)/10;
-    s->ready = fn == 0x080c0089;
+    s->ready = fn == emeraldAddress(0x080c0089);
     if (leaving) {
         s->exitProgress = fraction((int)half(c, sprites+32) - 48, 72);
         s->opacity = 1; // The cartridge excludes the travelling sprite from its fade.
@@ -695,7 +696,7 @@ static bool continueCard(const GameReadPort *c, OpeningState *s, char *text) {
         bool national = byte(c,trainer+0x1a) == 0xda;
         s->owned = 0;
         for (unsigned i = 0; i < (national ? 386u : 202u); ++i) {
-            unsigned id = national ? i : half(c,0x0831dfb8 + 2*i) - 1;
+            unsigned id = national ? i : half(c,emeraldAddress(0x0831dfb8) + 2*i) - 1;
             if (id >= 386) return false;
             s->owned += (byte(c,trainer+0x28+id/8) >> (id%8)) & 1;
         }
@@ -715,8 +716,8 @@ static bool mainMenu(const GameReadPort *c, OpeningState *s, unsigned fn, char *
   s->mode = OpeningMenu;
   // Palette wash before the first window. Never draw rows over this, a
   // save-file warning, or an unrecognised tilemap.
-  if (fn == 0x0802f8d9 || fn == 0x0802fab1 || fn == 0x0802fba5 ||
-      (fn == 0x080300b1 && word(c, vram + 68) == 0)) {
+  if (fn == emeraldAddress(0x0802f8d9) || fn == emeraldAddress(0x0802fab1) || fn == emeraldAddress(0x0802fba5) ||
+      (fn == emeraldAddress(0x080300b1) && word(c, vram + 68) == 0)) {
     for (unsigned i = 0; i < 20 * 64; i += 4)
       if (word(c, vram + i))
         return false;
@@ -727,11 +728,11 @@ static bool mainMenu(const GameReadPort *c, OpeningState *s, unsigned fn, char *
   }
   if (kind == 2) {
     unsigned world = word(c, 0x03005d8c);
-    if (status != 1 || word(c, 0x030022c4) != 0x0802f6b1 ||
+    if (status != 1 || word(c, 0x030022c4) != emeraldAddress(0x0802f6b1) ||
         !ram(world, 0x139c) || !(byte(c, world + 0x1270 + 0x8db / 8) & 8) ||
         !window(c, 5, 0x1a110200, 0x01050f02) ||
         word(c, vram + 17 * 64 + 4) != 0xf106f105 ||
-        !menuText(c, 0x085e8295, 13, s->gift, sizeof(s->gift)))
+        !menuText(c, emeraldAddress(0x085e8295), 13, s->gift, sizeof(s->gift)))
       return false;
   }
   if ((kind != status && kind != 2) || half(c, task + 32) != 2 + kind ||
@@ -749,14 +750,14 @@ static bool mainMenu(const GameReadPort *c, OpeningState *s, unsigned fn, char *
     return false;
   s->cursor = row;
   // A is latched during the synchronous transition before the task changes.
-  s->ready = fn == 0x0803024d && !(half(c, 0x030022ee) & 3);
+  s->ready = fn == emeraldAddress(0x0803024d) && !(half(c, 0x030022ee) & 3);
   return true;
 }
 
 static bool options(const GameReadPort *c, OpeningState *s, unsigned fn) {
     unsigned back = word(c,0x030022c8);
-    if ((back != 0x0802f6e9 && back != 0x08086195) ||
-        (fn != 0x080ba83d && fn != 0x080ba86d && fn != 0x080baa65 && fn != 0x080bab09) ||
+    if ((back != emeraldAddress(0x0802f6e9) && back != emeraldAddress(0x08086195)) ||
+        (fn != emeraldAddress(0x080ba83d) && fn != emeraldAddress(0x080ba86d) && fn != emeraldAddress(0x080baa65) && fn != emeraldAddress(0x080bab09)) ||
         half(c,display) != 0x3340 || word(c,display+8) != 0x1e041f05 ||
         !window(c,0,0x1a010201,0x00020102) || !window(c,1,0x1a050200,0x0036010e) ||
         word(c,vram+68) != 0x10031002 || word(c,0x0600f944) != 0x10371036 ||
@@ -770,7 +771,7 @@ static bool options(const GameReadPort *c, OpeningState *s, unsigned fn) {
         if (value >= limit[i]) return false;
         s->options[i] = value;
     }
-    s->ready = fn == 0x080ba86d && !(byte(c,fade+7) & 128);
+    s->ready = fn == emeraldAddress(0x080ba86d) && !(byte(c,fade+7) & 128);
     return true;
 }
 
@@ -779,7 +780,7 @@ static bool options(const GameReadPort *c, OpeningState *s, unsigned fn) {
 bool openingFrame(uint32_t pixels[576]) {
     const GameReadPort *c = gameReadFrame();
     OpeningState s;
-    if (!pixels || !c || word(c,0x030022c4) != 0x080ba4b1 ||
+    if (!pixels || !c || word(c,0x030022c4) != emeraldAddress(0x080ba4b1) ||
         !options(c,&s,word(c,task)) || half(c,vram+2) != 0x71a2) return false;
     uint32_t colors[16]={0};
     for (int i=1;i<16;i++) {
@@ -803,7 +804,7 @@ static bool birch(const GameReadPort *c, OpeningState *s, unsigned fn, float dim
         return false;
     s->mode = OpeningBirch;
     bool printed = true;
-    switch (fn) {
+    switch (emeraldKey(fn)) {
         case 0x080308b1: case 0x08030929: // spotlight
         case 0x0803261d: case 0x08031105: // return from naming, old printer still in RAM
             printed = false; break;
@@ -813,7 +814,7 @@ static bool birch(const GameReadPort *c, OpeningState *s, unsigned fn, float dim
             s->ready = true; break;
         case 0x08030e39: case 0x08030ed5: case 0x08030f7d:
             s->mode = OpeningTrainer;
-            s->ready = fn == 0x08030e39;
+            s->ready = fn == emeraldAddress(0x08030e39);
             break;
         case 0x08031189:
             s->mode = OpeningConfirm;
@@ -844,7 +845,7 @@ static bool birch(const GameReadPort *c, OpeningState *s, unsigned fn, float dim
                 return false;
             s->cursor = byte(c, menu + 2);
         }
-        if (fn == 0x08031041) s->waiting = true;
+        if (fn == emeraldAddress(0x08031041)) s->waiting = true;
         if (byte(c, printer + 28) == 6 || byte(c, printer + 28) == 4) s->ready = false;
     }
     for (int i = 0; i < 4; ++i) {
@@ -860,14 +861,14 @@ static bool birch(const GameReadPort *c, OpeningState *s, unsigned fn, float dim
         s->actor = i == 0 ? 1 : i;
         if (i) s->shift = ((int)half(c, sp + 32) - 120) / 60.f;
         if (half(c, sp) & 0x400) s->light = fraction(byte(c, display + 0x52), 16);
-        if (fn == 0x08031581) s->shrink = fraction(half(c, sp + 34) - 60, 12);
+        if (fn == emeraldAddress(0x08031581)) s->shrink = fraction(half(c, sp + 34) - 60, 12);
     }
-    if (fn == 0x08030a2d) {
+    if (fn == emeraldAddress(0x08030a2d)) {
         s->ball = (byte(c, sprites + 4*68 + 62) & 5) == 1;
         s->flash = dim;
         s->opacity = 1;
     }
-    if (fn == 0x08031581) s->dialogue = false;
+    if (fn == emeraldAddress(0x08031581)) s->dialogue = false;
     return true;
 }
 
@@ -879,15 +880,15 @@ static bool menuSetup(const GameReadPort *c, unsigned cb) {
     return false;
   unsigned control = half(c, display), vblank = word(c, 0x030022cc),
            fn = word(c, task);
-  if (cb == 0x0802f6dd) {
-    if (control == 0x1741 && vblank == 0x080aa781)
-      return fn == 0x080aad65 && byte(c, task + 4) == 1 &&
+  if (cb == emeraldAddress(0x0802f6dd)) {
+    if (control == 0x1741 && vblank == emeraldAddress(0x080aa781))
+      return fn == emeraldAddress(0x080aad65) && byte(c, task + 4) == 1 &&
              word(c, display + 8) == 0x1b0e1a0b && half(c, fade + 4) == 0x8400;
-    return !control && !vblank && fn == 0x080a9179 && !byte(c, task + 4) &&
+    return !control && !vblank && fn == emeraldAddress(0x080a9179) && !byte(c, task + 4) &&
            !word(c, display + 8) && half(c, fade + 4) == 0x400;
   }
-  return cb == 0x0802f6b1 && !control && vblank == 0x0802f6c9 &&
-         fn == 0x0802f8d9 && byte(c, task + 4) == 1 && !word(c, display + 8) &&
+  return cb == emeraldAddress(0x0802f6b1) && !control && vblank == emeraldAddress(0x0802f6c9) &&
+         fn == emeraldAddress(0x0802f8d9) && byte(c, task + 4) == 1 && !word(c, display + 8) &&
          half(c, fade + 4) == 0x400;
 }
 
@@ -896,29 +897,29 @@ static bool menuSetup(const GameReadPort *c, unsigned cb) {
 // never be enough to start or resume the animation.
 bool openingContinueLoad(void) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb ||
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() ||
       byte(c, 0x03006210) != 1 || half(c, 0x05000000))
     return false;
   unsigned fn = word(c, task), phase = byte(c, 0x030026f8);
-  switch (word(c, 0x030022c4)) {
+  switch (emeraldKey(word(c, 0x030022c4))) {
   case 0x0802f6b1:
   case 0x08086231:
-    return fn == 0x0803027d && word(c, task + 8) == 1 &&
+    return fn == emeraldAddress(0x0803027d) && word(c, task + 8) == 1 &&
            half(c, task + 32) == 3 && !byte(c, 0x02022d06) &&
            half(c, display) == 0x3140 && word(c, vram + 68) == 0xf000f000 &&
            half(c, fade + 4) == 0x8400;
   case 0x080860f5:
-    return word(c, 0x030022c0) == 0x08085e05 && !word(c, 0x030022cc) &&
+    return word(c, 0x030022c0) == emeraldAddress(0x08085e05) && !word(c, 0x030022cc) &&
            phase <= 3 &&
-           (fn == 0x0803027d || fn == 0x080a9179 || fn == 0x080ab161);
+           (fn == emeraldAddress(0x0803027d) || fn == emeraldAddress(0x080a9179) || fn == emeraldAddress(0x080ab161));
   // First Continue after the League relocates the player before loading.
   case 0x08085fcd:
   case 0x08137201:
-    return fn == 0x0803027d && !phase && !byte(c, task + 4) &&
+    return fn == emeraldAddress(0x0803027d) && !phase && !byte(c, task + 4) &&
            !word(c, 0x030022c0);
   case 0x08085ffd:
-    return word(c, 0x030022c8) == 0x08085ffd && phase <= 9 &&
-           (fn == 0x080a9179 || fn == 0x080ab161);
+    return word(c, 0x030022c8) == emeraldAddress(0x08085ffd) && phase <= 9 &&
+           (fn == emeraldAddress(0x080a9179) || fn == emeraldAddress(0x080ab161));
   }
   return false;
 }
@@ -927,8 +928,8 @@ bool openingContinueLoad(void) {
 // screen becoming drawable. Never extend a transition by elapsed time.
 bool openingTransition(OpeningState *out, const OpeningState *previous) {
   const GameReadPort *c = gameReadFrame();
-  if (!out || !c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      word(c, 0x080000ac) != 0x45455042)
+  if (!out || !c || !c->advanced || c->crc32 != emeraldCRC() ||
+      word(c, 0x080000ac) != emeraldCode())
     return false;
   unsigned cb = word(c, 0x030022c4), fn = word(c, task);
   unsigned phase = byte(c, 0x030026f8), control = half(c, display);
@@ -940,7 +941,7 @@ bool openingTransition(OpeningState *out, const OpeningState *previous) {
                     .bootFrame = c->frame};
   // Start launches Options before its task owns a cursor. The six saved
   // settings are the exact inputs to that task, including the L=A mode.
-  if (cb == 0x080ba4dd && word(c, 0x030022c8) == 0x08086195 &&
+  if (cb == emeraldAddress(0x080ba4dd) && word(c, 0x030022c8) == emeraldAddress(0x08086195) &&
       selectedStartAction(c, 6)) {
     unsigned trainer = word(c, 0x03005d90);
     if (!ram(trainer, 22) || phase > 11)
@@ -961,7 +962,7 @@ bool openingTransition(OpeningState *out, const OpeningState *previous) {
     return true;
   }
   if (previous && previous->mode == OpeningOptions && !previous->ready &&
-      word(c, 0x030022c8) == 0x08086195 && rebuildingStart(c, 6, 0x080bab09)) {
+      word(c, 0x030022c8) == emeraldAddress(0x08086195) && rebuildingStart(c, 6, emeraldAddress(0x080bab09))) {
     *out = *previous;
     out->held = s.held;
     return true;
@@ -973,29 +974,29 @@ bool openingTransition(OpeningState *out, const OpeningState *previous) {
     *out = s;
     return true;
   }
-  switch (cb) {
+  switch (emeraldKey(cb)) {
   case 0x0802f6b1:
     if (!active)
       return false;
-    if (fn == 0x080315bd || fn == 0x08031631) {
-      if (control != (fn == 0x080315bd ? 0x1340 : 0x1040) ||
+    if (fn == emeraldAddress(0x080315bd) || fn == emeraldAddress(0x08031631)) {
+      if (control != (fn == emeraldAddress(0x080315bd) ? 0x1340 : 0x1040) ||
           word(c, task + 24) != 0x00010000 || word(c, task + 28) != 0x00030002)
         return false;
       s.transition = ToMovingVan;
-      if (fn == 0x08031631)
+      if (fn == emeraldAddress(0x08031631))
         s.shrink = fraction((half(c, fade + 4) >> 6) & 31, 16);
       break;
     }
     // New Game on an empty cartridge, after the menu rows are erased.
     if (byte(c, 0x03006210) || word(c, task + 8) || half(c, task + 32) != 2 ||
         word(c, vram + 68) != 0xf000f000 ||
-        !((fn == 0x0803027d && control == 0x3140 &&
+        !((fn == emeraldAddress(0x0803027d) && control == 0x3140 &&
            half(c, fade + 4) == 0x8400) ||
-          (fn == 0x080307b1 && (control == 0x3140 || control == 0x1040)) ||
-          (fn == 0x080308b1 && control == 0x1040)))
+          (fn == emeraldAddress(0x080307b1) && (control == 0x3140 || control == 0x1040)) ||
+          (fn == emeraldAddress(0x080308b1) && control == 0x1040)))
       return false;
     s.transition = ToBirch;
-    s.light = fn == 0x0803027d ? 1 : control == 0x3140 ? .7f : .4f;
+    s.light = fn == emeraldAddress(0x0803027d) ? 1 : control == 0x3140 ? .7f : .4f;
     break;
   case 0x080e2e05:
   case 0x080e4f59: {
@@ -1003,56 +1004,56 @@ bool openingTransition(OpeningState *out, const OpeningState *previous) {
     if (ram(p, 0x1e40) && byte(c, p + 0x1e2c) == 2) {
       // The captured monster's name editor uses the same upload tasks
       // as the player editor. It returns to the active catch script.
-      if (word(c, 0x03005d04) != 0x0803d819 || !namingOwner(c, &s, p) ||
+      if (word(c, 0x03005d04) != emeraldAddress(0x0803d819) || !namingOwner(c, &s, p) ||
           s.species != battleCaughtSpecies(c))
         return false;
-      if (cb == 0x080e2e05) {
+      if (cb == emeraldAddress(0x080e2e05)) {
         // A repeated catch skips registration and retires the battle
         // task instead. The keyboard clears either one in phase five.
-        bool retired = fn == 0x080c012d || fn == 0x0805db35;
+        bool retired = fn == emeraldAddress(0x080c012d) || fn == emeraldAddress(0x0805db35);
         if (!phase || phase > 8 || active ||
-            (phase < 5 ? !retired : fn != 0x080a9179))
+            (phase < 5 ? !retired : fn != emeraldAddress(0x080a9179)))
           return false;
-      } else if (!active || fn != 0x080e465d || control != 0x1f40 ||
+      } else if (!active || fn != emeraldAddress(0x080e465d) || control != 0x1f40 ||
                  half(c, task + 8) || byte(c, p + 0x1e10) > 1 ||
                  word(c, vram + 68)) {
         return false;
       }
       s.transition = ToKeyboard;
-      s.light = cb == 0x080e2e05 ? fraction(phase + 1, 9) : 1;
+      s.light = cb == emeraldAddress(0x080e2e05) ? fraction(phase + 1, 9) : 1;
       break;
     }
     if (!ram(p, 0x1e40) || !ram(word(c, p + 0x1e30), 9) ||
-        word(c, p + 0x1e3c) != 0x08031679 ||
+        word(c, p + 0x1e3c) != emeraldAddress(0x08031679) ||
         word(c, p + 0x1e30) != word(c, 0x03005d90) || byte(c, p + 0x1e2c) ||
         half(c, p + 0x1e34) > 1)
       return false;
-    if (cb == 0x080e2e05) {
-      if (phase > 8 || active || fn != (phase < 5 ? 0x08031091 : 0x080a9179))
+    if (cb == emeraldAddress(0x080e2e05)) {
+      if (phase > 8 || active || fn != (phase < 5 ? emeraldAddress(0x08031091) : emeraldAddress(0x080a9179)))
         return false;
     } else {
       // Initial upload only. Never substitute for a rejected live keyboard.
-      if (!active || fn != 0x080e465d || control != 0x1f40 ||
+      if (!active || fn != emeraldAddress(0x080e465d) || control != 0x1f40 ||
           half(c, task + 8) || byte(c, p + 0x1e10) > 1 || word(c, vram + 68) ||
           !namingOwner(c, &s, p))
         return false;
     }
     s.transition = ToKeyboard;
     s.girl = half(c, p + 0x1e34) == 1;
-    s.light = cb == 0x080e2e05 ? fraction(phase + 1, 9) : 1;
+    s.light = cb == emeraldAddress(0x080e2e05) ? fraction(phase + 1, 9) : 1;
     break;
   }
   case 0x08031679:
-    if (!active || !((fn == 0x080e465d && control == 0x1f40) ||
-                     (fn == 0x0803261d && control == 0x1040)))
+    if (!active || !((fn == emeraldAddress(0x080e465d) && control == 0x1f40) ||
+                     (fn == emeraldAddress(0x0803261d) && control == 0x1040)))
       return false;
     s.transition = FromKeyboard;
-    s.light = fn == 0x080e465d ? 1 : half(c, task + 12) ? .3f : .6f;
+    s.light = fn == emeraldAddress(0x080e465d) ? 1 : half(c, task + 12) ? .3f : .6f;
     break;
   case 0x08085ef9: // New game map construction
     if (!previous || previous->mode != OpeningTransition ||
         previous->transition != ToMovingVan || phase > 12 ||
-        (fn != 0x08031631 && fn != 0x080a9179 && fn != 0x080ab161))
+        (fn != emeraldAddress(0x08031631) && fn != emeraldAddress(0x080a9179) && fn != emeraldAddress(0x080ab161)))
       return false;
     s.transition = ToMovingVan;
     s.shrink = 1;
@@ -1061,10 +1062,10 @@ bool openingTransition(OpeningState *out, const OpeningState *previous) {
   case 0x0809e8b5:
   case 0x080861cd:
   case 0x080860f5:
-    if (word(c, 0x030022c8) != 0x0809e8b5 || phase > 3)
+    if (word(c, 0x030022c8) != emeraldAddress(0x0809e8b5) || phase > 3)
       return false;
     s.transition = FromClock;
-    if (active && fn == 0x08134ee9 && control == 0x1d40 &&
+    if (active && fn == emeraldAddress(0x08134ee9) && control == 0x1d40 &&
         half(c, fade + 4) == 0x8400) {
       s.hours = half(c, task + 12);
       s.minutes = half(c, task + 14);
@@ -1072,7 +1073,7 @@ bool openingTransition(OpeningState *out, const OpeningState *previous) {
         return false;
     } else {
       // The loader has recycled the task. Keep only the confirmed hands.
-      if (cb != 0x080860f5 || !active || fn != 0x080ab161 || !phase ||
+      if (cb != emeraldAddress(0x080860f5) || !active || fn != emeraldAddress(0x080ab161) || !phase ||
           !previous || previous->mode != OpeningTransition ||
           previous->transition != FromClock)
         return false;
@@ -1101,21 +1102,21 @@ bool openingRead(OpeningState *out, char text[256], char keys[128]) {
     text[0] = keys[0] = 0;
     if (!c || !c->advanced) return false;
     unsigned cb = word(c, 0x030022c4);
-    bool boot = !cb || cb == 0x0816cead || cb == 0x0816cc01 || cb == 0x0816cc55 || cb == 0x080aa7a5;
-    bool entry = cb == 0x08038421 && word(c, 0x02024214) == 0x082dbda4;
-    if (!boot && !entry && cb != 0x0802f6dd && cb != 0x080aab2d &&
-        cb != 0x080aaeb9 && cb != 0x0802f6b1 && cb != 0x080e4f59 &&
-        cb != 0x080ba4b1)
+    bool boot = !cb || cb == emeraldAddress(0x0816cead) || cb == emeraldAddress(0x0816cc01) || cb == emeraldAddress(0x0816cc55) || cb == emeraldAddress(0x080aa7a5);
+    bool entry = cb == emeraldAddress(0x08038421) && word(c, 0x02024214) == emeraldAddress(0x082dbda4);
+    if (!boot && !entry && cb != emeraldAddress(0x0802f6dd) && cb != emeraldAddress(0x080aab2d) &&
+        cb != emeraldAddress(0x080aaeb9) && cb != emeraldAddress(0x0802f6b1) && cb != emeraldAddress(0x080e4f59) &&
+        cb != emeraldAddress(0x080ba4b1))
       return false;
     uint32_t crc = c->crc32;
-    if (crc != 0x1f1c08fb || word(c, 0x080000ac) != 0x45455042) return false;
+    if (crc != emeraldCRC() || word(c, 0x080000ac) != emeraldCode()) return false;
     if (boot) {
         OpeningState s = {.held = half(c, 0x030022ec)};
         if (!bootSequence(c, &s, cb))
           return false;
         if (!byte(c, 0x03006210)) {
-          bool scanning = !cb || cb == 0x0816cead ||
-                          (cb == 0x0816cc01 && word(c, task) == 0x0816cf19 &&
+          bool scanning = !cb || cb == emeraldAddress(0x0816cead) ||
+                          (cb == emeraldAddress(0x0816cc01) && word(c, task) == emeraldAddress(0x0816cf19) &&
                            half(c, display) == 0x140);
           if (!startupFlash(scanning ? c : NULL))
             return false;
@@ -1123,7 +1124,7 @@ bool openingRead(OpeningState *out, char text[256], char keys[128]) {
         *out = s;
         return true;
     }
-    if (cb == 0x0802f6dd || (cb == 0x0802f6b1 && !half(c, display))) {
+    if (cb == emeraldAddress(0x0802f6dd) || (cb == emeraldAddress(0x0802f6b1) && !half(c, display))) {
       if (!menuSetup(c, cb))
         return false;
       *out = (OpeningState){.mode = OpeningMenu,
@@ -1140,26 +1141,26 @@ bool openingRead(OpeningState *out, char text[256], char keys[128]) {
     OpeningState s = {.opacity = 1 - dim, .light = 1, .held = half(c, 0x030022ec)};
     if (entry) {
         if (!registration(c, &s, text)) return false;
-    } else if (cb == 0x080aab2d || cb == 0x080aaeb9) {
+    } else if (cb == emeraldAddress(0x080aab2d) || cb == emeraldAddress(0x080aaeb9)) {
         if (!knownSave(byte(c, 0x03006210)) || word(c, display + 8) != 0x1b0e1a0b ||
             word(c, 0x0600d800 + 5*64) != 0xe059e058)
             return false;
         unsigned control = half(c, display);
-        if (fn == 0x080aab45 && control == 0xb441) s.light = 0;
-        else if (fn == 0x080aac51 && control == 0x1441)
+        if (fn == emeraldAddress(0x080aab45) && control == 0xb441) s.light = 0;
+        else if (fn == emeraldAddress(0x080aac51) && control == 0x1441)
             s.light = fraction(144 - half(c, task + 8), 60);
-        else if (fn == 0x080aad65 && control == 0x1741) s.ready = cb == 0x080aab2d;
+        else if (fn == emeraldAddress(0x080aad65) && control == 0x1741) s.ready = cb == emeraldAddress(0x080aab2d);
         else return false;
         s.mode = OpeningTitle;
-        if (cb == 0x080aaeb9) { s.flash = dim; s.opacity = 1; }
-    } else if (cb == 0x080ba4b1) {
+        if (cb == emeraldAddress(0x080aaeb9)) { s.flash = dim; s.opacity = 1; }
+    } else if (cb == emeraldAddress(0x080ba4b1)) {
         if (!options(c,&s,fn)) return false;
-        if (word(c, 0x030022c8) == 0x08086195)
+        if (word(c, 0x030022c8) == emeraldAddress(0x08086195))
           s.opacity = 0.65f + 0.35f * s.opacity;
-    } else if (cb == 0x080e4f59) {
+    } else if (cb == emeraldAddress(0x080e4f59)) {
         if (!naming(c, &s, text, keys)) return false;
-    } else if (fn == 0x0802f8d9 || fn == 0x0802fab1 || fn == 0x0802fba5 ||
-               fn == 0x0803024d || fn == 0x080300b1 || fn == 0x0803027d || fn == 0x08030545) {
+    } else if (fn == emeraldAddress(0x0802f8d9) || fn == emeraldAddress(0x0802fab1) || fn == emeraldAddress(0x0802fba5) ||
+               fn == emeraldAddress(0x0803024d) || fn == emeraldAddress(0x080300b1) || fn == emeraldAddress(0x0803027d) || fn == emeraldAddress(0x08030545)) {
         if (!mainMenu(c, &s, fn, text)) return false;
     } else if (!birch(c, &s, fn, dim, text)) return false;
     *out = s;

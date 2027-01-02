@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "ContestAppeal.h"
 #include "BagText.h"
 #include "PartyName.h"
@@ -30,32 +31,32 @@ static bool work(unsigned p, unsigned size) {
 static bool category(const GameReadPort *c, unsigned index, char *out) {
   static const unsigned labels[] = {0x085eb0e8, 0x085eb0ed, 0x085eb0f4,
                                     0x085eb0f9, 0x085eb0ff};
-  return index < 5 && menuText(c, labels[index], 12, out, 16);
+  return index < 5 && menuText(c, emeraldAddress(labels[index]), 12, out, 16);
 }
 
 // Same highlight tests as 080d84c8, 080de1e8 and 080e5414. The previous
 // move alone isn't sufficient. Another performer may have broken attention.
 static bool option(const GameReadPort *c, unsigned status, unsigned id,
                    AppealOption *out) {
-  unsigned prev = c->half(status + 8), data = moves + 8 * id,
+  unsigned prev = c->half(status + 8), data = emeraldAddress(moves) + 8 * id,
            effect = c->byte(data);
   if (id > 354 || prev > 354 || effect > 47)
     return false;
-  unsigned stats = 0x0858cdcc + 4 * effect;
+  unsigned stats = emeraldAddress(0x0858cdcc) + 4 * effect;
   *out = (AppealOption){.id = id,
                         .appeal = c->byte(stats + 1) / 10,
                         .jam = c->byte(stats + 2) / 10};
   unsigned flags = c->byte(status + 21);
   if (prev && (flags & 17) == 16 && !(c->byte(status + 12) & 1)) {
-    unsigned start = c->byte(moves + 8 * prev + 2);
+    unsigned start = c->byte(emeraldAddress(moves) + 8 * prev + 2);
     for (unsigned i = 3; start && i <= 6; i++)
       if (c->byte(data + i) == start)
         out->combo = true;
   }
   out->repeatPenalty = !out->combo && prev == id && effect != 3;
-  return menuText(c, names + 13 * id, 13, out->name, sizeof(out->name)) &&
+  return menuText(c, emeraldAddress(names) + 13 * id, 13, out->name, sizeof(out->name)) &&
          category(c, c->byte(data + 1) & 7, out->category) &&
-         menuText(c, c->word(0x08587c50 + 4 * effect), 128, out->effect,
+         menuText(c, c->word(emeraldAddress(0x08587c50) + 4 * effect), 128, out->effect,
                   sizeof(out->effect));
 }
 
@@ -64,12 +65,12 @@ static bool option(const GameReadPort *c, unsigned status, unsigned id,
 // codes.
 static void commentary(const GameReadPort *c, AppealFrame *f) {
   unsigned pc = c->word(printer), start = 0x02021fc4;
-  if (pc >= 0x0827e32e && pc < 0x0827e35b)
-    start = 0x0827e32e;
-  else if (pc >= 0x0827e35b && pc < 0x0827e38d)
-    start = 0x0827e35b;
-  else if (pc >= 0x0827e38d && pc < 0x0827e3c2)
-    start = 0x0827e38d;
+  if (pc >= emeraldAddress(0x0827e32e) && pc < emeraldAddress(0x0827e35b))
+    start = emeraldAddress(0x0827e32e);
+  else if (pc >= emeraldAddress(0x0827e35b) && pc < emeraldAddress(0x0827e38d))
+    start = emeraldAddress(0x0827e35b);
+  else if (pc >= emeraldAddress(0x0827e38d) && pc < emeraldAddress(0x0827e3c2))
+    start = emeraldAddress(0x0827e38d);
   if (pc < start || pc >= start + 256)
     return;
   for (unsigned i = 0; i < 256; i++) {
@@ -95,10 +96,10 @@ bool contestAppealRead(AppealFrame *f, AppealEntry entries[4],
                        AppealOption choices[4]) {
   const GameReadPort *c = gameReadFrame();
   if (!f || !entries || !choices || !c || !c->advanced ||
-      c->crc32 != 0x1f1c08fb || c->byte(link) || c->byte(player) != 3)
+      c->crc32 != emeraldCRC() || c->byte(link) || c->byte(player) != 3)
     return false;
   unsigned callback = c->word(0x030022c4);
-  if (callback == 0x080d7b25) {
+  if (callback == emeraldAddress(0x080d7b25)) {
     // 080d7b52 has not necessarily allocated the workspace yet.
     // Entry numbers are stable. Turn order and ratings are not.
     *f = (AppealFrame){.frame = c->frame, .actor = -1, .loading = true};
@@ -109,7 +110,7 @@ bool contestAppealRead(AppealFrame *f, AppealEntry entries[4],
     }
     return category(c, c->half(0x02039f2c), f->category);
   }
-  if (callback != 0x080d823d)
+  if (callback != emeraldAddress(0x080d823d))
     return false;
   unsigned r = c->word(resources);
   if (!work(r, 40))
@@ -130,13 +131,13 @@ bool contestAppealRead(AppealFrame *f, AppealEntry entries[4],
                      .actor = -1,
                      .crowd = c->byte(state + 19),
                      .held = c->half(0x030022ec),
-                     .prompt = fn == prompt,
-                     .choosing = fn == picker,
+                     .prompt = fn == emeraldAddress(prompt),
+                     .choosing = fn == emeraldAddress(picker),
                      .cursor = c->byte(state)};
   if (!category(c, c->half(0x02039f2c), f->category))
     return false;
   // 080d8c74 resolves the next performer only after dispatching step 0.
-  if (fn == performance && step && c->byte(state + 16) < 4) {
+  if (fn == emeraldAddress(performance) && step && c->byte(state + 16) < 4) {
     f->actor = c->byte(state + 17);
     if (f->actor >= 4)
       return false;
@@ -153,26 +154,26 @@ bool contestAppealRead(AppealFrame *f, AppealEntry entries[4],
     f->offstage =
         step == 20 || step == 21 || step == 22 || step == 2 || step == 3;
     if (id && id <= 354 && step > 5) {
-      f->style = c->byte(moves + 8 * id + 1) & 7;
-      menuText(c, names + 13 * id, 13, f->move, sizeof(f->move));
+      f->style = c->byte(emeraldAddress(moves) + 8 * id + 1) & 7;
+      menuText(c, emeraldAddress(names) + 13 * id, 13, f->move, sizeof(f->move));
     }
     f->performing = step == 8;
     f->judge = (c->byte(state + 6) & 16) != 0; // reaction sprite, 080dd91e
   }
-  if (f->prompt || (fn == announcing && step) || (fn == verdict && step) ||
-      fn == closing || (fn == performance && f->actor >= 0 && step > 5))
+  if (f->prompt || (fn == emeraldAddress(announcing) && step) || (fn == emeraldAddress(verdict) && step) ||
+      fn == emeraldAddress(closing) || (fn == emeraldAddress(performance) && f->actor >= 0 && step > 5))
     commentary(c, f);
 
   // 080d79fa allocates the BG0 work map. Decode only the 2x8 signed
   // counters written at 080dc210..080dc24e. Status +2 already includes
   // other contestants' jam losses before the judge announces any of them.
   unsigned board = c->word(r + 36);
-  if (fn == performance && !work(board, 4096))
+  if (fn == emeraldAddress(performance) && !work(board, 4096))
     return false;
   unsigned seen = 0;
   for (unsigned i = 0; i < 4; i++) {
     unsigned s = status + 28 * i;
-    unsigned pos = c->byte((fn == performance ? order : positions) + i);
+    unsigned pos = c->byte((fn == emeraldAddress(performance) ? order : positions) + i);
     if (pos >= 4 || (seen & (1u << pos)))
       return false;
     seen |= 1u << pos;
@@ -185,7 +186,7 @@ bool contestAppealRead(AppealFrame *f, AppealEntry entries[4],
                       .skip = (c->byte(s + 12) & 6) || (c->byte(s + 11) & 128)};
     if (!entrant(c, i, e))
       return false;
-    if (fn == performance) {
+    if (fn == emeraldAddress(performance)) {
       unsigned row = c->byte(positions + i);
       if (row >= 4)
         return false;
@@ -202,7 +203,7 @@ bool contestAppealRead(AppealFrame *f, AppealEntry entries[4],
     }
   }
   for (unsigned t = tasks; t < tasks + 16 * 40; t += 40) {
-    if (!c->byte(t + 4) || c->word(t) != 0x080dc0f5)
+    if (!c->byte(t + 4) || c->word(t) != emeraldAddress(0x080dc0f5))
       continue;
     unsigned target = c->byte(t + 14);
     if (target < 4) {

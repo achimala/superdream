@@ -484,7 +484,7 @@ private final class BagPromptView: UIView {
 
 final class BagHUD: UIView {
   private let inventory = UIView(), prompt = BagPromptView()
-  private let titles = FieldMenuLabels.current.pockets
+  private var titles: [String] { FieldMenuLabels.current.pockets }
   private let symbols = [
     "backpack.fill", "circle.lefthalf.filled", "opticaldisc", "leaf.fill", "key.fill",
   ]

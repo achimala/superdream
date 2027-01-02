@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Tutorial.h"
 #include "GameRead.h"
 #include <string.h>
@@ -77,7 +78,7 @@ static bool move(Core *c, BattleMove *m, unsigned id, unsigned pp, unsigned ups)
     // Emerald clears Zigzagoon's other move IDs without clearing their PP.
     if (!id) return true;
     if (id > 354) return false;
-    unsigned p = moveData + 12*id;
+    unsigned p = emeraldAddress(moveData) + 12*id;
     int base = byte(c, p+4);
     m->id = id;
     m->effect = byte(c, p);
@@ -87,7 +88,7 @@ static bool move(Core *c, BattleMove *m, unsigned id, unsigned pp, unsigned ups)
     m->target = byte(c, p+6);
     m->maxPP = base + base * (ups & 3) / 5;
     m->pp = pp;
-    return m->pp <= m->maxPP && label(c, moveNames + 13*id, 13, m->name, sizeof(m->name));
+    return m->pp <= m->maxPP && label(c, emeraldAddress(moveNames) + 13*id, 13, m->name, sizeof(m->name));
 }
 
 static bool validMon(const BattleMon *m) {
@@ -115,12 +116,12 @@ static bool readBlocks(Core *c, unsigned p, uint32_t data[12], uint32_t mask) {
     if (!c->reg || !c->reg("pc", &pc) ||
         !c->reg("r3", &base) || !c->reg("r2", &next) ||
         base != p || next < p+32 || next > p+80 || (next & 3)) return false;
-    bool packing = pc >= 0x0806a234 && pc <= 0x0806a246;
-    if (!packing && (pc < 0x0806a258 || pc > 0x0806a26a)) return false;
+    bool packing = pc >= emeraldAddress(0x0806a234) && pc <= emeraldAddress(0x0806a246);
+    if (!packing && (pc < emeraldAddress(0x0806a258) || pc > emeraldAddress(0x0806a26a))) return false;
     unsigned split = (next - p - 32) / 4;
     for (unsigned i = 0; i < 12; ++i)
         if ((i < split) == packing) data[i] ^= mask;
-    unsigned firstStore = packing ? 0x0806a238 : 0x0806a25c;
+    unsigned firstStore = packing ? emeraldAddress(0x0806a238) : emeraldAddress(0x0806a25c);
     if (split < 12 && pc >= firstStore+4 && pc <= firstStore+8)
         data[split] ^= word(c, packing ? p : p+4);
     return recordSum(data) == check;
@@ -148,7 +149,7 @@ static bool party(Core *c, BattleParty *side, int id) {
     const uint32_t *moves = data + 3*(strchr(blocks, 'A') - blocks);
     m->species = growth[0] & 0xffff;
     if (m->species != (id ? ralts : zigzagoon)) return false;
-    m->national = half(c, nationalDex + 2*(m->species-1));
+    m->national = half(c, emeraldAddress(nationalDex) + 2*(m->species-1));
     m->item = growth[0] >> 16;
     m->experience = growth[1];
     m->status = word(c, p+80);
@@ -161,7 +162,7 @@ static bool party(Core *c, BattleParty *side, int id) {
         if (!move(c, &m->moves[i], number, pp, growth[2] >> (2*i))) return false;
     }
     return validMon(m) && label(c, p+8, 10, m->nickname, sizeof(m->nickname)) &&
-           label(c, speciesNames + 11*m->species, 11, m->name, sizeof(m->name));
+           label(c, emeraldAddress(speciesNames) + 11*m->species, 11, m->name, sizeof(m->name));
 }
 
 static bool battler(Core *c, BattleFrame *f, int id, bool setup) {
@@ -173,8 +174,8 @@ static bool battler(Core *c, BattleFrame *f, int id, bool setup) {
     BattleMon *m = &b->mon;
     if (setup) {
         memset(b->stages, 6, sizeof(b->stages));
-        b->type1 = byte(c, speciesInfo + 28*m->species + 6);
-        b->type2 = byte(c, speciesInfo + 28*m->species + 7);
+        b->type1 = byte(c, emeraldAddress(speciesInfo) + 28*m->species + 6);
+        b->type2 = byte(c, emeraldAddress(speciesInfo) + 28*m->species + 7);
         return true;
     }
     b->position = byte(c, positions+id);
@@ -222,7 +223,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
         case BattlePrint:
         case BattlePrintSelection:
             b->stringID = half(c, p+2);
-            if (b->controller == (id ? 0x0805fb7d : 0x081685a5)) f->printerOwner = id;
+            if (b->controller == (id ? 0x0805fb7d : emeraldAddress(0x081685a5))) f->printerOwner = id;
             break;
         case BattleAnimateMove:
             b->animation = byte(c, p+1) | (byte(c, p+2) << 8);
@@ -264,8 +265,8 @@ static bool script(Core *c, BattleFrame *f) {
     f->resultFlags = byte(c, resultFlags);
     f->criticalMultiplier = byte(c, absent+1);
     f->hitMarker = word(c, hitMarker);
-    if (f->mainFunction != 0x0803d819 && f->mainFunction != 0x0803dcd9 &&
-        f->mainFunction != 0x0803e019) return true;
+    if (f->mainFunction != emeraldAddress(0x0803d819) && f->mainFunction != emeraldAddress(0x0803dcd9) &&
+        f->mainFunction != emeraldAddress(0x0803e019)) return true;
     unsigned p = f->script = word(c, scriptPC);
     if (!p) return true;
     if (p < 0x08000000 || p > 0x08fffffd) return false;
@@ -287,7 +288,7 @@ static bool presentation(Core *c, TutorialFrame *t) {
             f->owner = 0;
             f->cursor = t->actionStep == 5 ? 1 : 0;
             // During move layout, displayed already holds PP or TYPE.
-            return label(c, wallyPrompt, 32, f->text, sizeof(f->text));
+            return label(c, emeraldAddress(wallyPrompt), 32, f->text, sizeof(f->text));
         case 320:
             f->menu = BattleMoveCursor;
             f->owner = 0;
@@ -310,11 +311,11 @@ static bool presentation(Core *c, TutorialFrame *t) {
     // remains on screen. Expand only this completed template and nickname.
     const char *name = f->battlers[0].mon.nickname;
     size_t length = strlen(name);
-    if (!owned && f->mainFunction == 0x0803b629 && half(c, displayed) == 0x02fc &&
-        end == displayed + 6 + length && half(c, sendOutText+4) == 0x05fd) {
-        if (!text(c, sendOutText, sendOutText+4, f->text, sizeof(f->text), true)) return false;
+    if (!owned && f->mainFunction == emeraldAddress(0x0803b629) && half(c, displayed) == 0x02fc &&
+        end == displayed + 6 + length && half(c, emeraldAddress(sendOutText)+4) == 0x05fd) {
+        if (!text(c, emeraldAddress(sendOutText), emeraldAddress(sendOutText)+4, f->text, sizeof(f->text), true)) return false;
         memcpy(f->text+4, name, length);
-        return label(c, sendOutText+6, 2, f->text+4+length, sizeof(f->text)-4-length);
+        return label(c, emeraldAddress(sendOutText)+6, 2, f->text+4+length, sizeof(f->text)-4-length);
     }
     if (!active && (end == displayed || byte(c, end-1) != 0xff)) return !owned;
     if (!text(c, displayed, end, f->text, sizeof(f->text), active)) return false;
@@ -336,7 +337,7 @@ static TutorialSprite sprite(Core *c, unsigned s) {
 static void ballSprite(Core *c, TutorialBall *ball, unsigned s) {
     ball->sprite = sprite(c, s);
     unsigned state = half(c, s+52); // sprite data[3], high byte counts bounces or shakes
-    switch (word(c, s+28)) {
+    switch (emeraldKey(word(c, s+28))) {
         case 0x080761b5: case 0x08076205: ball->phase = TutorialSendOut; return;
         case 0x08075d15: case 0x08075fd5: ball->phase = TutorialRelease; return;
         case 0x08007429: case 0x08171105: ball->phase = TutorialWindup; break;
@@ -374,7 +375,7 @@ static void actors(Core *c, TutorialFrame *t) {
     // survives those changes. The capture ball survives its command too.
     for (unsigned s = sprites; s < sprites + 64*68; s += 68) {
         if (!(byte(c, s+62) & 1)) continue;
-        switch (word(c, s+20)) {
+        switch (emeraldKey(word(c, s+20))) {
             case 0x0202499c:
                 switch (half(c, s+50)) {
                     case zigzagoon: t->ally = sprite(c, s); break;
@@ -406,10 +407,10 @@ static bool demonstration(Core *c, TutorialBagState *bag) {
     unsigned p = word(c, bagMenu), rows = word(c, bagMenu+32);
     if (!ram(p, 0x830) || !ram(rows, 16) || !byte(c, tasks+4)) return false;
     unsigned fn = word(c, tasks);
-    if (fn != wallyTask && fn != turnTask && fn != exitTask) return false;
+    if (fn != emeraldAddress(wallyTask) && fn != emeraldAddress(turnTask) && fn != emeraldAddress(exitTask)) return false;
     bag->timer = half(c, tasks+24);
     bag->turn = half(c, tasks+32);
-    bag->departing = fn == exitTask;
+    bag->departing = fn == emeraldAddress(exitTask);
     bag->actionCursor = bag->cursor = -1;
 
     // Task 0 destroys the list before installing the turn callback. Conversely
@@ -417,8 +418,8 @@ static bool demonstration(Core *c, TutorialBagState *bag) {
     unsigned id = half(c, tasks+8);
     if (id >= 16 || bag->turn > 16) return false;
     unsigned list = tasks + 40*id;
-    bool live = byte(c, list+4) && word(c, list) == 0x081ae459;
-    bag->changing = fn == turnTask || (!live && !bag->departing);
+    bool live = byte(c, list+4) && word(c, list) == emeraldAddress(0x081ae459);
+    bag->changing = fn == emeraldAddress(turnTask) || (!live && !bag->departing);
     if (!bag->changing) {
         // Once the exit task has destroyed the list the selected item stays
         // highlighted. The only other row (Close Bag) was never selected.
@@ -438,7 +439,7 @@ static bool demonstration(Core *c, TutorialBagState *bag) {
     bag->pocket = bag->departing ? 1 : byte(c, bagMenu+9);
     if (bag->pocket > 1) return false;
     bag->item = bag->pocket ? 4 : 13;
-    unsigned item = items + 44*bag->item;
+    unsigned item = emeraldAddress(items) + 44*bag->item;
     char expected[32];
     if (!label(c, item, 14, expected, sizeof(expected)) || strcmp(expected, bag->label)) return false;
     unsigned detail = word(c, item+20);
@@ -450,7 +451,7 @@ static bool demonstration(Core *c, TutorialBagState *bag) {
         detail = stringVar4;
         if (!bag->departing) {
             unsigned options = word(c, p+0x820);
-            if (options != 0x08614042) return false;
+            if (options != emeraldAddress(0x08614042)) return false;
             bag->actions[0] = byte(c, options);
             bag->actions[1] = byte(c, options+1);
             bag->actionCount = 2;
@@ -470,7 +471,7 @@ static bool snapshot(Core *c, TutorialFrame *t) {
     BattleFrame *f = &t->battle;
     f->flags = word(c, battleType);
     if (f->flags != 0x200 && f->flags != wallyFlags) return false;
-    switch (word(c, callback2)) {
+    switch (emeraldKey(word(c, callback2))) {
         case 0x08036761: case 0x08036fad: t->phase = TutorialSetup; break;
         case 0x08038421: t->phase = TutorialBattle; break;
         case 0x081aad8d: t->phase = TutorialBagSetup; break;
@@ -478,7 +479,7 @@ static bool snapshot(Core *c, TutorialFrame *t) {
         case 0x08059d51: case 0x080a92f9: case 0x080a933d: t->phase = TutorialBagReturn; break;
         default: return false; // flags and both battle mons persist back on the field
     }
-    if (c->crc32 != 0x1f1c08fb || word(c, 0x080000ac) != 0x45455042 || byte(c, 0x080000bc) ||
+    if (c->crc32 != emeraldCRC() || word(c, 0x080000ac) != emeraldCode() || byte(c, 0x080000bc) ||
         byte(c, playerCount) != 1) return false;
 
     f->frame = c->frame;
@@ -490,8 +491,8 @@ static bool snapshot(Core *c, TutorialFrame *t) {
         if (f->flags != wallyFlags || byte(c, battlerCount) != 2 || byte(c, absent)) return false;
         f->executing = word(c, execution);
         if (f->executing > 3) return false;
-        if (f->mainFunction == 0x08039ecd || f->mainFunction == 0x0803abc1 ||
-            f->mainFunction == 0x0803ac35 || f->mainFunction == 0x0803ac85) t->phase = TutorialSetup;
+        if (f->mainFunction == emeraldAddress(0x08039ecd) || f->mainFunction == emeraldAddress(0x0803abc1) ||
+            f->mainFunction == emeraldAddress(0x0803ac35) || f->mainFunction == emeraldAddress(0x0803ac85)) t->phase = TutorialSetup;
     }
     bool setup = t->phase == TutorialSetup;
     for (int i = 0; i < 2; ++i) {
@@ -502,8 +503,8 @@ static bool snapshot(Core *c, TutorialFrame *t) {
     // the common no-op while its task drives the throw.
     const BattleBattler *player = &f->battlers[0];
     unsigned fn = player->controller;
-    if (!(fn & 1) || ((fn < 0x081683b9 || fn > 0x0816a431) &&
-        !(fn == 0x08057459 && player->command == BattleThrowMon))) return false;
+    if (!(fn & 1) || ((fn < emeraldAddress(0x081683b9) || fn > emeraldAddress(0x0816a431)) &&
+        !(fn == emeraldAddress(0x08057459) && player->command == BattleThrowMon))) return false;
     f->terrain = byte(c, battleType+4);
     f->outcome = byte(c, outcome);
     if (f->outcome != BattleOngoing && f->outcome != BattleCaught) return false;
@@ -525,8 +526,8 @@ static bool snapshot(Core *c, TutorialFrame *t) {
             ? 16 : (half(c, fadeControl) >> 6) & 31;
     }
     if (t->phase != TutorialBattle) {
-        if (player->command != BattleChooseItem || fn != 0x08168611 ||
-            word(c, bagMenu+4) != 0x08059d51 || byte(c, bagMenu+8) != 10) return false;
+        if (player->command != BattleChooseItem || fn != emeraldAddress(0x08168611) ||
+            word(c, bagMenu+4) != emeraldAddress(0x08059d51) || byte(c, bagMenu+8) != 10) return false;
         return t->phase != TutorialBag || demonstration(c, &t->bag);
     }
     actors(c, t);

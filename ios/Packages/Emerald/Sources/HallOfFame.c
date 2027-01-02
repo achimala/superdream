@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "HallOfFame.h"
 #include "BagText.h"
@@ -21,13 +22,13 @@ enum {
 // directly, and relinquish the stage when the field callback returns.
 bool hallEntrance(HallGateSignal *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!out || !c || c->crc32 != 0x1f1c08fb)
+  if (!out || !c || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = word(c, callback), pc = word(c, script);
   HallGateSignal s = {0};
-  if (cb == overworld) {
-    if ((pc != 0x08228bdd && pc != 0x08228be8 && pc != 0x08228be9) ||
-        !byte(c, 0x03000f2c) || word(c, 0x02037318) != 0x0842dc80)
+  if (cb == emeraldAddress(overworld)) {
+    if ((pc != emeraldAddress(0x08228bdd) && pc != emeraldAddress(0x08228be8) && pc != emeraldAddress(0x08228be9)) ||
+        !byte(c, 0x03000f2c) || word(c, 0x02037318) != emeraldAddress(0x0842dc80))
       return false;
     bool hidden = false;
     for (unsigned i = 0; i < 16; ++i) {
@@ -41,14 +42,14 @@ bool hallEntrance(HallGateSignal *out) {
     if (s.fade > 16)
       return false;
   } else {
-    if ((cb != 0x08085fcd && cb != 0x08137201 && cb != 0x08085ffd) ||
-        word(c, 0x02037318) != 0x084570a4)
+    if ((cb != emeraldAddress(0x08085fcd) && cb != emeraldAddress(0x08137201) && cb != emeraldAddress(0x08085ffd)) ||
+        word(c, 0x02037318) != emeraldAddress(0x084570a4))
       return false;
     s.fade = 16;
     s.loading = true;
     s.stage = byte(c, 0x030026f8);
   }
-  if (pc != 0x08228bdd && half(c, 0x020322e4) != 0x0b10)
+  if (pc != emeraldAddress(0x08228bdd) && half(c, 0x020322e4) != 0x0b10)
     return false;
   s.count = byte(c, count);
   if (s.count < 1 || s.count > 6)
@@ -68,43 +69,43 @@ bool hallRead(HallSignal *out) {
     const GameReadPort *c = gameReadFrame();
     if (!out || !c) return false;
     unsigned cb = word(c,callback);
-    if (cb != overworld && cb != hallInit && cb != ceremony) return false;
+    if (cb != emeraldAddress(overworld) && cb != emeraldAddress(hallInit) && cb != emeraldAddress(ceremony)) return false;
     unsigned p = word(c,save1);
     if (!ram(p,6) || half(c,p+4) != 0x0b10 || half(c,p) != 7 || half(c,p+2) != 5)
         return false;
     unsigned trainer = word(c,save2);
     if (!ram(trainer,24) || byte(c,trainer+8)>1 || byte(c,trainer+16)>=60 ||
-        word(c,0x080000ac) != 0x45455042 || byte(c,0x080000bc)) return false;
+        word(c,0x080000ac) != emeraldCode() || byte(c,0x080000bc)) return false;
     unsigned pc = word(c,script), n = byte(c,count);
     if (!n || n>6) return false;
     HallSignal s = {.frame = c->frame, .count = n, .hours = half(c,trainer+14),
                     .minutes = byte(c,trainer+16)};
-    if (cb == overworld) {
-        if (word(c,0x02037318) != 0x084570a4 || !byte(c,0x03000f2c)) return false;
-        if (pc == 0x082298c4) {
+    if (cb == emeraldAddress(overworld)) {
+        if (word(c,0x02037318) != emeraldAddress(0x084570a4) || !byte(c,0x03000f2c)) return false;
+        if (pc == emeraldAddress(0x082298c4)) {
             s.phase = HallRegister;
             // Each socket lights with its actual ball sprite.
             for (unsigned i=0; i<64; ++i) {
                 unsigned o = sprites + 68*i;
-                if ((byte(c,o+62)&1) && word(c,o+28)==0x080b6829) ++s.loaded;
+                if ((byte(c,o+62)&1) && word(c,o+28)==emeraldAddress(0x080b6829)) ++s.loaded;
             }
-        } else if (pc == 0x082298c7 || pc == 0x082298ef || pc == 0x082298f2) {
+        } else if (pc == emeraldAddress(0x082298c7) || pc == emeraldAddress(0x082298ef) || pc == emeraldAddress(0x082298f2)) {
             s.phase = HallGather;
             s.loaded = n;
             s.fade = (half(c,palette)>>6)&31;
         } else return false;
     } else {
-        if (pc != 0x082298f3) return false;
+        if (pc != emeraldAddress(0x082298f3)) return false;
         s.loaded = n;
-        if (cb == hallInit) {
+        if (cb == emeraldAddress(hallInit)) {
             s.phase = HallGather;
             s.fade = 16;
         } else {
             if (byte(c,tasks+4)!=1) return false;
             unsigned fn = word(c,tasks), slot = half(c,tasks+10), timer = half(c,tasks+14);
-            if (fn != 0x0817371d && (half(c,tasks+12) != n || slot >= n)) return false;
+            if (fn != emeraldAddress(0x0817371d) && (half(c,tasks+12) != n || slot >= n)) return false;
             s.index = slot;
-            switch (fn) {
+            switch (emeraldKey(fn)) {
             case 0x0817371d: case 0x081738bd:
                 s.phase = HallGather; s.fade = 16; break;
             case 0x081739c5: case 0x08173a5d:
@@ -116,7 +117,7 @@ bool hallRead(HallSignal *out) {
                 s.phase = HallMember; s.elapsed = 120-timer; break;
             case 0x08173d25: case 0x08173dc1:
                 if (timer>400) return false;
-                s.phase = HallTeam; s.elapsed = fn==0x08173d25 ? 0 : 400-timer; break;
+                s.phase = HallTeam; s.elapsed = fn==emeraldAddress(0x08173d25) ? 0 : 400-timer; break;
             case 0x08173ea5: case 0x08173ee5:
                 s.phase = HallTrainer; break;
             case 0x08173f85: {
@@ -130,7 +131,7 @@ bool hallRead(HallSignal *out) {
                 s.phase = HallCongrats; s.ready = !half(c,0x030022ec); break;
             case 0x08174061: case 0x081740b1:
                 s.phase = HallLeave;
-                s.fade = fn==0x08174061 ? 0 : (half(c,palette)>>6)&31;
+                s.fade = fn==emeraldAddress(0x08174061) ? 0 : (half(c,palette)>>6)&31;
                 break;
             default: return false;
             }
@@ -147,14 +148,14 @@ bool hallLabels(HallLabels *out) {
     unsigned p = word(c,save2);
     *out = (HallLabels){.id=half(c,p+10), .female=byte(c,p+8)};
     return readPartyName(c,p,7,out->trainer) &&
-        menuText(c,0x0859c6c6,20,out->title,32) && menuText(c,0x085e8b3e,32,out->welcome,64) &&
-        menuTextUntil(c,0x085e8bba,16,out->saving,32,0xfe) &&
+        menuText(c,emeraldAddress(0x0859c6c6),20,out->title,32) && menuText(c,emeraldAddress(0x085e8b3e),32,out->welcome,64) &&
+        menuTextUntil(c,emeraldAddress(0x085e8bba),16,out->saving,32,0xfe) &&
         menuText(c,0x085e8bc2,40,out->power,64) &&
-        menuTextUntil(c,0x085e8c14,22,out->champion,32,0xfe) &&
+        menuTextUntil(c,emeraldAddress(0x085e8c14),22,out->champion,32,0xfe) &&
         menuText(c,0x085e8c25,24,out->congrats,32) &&
-        menuText(c,0x085e8c36,8,out->number,16) && menuText(c,0x085e8c3b,8,out->level,16) &&
-        menuText(c,0x085e8c48,8,out->name,16) && menuText(c,0x085e84ce,8,out->time,16) &&
-        menuText(c,0x085e8c4d,8,out->identifier,16);
+        menuText(c,emeraldAddress(0x085e8c36),8,out->number,16) && menuText(c,emeraldAddress(0x085e8c3b),8,out->level,16) &&
+        menuText(c,emeraldAddress(0x085e8c48),8,out->name,16) && menuText(c,emeraldAddress(0x085e84ce),8,out->time,16) &&
+        menuText(c,emeraldAddress(0x085e8c4d),8,out->identifier,16);
 }
 
 // The inductees are the 20-byte records constructed by the game for
@@ -172,13 +173,13 @@ bool hallRecords(HallRecord out[6]) {
         if (!id || id>411 || (id>251 && id<277) || !level || level>100 ||
             word(c,p) != word(c,slot+4) || word(c,p+4) != word(c,slot) ||
             level != byte(c,slot+84) || (byte(c,slot+19)&7)!=2) return false;
-        unsigned gender = byte(c,0x083203cc+28*id+16);
+        unsigned gender = byte(c,emeraldAddress(0x083203cc)+28*id+16);
         HallRecord r = {.trainer=word(c,p), .personality=word(c,p+4),
-            .species=id, .level=level, .number=half(c,(national?0x0831dc82:0x0831d94c)+2*(id-1)),
+            .species=id, .level=level, .number=half(c,(national?emeraldAddress(0x0831dc82):emeraldAddress(0x0831d94c))+2*(id-1)),
             .gender=gender==255?0:gender==254 || byte(c,p+4)<gender?2:1};
         if (!national && r.number>202) r.number = 0;
         if (!readPartyName(c,p+10,10,r.nick) ||
-            !menuText(c,0x083185c8+11*id,11,r.name,sizeof(r.name))) return false;
+            !menuText(c,emeraldAddress(0x083185c8)+11*id,11,r.name,sizeof(r.name))) return false;
         out[i] = r;
     }
     return true;
@@ -190,22 +191,22 @@ enum { credits = 0x081754dd, roll = 0x0203bce8, pageTable = 0x085e6af4 };
 
 static const GameReadPort *creditPort(void) {
     const GameReadPort *c = gameReadFrame();
-    return c && word(c,callback) == credits && word(c,0x080000ac) == 0x45455042 &&
+    return c && word(c,callback) == emeraldAddress(credits) && word(c,0x080000ac) == emeraldCode() &&
            !byte(c,0x080000bc) ? c : NULL;
 }
 
 bool creditsPage(int page, CreditLine lines[CreditLines]) {
     const GameReadPort *c = creditPort();
     if (!c || !lines || page < 1 || page > CreditPages) return false;
-    unsigned row = pageTable + (page-1)*CreditLines*4;
+    unsigned row = emeraldAddress(pageTable) + (page-1)*CreditLines*4;
     for (int i=0; i<CreditLines; ++i) {
         unsigned entry = word(c,row+4*i);
-        if ((entry&7) != 4 || entry < 0x085e65fc || entry > pageTable-8 || byte(c,entry+1)>1)
+        if ((entry&7) != 4 || entry < emeraldAddress(0x085e65fc) || entry > emeraldAddress(pageTable)-8 || byte(c,entry+1)>1)
             return false;
         unsigned p = word(c,entry+4);
-        if (p < 0x085e5bf7 || p >= 0x085e65fc) return false;
+        if (p < emeraldAddress(0x085e5bf7) || p >= emeraldAddress(0x085e65fc)) return false;
         lines[i] = (CreditLine){.heading=byte(c,entry+1)};
-        if (byte(c,p)!=255 && !menuText(c,p,0x085e65fc-p,lines[i].text,sizeof(lines[i].text)))
+        if (byte(c,p)!=255 && !menuText(c,p,emeraldAddress(0x085e65fc)-p,lines[i].text,sizeof(lines[i].text)))
             return false;
     }
     return true;
@@ -221,7 +222,7 @@ bool creditsRoll(int32_t species[CreditSlides]) {
     unsigned lookup[387] = {0};
     for (unsigned id=1; id<=411; ++id) {
         if (id>251 && id<277) continue;
-        unsigned num = half(c,0x0831dc82 + 2*(id-1));
+        unsigned num = half(c,emeraldAddress(0x0831dc82) + 2*(id-1));
         if (!num || num>386 || lookup[num]) return false;
         lookup[num] = id;
     }
@@ -236,17 +237,17 @@ bool creditsRoll(int32_t species[CreditSlides]) {
 // The first road is already known when the ceremony releases its task.
 // Wait for the real sprite list and portrait table before adding the cast.
 static bool firstRoad(const GameReadPort *c, CreditSignal *out) {
-  if (c->crc32 != 0x1f1c08fb || word(c, script) != 0x082298f3 || word(c, roll))
+  if (c->crc32 != emeraldCRC() || word(c, script) != emeraldAddress(0x082298f3) || word(c, roll))
     return false;
   unsigned player = word(c, save2), stage = byte(c, 0x030026f8);
   if (!ram(player, 12) || byte(c, player + 8) > 1 || stage > 2)
     return false;
   unsigned display = half(c, 0x04000000);
-  if (word(c, tasks) == 0x081740b1) {
+  if (word(c, tasks) == emeraldAddress(0x081740b1)) {
     if (byte(c, tasks + 4) || stage || display != 0x1040 ||
         half(c, palette) != 0x8400)
       return false;
-  } else if (word(c, tasks) != 0x08175745 || byte(c, tasks + 4) != 1 ||
+  } else if (word(c, tasks) != emeraldAddress(0x08175745) || byte(c, tasks + 4) != 1 ||
              half(c, tasks + 34) != 1 || half(c, tasks + 22) ||
              half(c, palette) || display)
     return false;
@@ -262,7 +263,7 @@ static bool firstRoad(const GameReadPort *c, CreditSignal *out) {
 
 bool creditsRead(CreditSignal *out) {
   const GameReadPort *c = gameReadFrame();
-  if (out && c && word(c, callback) == 0x08175621)
+  if (out && c && word(c, callback) == emeraldAddress(0x08175621))
     return firstRoad(c, out);
   c = creditPort();
   if (!out || !c || byte(c, tasks + 4) != 1)
@@ -284,7 +285,7 @@ bool creditsRead(CreditSignal *out) {
                     .rival = 272};
   if (s.scene > 4 || number > CreditPages || fade > 16)
     return false;
-  switch (fn) {
+  switch (emeraldKey(fn)) {
   case 0x08175745:
   case 0x08175775:
     break; // fade in and active scene
@@ -309,7 +310,7 @@ bool creditsRead(CreditSignal *out) {
         if (number!=CreditPages || s.scene!=4 || mode!=1) return false;
         s.shown=CreditSlides;
     } else {
-        if (word(c,page)!=0x08175da1 || byte(c,page+4)!=1 || half(c,page+10)!=0 ||
+        if (word(c,page)!=emeraldAddress(0x08175da1) || byte(c,page+4)!=1 || half(c,page+10)!=0 ||
             (state>5 && state!=10)) return false;
         if (state>=3 && state<=5) {
             if (!number) return false;
@@ -326,13 +327,13 @@ bool creditsRead(CreditSignal *out) {
         unsigned a = half(c,tasks+18), b = half(c,tasks+20);
         if (a>=64 || b>=64) return false;
         unsigned first = sprites + a*68, second = sprites + b*68;
-        if (word(c,first+28)!=0x08176ee9 || word(c,second+28)!=0x08176f91) return false;
+        if (word(c,first+28)!=emeraldAddress(0x08176ee9) || word(c,second+28)!=emeraldAddress(0x08176f91)) return false;
         s.player=(int16_t)half(c,first+32);
         s.rival=(int16_t)half(c,second+32);
     } else if (s.fade<16) {
         for (unsigned i=0; i<64; ++i) {
             unsigned o=sprites+68*i;
-            if ((byte(c,o+62)&5)!=1 || word(c,o+28)!=0x08177051) continue;
+            if ((byte(c,o+62)&5)!=1 || word(c,o+28)!=emeraldAddress(0x08177051)) continue;
             unsigned slot=half(c,o+48), zoom=half(c,o+50), phase=half(c,o+46);
             if (slot<1 || slot>3 || slot>(unsigned)s.shown || zoom>256 ||
                 phase<1 || phase>3 || half(c,o+58)!=i) return false;
@@ -355,11 +356,11 @@ bool hallEnding(HallEnding *out) {
   if (!out || !c || byte(c, tasks + 4) != 1)
     return false;
   HallEnding s = {.frame = c->frame};
-  switch (word(c, tasks)) {
+  switch (emeraldKey(word(c, tasks))) {
   case 0x08175b1d: {
     // The road fades out, then BG0 is reset. The party already defines
     // the vista. Do not decode letter tiles until BG0 belongs to the finale.
-    if (c->crc32 != 0x1f1c08fb || word(c, roll) || half(c, tasks + 16) != 1 ||
+    if (c->crc32 != emeraldCRC() || word(c, roll) || half(c, tasks + 16) != 1 ||
         half(c, tasks + 22) != 4 || half(c, tasks + 34) != 1 ||
         half(c, tasks + 8))
       return false;

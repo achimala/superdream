@@ -38,7 +38,7 @@ final class Factory {
 
     init(_ state: FactoryState, _ rows: [FactoryMember]) {
       mode = state.rental ? .rent : state.opponent ? .take : .give
-      let venue = state.tent ? cartridgeText(0x082c_58a8, until: 0xb8) : cartridgeText(0x085e_dae5)
+      let venue = state.tent ? cartridgeText(0x082c_58a8, until: 0xb8) : cartridgeText(emeraldAddress(0x085e_dae5))
       heading = venue + (state.rental ? "   /   RENTALS" : "   /   SWAP")
       slot = Int(state.slot)
       cursor = Int(state.cursor)
@@ -50,7 +50,7 @@ final class Factory {
       if state.confirm {
         buttons = ["YES", "NO"]
         if state.quit {
-          prompt = cartridgeText(0x085e_ecbb)
+          prompt = cartridgeText(emeraldAddress(0x085e_ecbb))
         } else if state.rental {
           prompt = "Rent these three?"
         } else {

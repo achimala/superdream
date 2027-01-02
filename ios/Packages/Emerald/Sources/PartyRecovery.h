@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 
 enum { recoveryReceipt = 0x08161725 };
@@ -15,14 +16,14 @@ static int recoveryPanel(const GameReadPort *c, PartyMenuState *out, int count,
   // before handing control back to the ordinary roster.
   if (byte(c, menu + 15) != 10)
     return byte(c, menu + 15) == 0 && donor == target ? changing : hidden;
-  if (fn == handleActions || fn == handleRoster) {
+  if (fn == emeraldAddress(handleActions) || fn == emeraldAddress(handleRoster)) {
     // The action sheet is retired one frame before roster input resumes.
-    out->ready = fn == handleRoster && canPress(c);
+    out->ready = fn == emeraldAddress(handleRoster) && canPress(c);
     return menuText(c, text, 96, prompt, 256) ? targetingHP : hidden;
   }
   if (target >= count)
     return hidden;
-  if (fn == 0x08161785 || fn == recoveryReceipt) {
+  if (fn == emeraldAddress(0x08161785) || fn == emeraldAddress(recoveryReceipt)) {
     // Refusal returns to targeting. The receipt returns to normal browsing.
     out->selected = target;
     out->ready = canPress(c);
@@ -33,11 +34,11 @@ static int recoveryPanel(const GameReadPort *c, PartyMenuState *out, int count,
   // the leg, including the single frame before it starts the next task.
   // Read the actual changing HP through partyEntryRead on every frame.
   unsigned next = word(c, task + 36);
-  if (donor == target || (fn != 0x081b1e61 && fn != next))
+  if (donor == target || (fn != emeraldAddress(0x081b1e61) && fn != next))
     return hidden;
-  if (next == 0x0816166d && half(c, task + 16) == donor)
+  if (next == emeraldAddress(0x0816166d) && half(c, task + 16) == donor)
     return donatingHP;
-  if (next == 0x081616c1 && half(c, task + 16) == target)
+  if (next == emeraldAddress(0x081616c1) && half(c, task + 16) == target)
     return receivingHP;
   return hidden;
 }

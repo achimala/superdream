@@ -375,7 +375,7 @@ final class FlyHUD: ArcadeBezel, UIScrollViewDelegate {
     if old?.phase != p.phase || old?.section != p.section || old?.canFly != p.canFly
       || old?.name != p.name || old?.mask != p.mask
     {
-      title.text = p.transit ? "IN FLIGHT" : cartridgeText(0x085e_8cb4)
+      title.text = p.transit ? "IN FLIGHT" : cartridgeText(emeraldAddress(0x085e_8cb4))
       ledger.text = p.name.isEmpty ? "HOENN" : p.name
       ledger.textColor = p.canFly || p.transit ? arcadeGold : arcadePaper
       if p.phase == FlyLand { title.text = "LANDING" }

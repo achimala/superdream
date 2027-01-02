@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "HallReplay.h"
 #include "BagText.h"
 #include "PartyName.h"
@@ -50,7 +51,7 @@ static bool records(const GameReadPort *c, HallReplayState *s,
     }
     if (!id || id > 411 || (id > 251 && id < 277) || !level || level > 100)
       return false;
-    unsigned ratio = c->byte(0x083203cc + 28 * id + 16);
+    unsigned ratio = c->byte(emeraldAddress(0x083203cc) + 28 * id + 16);
     HallRecord r = {
         .trainer = c->word(p),
         .personality = c->word(p + 4),
@@ -59,11 +60,11 @@ static bool records(const GameReadPort *c, HallReplayState *s,
         .gender = ratio == 255                             ? 0
                   : ratio == 254 || c->byte(p + 4) < ratio ? 2
                                                            : 1,
-        .number = c->half((national ? 0x0831dc82 : 0x0831d94c) + 2 * (id - 1))};
+        .number = c->half((national ? emeraldAddress(0x0831dc82) : emeraldAddress(0x0831d94c)) + 2 * (id - 1))};
     if (!national && r.number > 202)
       r.number = 0;
     if (!readPartyName(c, p + 10, 10, r.nick) ||
-        !menuText(c, 0x083185c8 + 11 * id, 11, r.name, sizeof(r.name)))
+        !menuText(c, emeraldAddress(0x083185c8) + 11 * id, 11, r.name, sizeof(r.name)))
       return false;
     team[i] = r;
   }
@@ -72,23 +73,23 @@ static bool records(const GameReadPort *c, HallReplayState *s,
 
 bool hallReplayRead(HallReplayState *out, HallRecord team[6]) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || !team || c->crc32 != 0x1f1c08fb)
+  if (!c || !out || !team || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = c->word(0x030022c4);
-  if (cb != pcInit && cb != hallMain && cb != 0x080860c9 && cb != 0x080860f5)
+  if (cb != emeraldAddress(pcInit) && cb != emeraldAddress(hallMain) && cb != emeraldAddress(0x080860c9) && cb != emeraldAddress(0x080860f5))
     return false;
-  if (c->word(0x03000e48) != pcScript)
+  if (c->word(0x03000e48) != emeraldAddress(pcScript))
     return false;
 
   HallReplayState s = {.frame = c->frame};
   unsigned window = 0;
-  if (cb == pcInit || cb == 0x080860c9 || cb == 0x080860f5) {
+  if (cb == emeraldAddress(pcInit) || cb == emeraldAddress(0x080860c9) || cb == emeraldAddress(0x080860f5)) {
     // The field reload is black until the field callback resumes.
-    s.closing = cb != pcInit;
-    if (s.closing && c->word(0x03005dac) != 0x08137c5d && !task(c, 0x08137c95))
+    s.closing = cb != emeraldAddress(pcInit);
+    if (s.closing && c->word(0x03005dac) != emeraldAddress(0x08137c5d) && !task(c, emeraldAddress(0x08137c95)))
       return false;
     if (!s.closing)
-      window = task(c, openWindow);
+      window = task(c, emeraldAddress(openWindow));
     s.insetX = 120;
     s.insetY = 80;
   } else {
@@ -105,15 +106,15 @@ bool hallReplayRead(HallReplayState *out, HallRecord team[6]) {
     case errorPrint:
     case errorWait:
       s.damaged = true;
-      s.ready = fn == errorWait;
-      if (!menuText(c, 0x085e8bdc, 40, s.error, sizeof(s.error)))
+      s.ready = fn == emeraldAddress(errorWait);
+      if (!menuText(c, emeraldAddress(0x085e8bdc), 40, s.error, sizeof(s.error)))
         return false;
       break;
     case exitStart:
     case exitWait:
       s.closing = true;
-      window = task(c, closeWindow);
-      if (fn == exitWait && !window) {
+      window = task(c, emeraldAddress(closeWindow));
+      if (fn == emeraldAddress(exitWait) && !window) {
         s.insetX = 120;
         s.insetY = 80;
       }
@@ -126,7 +127,7 @@ bool hallReplayRead(HallReplayState *out, HallRecord team[6]) {
       s.number = c->half(t + 10);
       s.cursor = c->half(t + 12);
       s.count = c->half(t + 16);
-      s.ready = fn == browse;
+      s.ready = fn == emeraldAddress(browse);
       if (!records(c, &s, team))
         return false;
       break;
@@ -143,10 +144,10 @@ bool hallReplayRead(HallReplayState *out, HallRecord team[6]) {
       return false;
   }
   HallLabels *l = &s.labels;
-  if (!menuTextUntil(c, 0x085e8c00, 20, l->title, sizeof(l->title), 0xfd) ||
-      !menuText(c, 0x085e8c36, 8, l->number, sizeof(l->number)) ||
-      !menuText(c, 0x085e8c3b, 8, l->level, sizeof(l->level)) ||
-      !menuText(c, 0x085e8c4d, 8, l->identifier, sizeof(l->identifier)))
+  if (!menuTextUntil(c, emeraldAddress(0x085e8c00), 20, l->title, sizeof(l->title), 0xfd) ||
+      !menuText(c, emeraldAddress(0x085e8c36), 8, l->number, sizeof(l->number)) ||
+      !menuText(c, emeraldAddress(0x085e8c3b), 8, l->level, sizeof(l->level)) ||
+      !menuText(c, emeraldAddress(0x085e8c4d), 8, l->identifier, sizeof(l->identifier)))
     return false;
   *out = s;
   return true;

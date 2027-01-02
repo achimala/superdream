@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald. Only the pass opened by Start owns this allocation.
 // Cover, page turn and directory run under the same main callback.
 #include "FrontierPass.h"
@@ -45,11 +46,11 @@ bool frontierPassFacility(unsigned index, FrontierFacility *out) {
   const GameReadPort *c = gameReadFrame();
   if (!c || !out || index >= 7)
     return false;
-  unsigned row = facilities + index * 16;
+  unsigned row = emeraldAddress(facilities) + index * 16;
   FrontierFacility f = {.x = c->half(row + 8), .y = c->half(row + 10)};
   if (f.x >= 160 || f.y >= 112 || !label(c, row, f.name, sizeof f.name) ||
       !label(c, row + 4, f.detail, sizeof f.detail) ||
-      !label(c, hints + (7 + index) * 4, f.symbol, sizeof f.symbol))
+      !label(c, emeraldAddress(hints) + (7 + index) * 4, f.symbol, sizeof f.symbol))
     return false;
   *out = f;
   return true;
@@ -60,18 +61,18 @@ bool frontierPassRead(FrontierPassState *out) {
   if (!c || !out)
     return false;
   unsigned cb = c->word(mainCallback);
-  if (cb != run && cb != opening && cb != closing && cb != resume &&
-      cb != leave)
+  if (cb != emeraldAddress(run) && cb != emeraldAddress(opening) && cb != emeraldAddress(closing) && cb != emeraldAddress(resume) &&
+      cb != emeraldAddress(leave))
     return false;
   unsigned p = c->word(passSlot), save = c->word(0x03005d90);
-  if (!work(p) || c->word(p) != start || !work(save))
+  if (!work(p) || c->word(p) != emeraldAddress(start) || !work(save))
     return false;
   unsigned flags = c->byte(p + 14), destination = (flags >> 1) & 7;
   FrontierPassState s = {.frame = c->frame,
                          .points = c->half(p + 6),
                          .focus = c->byte(p + 12),
                          .record = flags & 1,
-                         .closing = cb == closing,
+                         .closing = cb == emeraldAddress(closing),
                          .zoom = 256};
   if (destination > 3 || s.focus > 13 || !readPartyName(c, save, 7, s.trainer))
     return false;
@@ -83,13 +84,13 @@ bool frontierPassRead(FrontierPassState *out) {
   // Before the sprite exists and during teardown the pass retains the
   // cursor coordinates it will use to reconstruct the cover.
   unsigned x = c->half(p + 8), y = c->half(p + 10);
-  if (cb == run) {
+  if (cb == emeraldAddress(run)) {
     if (!c->byte(tasks + 4))
       return false;
     unsigned fn = c->word(tasks), phase = c->half(tasks + 8);
-    if (fn == mapTask) {
+    if (fn == emeraldAddress(mapTask)) {
       unsigned map = c->word(mapSlot);
-      if (destination != 1 || !work(map) || c->word(map) != resume || phase > 5)
+      if (destination != 1 || !work(map) || c->word(map) != emeraldAddress(resume) || phase > 5)
         return false;
       s.map = true;
       s.ready = phase == 1;
@@ -105,7 +106,7 @@ bool frontierPassRead(FrontierPassState *out) {
         s.playerX = c->half(player + 32);
         s.playerY = c->half(player + 34);
       }
-    } else if (fn == coverTask) {
+    } else if (fn == emeraldAddress(coverTask)) {
       unsigned cover = c->word(coverSlot);
       if (!work(cover))
         return false;
@@ -115,7 +116,7 @@ bool frontierPassRead(FrontierPassState *out) {
       x = c->half(cursor + 32);
       y = c->half(cursor + 34);
       s.ready = true;
-    } else if (fn == zoomTask) {
+    } else if (fn == emeraldAddress(zoomTask)) {
       unsigned scale = c->half(tasks + 10);
       if (scale)
         s.zoom = scale;
@@ -128,7 +129,7 @@ bool frontierPassRead(FrontierPassState *out) {
   s.y = y;
   if (!s.map && s.focus) {
     unsigned hint = s.focus == 3 && !s.record ? 0 : s.focus;
-    if (!label(c, hints + 4 * hint, s.hint, sizeof s.hint))
+    if (!label(c, emeraldAddress(hints) + 4 * hint, s.hint, sizeof s.hint))
       return false;
   }
   *out = s;
@@ -137,10 +138,10 @@ bool frontierPassRead(FrontierPassState *out) {
 
 bool frontierTransitRead(bool leavingPass, FrontierTransit *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !out || !c->advanced || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = c->word(mainCallback), stage = c->byte(0x030026f8);
-  bool dome = cb == 0x08085ffd;
+  bool dome = cb == emeraldAddress(0x08085ffd);
   unsigned remaining = 0;
   int recording = recordTransit(c, cb, &remaining);
   if (recording) {
@@ -151,12 +152,12 @@ bool frontierTransitRead(bool leavingPass, FrontierTransit *out) {
     unsigned save = c->word(0x03005d8c);
     if (stage < 2 || stage > 9 || !work(save) ||
         c->half(0x020322e4) != 0x121a || c->half(save + 4) != 0x121a ||
-        c->word(0x02037318) != 0x0845fd30 || c->word(0x030022c0))
+        c->word(0x02037318) != emeraldAddress(0x0845fd30) || c->word(0x030022c0))
       return false;
   } else {
     // Start's profile action is shared with Trainer Card. Require the
     // outgoing pass and its actual Start rebuild, never a generic reload.
-    if (!leavingPass || c->word(passSlot) || !rebuildingStart(c, 4, 0x080a9179))
+    if (!leavingPass || c->word(passSlot) || !rebuildingStart(c, 4, emeraldAddress(0x080a9179)))
       return false;
   }
   unsigned save = c->word(0x03005d90);

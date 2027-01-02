@@ -186,7 +186,7 @@ private struct ClockPlate: Equatable {
   var title: String {
     switch mode {
     case BedroomClockEdit: return pending ? "Setting hands…" : "Turn the hands"
-    case BedroomClockConfirm: return cartridgeText(0x085e_fac6)
+    case BedroomClockConfirm: return cartridgeText(emeraldAddress(0x085e_fac6))
     default: return "Bedroom clock"
     }
   }
