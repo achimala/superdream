@@ -25,7 +25,8 @@ typedef struct {
 typedef struct { uint32_t fanfare, cry; } SoundCounters;
 static SoundCounters soundCounters(const struct GBA *gba) {
   switch (gba->romCrc32) {
-    case 0x1f1c08fb: return (SoundCounters){0x03000f4e, 0x020383ec};  // Emerald
+    case 0x1f1c08fb:                                                  // Emerald
+    case 0xa3fdccb1: return (SoundCounters){0x03000f4e, 0x020383ec};  // French, with the same RAM
     case 0x84ee4776: return (SoundCounters){0x03000fc6, 0x02037ed0};  // FireRed 1.1
     default: return (SoundCounters){0};
   }
