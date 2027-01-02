@@ -215,6 +215,14 @@ nonisolated enum ArtworkCheck {
           else { throw Invalid(dir, "human identity") }
         }
       }
+      // Legacy packs carry one pitcher in rescue. A player-specific
+      // replacement must own both the throw poses and their palm sockets.
+      for id in [0, 89] {
+        let dir = "humans/\(id)Pitch/"
+        if files[dir + "scene.json"] != nil {
+          _ = try scene(dir, limit: 32, actors: [410], pitcher: id)
+        }
+      }
       let pitch = "humans/wallyPitch/"
       let model = try scene(pitch, limit: 32, actors: [8135])
       struct Track: Decodable { let frames, run: [Float], grip: [[Float]] }
@@ -228,7 +236,7 @@ nonisolated enum ArtworkCheck {
     }
 
     private func scene(_ dir: String, limit: Int, actors: Set<Int>?, pack: Pack? = nil,
-                       atlases: [Atlas]? = nil) throws -> Scene {
+                       atlases: [Atlas]? = nil, pitcher: Int? = nil) throws -> Scene {
       let path = dir + "scene.json"
       let s: Scene = try read(path, limit: dir.isEmpty ? 512*1024 : 65536)
       guard (1...limit*mib).contains(s.bytes), (1...64).contains(s.textures),
@@ -247,6 +255,10 @@ nonisolated enum ArtworkCheck {
           }
           rigSizes[pack.actor] = pack.joints
         }
+      } else if let pitcher {
+        guard s.graphics == pitcher, s.rigs == nil, let grip = s.grip,
+          grip.count == 13, grip.allSatisfy({ vector($0) })
+        else { throw Invalid(path, "player throw track") }
       } else if dir == "rescue/" {
         guard let grip = s.grip, grip.count == 13, grip.allSatisfy({ vector($0) }),
           let rigs = s.rigs, rigs.count == rescueIDs.count else { throw Invalid(path, "rescue rig") }

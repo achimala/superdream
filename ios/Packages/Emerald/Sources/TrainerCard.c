@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald (BPEE). Observe the local card constructed by the game,
 // including its own capped statistics and its independent badge slots.
 #include "GameRead.h"
@@ -19,17 +20,17 @@ enum {
 static unsigned localCard(const GameReadPort *c) {
     if (!c) return 0;
     unsigned callback = word(c, mainCallback);
-    if (callback != cardMain && callback != cardInit) return 0;
+    if (callback != emeraldAddress(cardMain) && callback != emeraldAddress(cardInit)) return 0;
     unsigned p = word(c, cardWindow);
     // The same callbacks also show another player's card in link modes.
     if (p < 0x02000000 || p > 0x02040000 - 0x7ca8 || (p & 3) ||
-        word(c, p + 0x530) != returnToStart || byte(c, p + 5)) return 0;
+        word(c, p + 0x530) != emeraldAddress(returnToStart) || byte(c, p + 5)) return 0;
     return p;
 }
 
 bool trainerCardReturning(void) {
   const GameReadPort *c = gameReadFrame();
-  return c && !word(c, cardWindow) && rebuildingStart(c, 4, cardTask);
+  return c && !word(c, cardWindow) && rebuildingStart(c, 4, emeraldAddress(cardTask));
 }
 
 bool trainerCardVisible(void) {
@@ -43,12 +44,12 @@ bool trainerCardRead(TrainerCardState *out, char trainer[32]) {
       return false;
     // The complete local trainer record is already allocated before
     // the first tile uploads. Its badge flags are copied one tick later.
-    bool loading = word(c, mainCallback) == cardInit;
+    bool loading = word(c, mainCallback) == emeraldAddress(cardInit);
     unsigned step = byte(c, 0x030026f8);
     if (loading && (step > 11 || !selectedStartAction(c, 4) || byte(c, p)))
       return false;
     if ((!loading || step) &&
-        (word(c, tasks) != cardTask || !byte(c, tasks + 4)))
+        (word(c, tasks) != emeraldAddress(cardTask) || !byte(c, tasks + 4)))
       return false;
 
     unsigned card = p + 0x534, phase = byte(c, p), save = word(c, 0x03005d90);
@@ -97,7 +98,7 @@ bool trainerCardRead(TrainerCardState *out, char trainer[32]) {
         // It is destroyed one frame before the main task accepts keys.
         for (unsigned i = 1; i < 16; i++) {
             unsigned task = tasks + 40 * i;
-            if (!byte(c, task + 4) || word(c, task) != flipTask) continue;
+            if (!byte(c, task + 4) || word(c, task) != emeraldAddress(flipTask)) continue;
             unsigned height = half(c, task + 10);
             if (height > 77) return false;
             s.fold = height;

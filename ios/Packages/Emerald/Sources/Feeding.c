@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Feeding.h"
 #include "BagText.h"
 #include "PartyName.h"
@@ -63,12 +64,12 @@ static bool animation(const GameReadPort *c, FeedingState *out,
                       FeedingMember *mon) {
   unsigned scene = c->word(0x0203bd18), fn = c->word(task);
   unsigned slot = c->byte(control + 12);
-  if (c->word(control + 4) != returnCase || !allocated(scene, 0x1060) ||
+  if (c->word(control + 4) != emeraldAddress(returnCase) || !allocated(scene, 0x1060) ||
       !c->byte(task + 4) || slot >= c->byte(party - 3) || slot >= 6 ||
       !member(c, slot, mon))
     return false;
-  if (fn != 0x0817a031 && fn != 0x0817a1c5 && fn != 0x0817a195 &&
-      fn != 0x0817a321 && fn != 0x0817a2c1)
+  if (fn != emeraldAddress(0x0817a031) && fn != emeraldAddress(0x0817a1c5) && fn != emeraldAddress(0x0817a195) &&
+      fn != emeraldAddress(0x0817a321) && fn != emeraldAddress(0x0817a2c1))
     return false;
   unsigned actor = sprite(c, c->byte(scene + 0x105d));
   if (!actor)
@@ -78,13 +79,13 @@ static bool animation(const GameReadPort *c, FeedingState *out,
   out->monX = (int16_t)c->half(actor + 32) + (int16_t)c->half(actor + 36);
   out->monY = (int16_t)c->half(actor + 34) + (int16_t)c->half(actor + 38);
   unsigned ball = sprite(c, c->byte(scene + 0x105f));
-  out->held = fn == 0x0817a031 && c->half(task + 8) <= 269;
-  if (ball && c->word(ball + 28) == 0x0817a5a1) {
+  out->held = fn == emeraldAddress(0x0817a031) && c->half(task + 8) <= 269;
+  if (ball && c->word(ball + 28) == emeraldAddress(0x0817a5a1)) {
     out->airborne = true;
     out->blockX = (int16_t)c->half(ball + 32);
     out->blockY = (int16_t)c->half(ball + 34);
   }
-  if (fn == 0x0817a195) {
+  if (fn == emeraldAddress(0x0817a195)) {
     unsigned next = c->word(0x020201b0);
     // The expanded reaction ends with FC 09 (wait for input).
     if (next >= expanded && next <= expanded + 128) {
@@ -113,27 +114,27 @@ bool feedingRead(FeedingState *out, FeedingMember members[6]) {
   if (!c || !out || !members)
     return false;
   unsigned cb = c->word(0x030022c4);
-  if (cb != 0x0816631d && cb != 0x08166305 && cb != 0x08179b69)
+  if (cb != emeraldAddress(0x0816631d) && cb != emeraldAddress(0x08166305) && cb != emeraldAddress(0x08179b69))
     return false;
   unsigned save = c->word(0x03005d8c), index = c->byte(0x0203ce7c);
   if (!allocated(save, 0x988) || index >= 40)
     return false;
   unsigned block = save + 0x848 + 8 * index, scene = c->word(control);
-  bool feeding = cb == 0x08179b69;
+  bool feeding = cb == emeraldAddress(0x08179b69);
   if (feeding) {
     if (c->word(control + 8) != block)
       return false;
-  } else if (!allocated(scene, 112) || c->word(scene + 4) != returnCase ||
+  } else if (!allocated(scene, 112) || c->word(scene + 4) != emeraldAddress(returnCase) ||
              c->word(scene + 8) != block)
     return false;
-  if (!feeding && c->word(scene) == 0x08166bed) {
+  if (!feeding && c->word(scene) == emeraldAddress(0x08166bed)) {
     // The last acknowledgement has already compacted the Case.
     *out = (FeedingState){.closing = true};
     return true;
   }
   *out = (FeedingState){.focus = -1, .color = c->byte(block)};
   if (!out->color || out->color > 14 ||
-      !menuText(c, c->word(0x085b262c + 4 * out->color), 24, out->block,
+      !menuText(c, c->word(emeraldAddress(0x085b262c) + 4 * out->color), 24, out->block,
                 sizeof(out->block)))
     return false;
   if (feeding)
@@ -156,9 +157,9 @@ bool feedingRead(FeedingState *out, FeedingMember members[6]) {
       return false;
   }
   for (int i = 0; i < 5; i++)
-    if (!menuText(c, c->word(0x085dfd04 + 4 * i), 24, out->labels[i], 32))
+    if (!menuText(c, c->word(emeraldAddress(0x085dfd04) + 4 * i), 24, out->labels[i], 32))
       return false;
-  if (fn == 0x08166635) {
+  if (fn == emeraldAddress(0x08166635)) {
     out->picking = step == 0;
     out->confirm = step == 6;
     out->refused = step == 7;
@@ -168,12 +169,12 @@ bool feedingRead(FeedingState *out, FeedingMember members[6]) {
              menuText(c, expanded, 96, out->message, sizeof(out->message));
     }
     if (out->refused)
-      return menuText(c, 0x085ec800, 64, out->message, sizeof(out->message));
+      return menuText(c, emeraldAddress(0x085ec800), 64, out->message, sizeof(out->message));
     return step <= 5;
   }
-  if (fn == 0x081668fd || fn == 0x0816681d || fn == 0x08166565)
+  if (fn == emeraldAddress(0x081668fd) || fn == emeraldAddress(0x0816681d) || fn == emeraldAddress(0x08166565))
     return true;
-  if (fn != 0x08166a35 || step > 5 || out->cursor >= out->count)
+  if (fn != emeraldAddress(0x08166a35) || step > 5 || out->cursor >= out->count)
     return false;
   out->updating = true;
   out->advance = step == 1 || step == 5;

@@ -1087,7 +1087,7 @@ struct LearnSheet {
       if blocked {
         commit.accessibilityHint = "Dismisses the message."
       } else if protected {
-        commit.accessibilityHint = cartridgeText(0x085e_a4cb)
+        commit.accessibilityHint = cartridgeText(emeraldAddress(0x085e_a4cb))
       } else if p.cursor == 4 {
         commit.accessibilityHint = back.accessibilityHint
       } else {
@@ -1155,7 +1155,7 @@ struct LearnSheet {
           } else if p.mode == LearnTeach {
             button.accessibilityHint =
               i == 0
-              ? cartridgeText(0x085e_9e43).replacingOccurrences(of: "POKéMON", with: "Pokémon")
+              ? cartridgeText(emeraldAddress(0x085e_9e43)).replacingOccurrences(of: "POKéMON", with: "Pokémon")
               : "Return to the Bag."
           } else if i == 0 {
             button.accessibilityHint =

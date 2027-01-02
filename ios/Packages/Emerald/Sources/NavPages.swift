@@ -56,7 +56,7 @@ struct NavPage: Equatable {
       if zoom > 0 && !detail.isEmpty { return detail }
       if enlarged && !streets.isEmpty {
         let sites: [(UInt8, String)] = [
-          (2, cartridgeText(0x085e_c791).capitalized), (3, "Gym"), (5, "Mart"),
+          (2, cartridgeText(emeraldAddress(0x085e_c791)).capitalized), (3, "Gym"), (5, "Mart"),
         ]
         let names = sites.filter { streets.contains($0.0) }.map { $0.1 }
         if !names.isEmpty { return names.joined(separator: "  •  ") }
@@ -318,8 +318,8 @@ struct CheckText {
 
   init(_ p: NavPage, in rect: CGRect) {
     let entries = [
-      (cartridgeText(0x085e_bea8), p.strategy), (cartridgeText(0x085e_beb1), p.partners),
-      (cartridgeText(0x085e_bec3), p.intro),
+      (cartridgeText(emeraldAddress(0x085e_bea8)), p.strategy), (cartridgeText(emeraldAddress(0x085e_beb1)), p.partners),
+      (cartridgeText(emeraldAddress(0x085e_bec3)), p.intro),
     ]
     guard rect.width > 0, rect.height > 0 else { return }
     for points in stride(from: 20, through: 10, by: -1) {

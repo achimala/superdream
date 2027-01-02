@@ -49,7 +49,7 @@ enum PackCatalog {
   static func lookup(for revision: String, key: Data = publisher,
                      protocolClass: URLProtocol.Type? = nil, automatic: Bool = false) async throws -> PackDownload? {
     guard InstalledContent.digest(revision, length: 40) else { throw ContentStore.Failure.revision }
-    let endpoint = releases + "download/graphics/packs.json"
+    let endpoint = releases + "download/graphics-v2/packs.json"
     let index = Transport(limit: 256 * 1024, exact: false, github: true, automatic: automatic)
     try await index.download(URL(string: endpoint)!, protocolClass: protocolClass)
     let signature = Transport(limit: 64, github: true, automatic: automatic)

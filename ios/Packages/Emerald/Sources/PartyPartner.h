@@ -1,3 +1,4 @@
+#include "Edition.h"
 #ifndef EMERALD_PARTY_PARTNER_H
 #define EMERALD_PARTY_PARTNER_H
 
@@ -22,7 +23,7 @@ static inline bool stevenRequest(const GameReadPort *c, unsigned command) {
     // Healing Steven's active ally briefly requests its updated attributes.
     // Only the player's existing item screen owns this acknowledgement.
     if (active != 1 && !(command == BattleChooseItem && active == 5 &&
-        c->word(0x030022c4) == 0x081b01b1 && c->word(0x03005e00) == 0x081b1e61 &&
+        c->word(0x030022c4) == emeraldAddress(0x081b01b1) && c->word(0x03005e00) == emeraldAddress(0x081b1e61) &&
         c->byte(0x02023464) == 0)) return false;
     unsigned packet = 0x02023064 + (command == BattleChooseParty ? 4 : 1);
     unsigned seen = 0, partners = 0;

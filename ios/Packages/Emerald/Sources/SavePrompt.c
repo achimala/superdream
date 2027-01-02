@@ -1,3 +1,5 @@
+#include "Latin.h"
+#include "Edition.h"
 // BPEE rev 0. The same printer and yes/no menu are reused by scripts.
 // Identify the owner before reading the common nested save callback.
 #include "GameRead.h"
@@ -50,9 +52,9 @@ static bool window(const GameReadPort *c, unsigned id, unsigned shape, unsigned 
 static bool startSave(const GameReadPort *c, unsigned *prompt, bool *closing) {
   unsigned action = word(c, startCallback);
   bool save =
-      action == 0x0809fcfd || action == 0x0809fe29 || action == 0x0809fe45;
-  bool quit = action == 0x0809fdc1 || action == 0x0809fe9d ||
-              action == 0x0809fed5 || action == 0x0809feb9;
+      action == emeraldAddress(0x0809fcfd) || action == emeraldAddress(0x0809fe29) || action == emeraldAddress(0x0809fe45);
+  bool quit = action == emeraldAddress(0x0809fdc1) || action == emeraldAddress(0x0809fe9d) ||
+              action == emeraldAddress(0x0809fed5) || action == emeraldAddress(0x0809feb9);
   if (!save && !quit)
     return false;
   unsigned count = byte(c, startRow + 1), row = byte(c, startRow);
@@ -68,22 +70,22 @@ static bool startSave(const GameReadPort *c, unsigned *prompt, bool *closing) {
   } else {
     if (id != (quit ? 11u : 10u) || !pyramidStartFloor(c))
       return false;
-    *prompt = quit ? retire : rest;
-    if (action == 0x0809feb9)
+    *prompt = quit ? emeraldAddress(retire) : emeraldAddress(rest);
+    if (action == emeraldAddress(0x0809feb9))
       *closing = true;
     // Accepting Retire destroys Start's task before the lobby transfer.
     // The old yes/no cursor must never receive taps during this fade.
     unsigned pc = word(c, 0x03000e48);
-    if (action == 0x0809fed5 && word(c, saveCallback) == 0x080a03a5 &&
-        (pc == 0x08252c88 || pc == 0x08252b83 || pc == 0x08252b8b ||
-         pc == 0x08252b8c) &&
+    if (action == emeraldAddress(0x0809fed5) && word(c, saveCallback) == emeraldAddress(0x080a03a5) &&
+        (pc == emeraldAddress(0x08252c88) || pc == emeraldAddress(0x08252b83) || pc == emeraldAddress(0x08252b8b) ||
+         pc == emeraldAddress(0x08252b8c)) &&
         byte(c, windows + 12) == 255) {
       *closing = true;
       return true;
     }
   }
   for (unsigned t = tasks; t < tasks + 16 * 40; t += 40)
-    if (byte(c, t + 4) == 1 && word(c, t) == 0x0809fa35 && half(c, t + 8))
+    if (byte(c, t + 4) == 1 && word(c, t) == emeraldAddress(0x0809fa35) && half(c, t + 8))
       return true;
   return false;
 }
@@ -110,8 +112,8 @@ static bool towerSave(const GameReadPort *c, bool *closing) {
       return false;
   }
   for (unsigned t = tasks; t < tasks + 16 * 40; t += 40)
-    if (byte(c, t + 4) == 1 && word(c, t) == 0x0809ffd1)
-      return script == 0x08271353 && window(c, 0, 0x1b0f0200, 0x01940f04);
+    if (byte(c, t + 4) == 1 && word(c, t) == emeraldAddress(0x0809ffd1))
+      return script == emeraldAddress(0x08271353) && window(c, 0, 0x1b0f0200, 0x01940f04);
 
   // The clerk dismisses the summary before the display has cleared it.
   // This is only a visual handoff. No choice can survive the save task.
@@ -120,14 +122,14 @@ static bool towerSave(const GameReadPort *c, bool *closing) {
       word(c, 0x0600f800) != 0xe215e214)
     return false;
   unsigned keys = half(c, newKeys);
-  bool cancelled = script == 0x08271353 &&
-                   (fn == 0x080a0109 || fn == 0x080a01ed) &&
+  bool cancelled = script == emeraldAddress(0x08271353) &&
+                   (fn == emeraldAddress(0x080a0109) || fn == emeraldAddress(0x080a01ed)) &&
                    (keys & 2 || (keys & 1 && byte(c, menu + 2) == 1));
-  bool saved = fn == 0x080a02d9 &&
+  bool saved = fn == emeraldAddress(0x080a02d9) &&
                (!byte(c, timer) || half(c, world + 4) == SlateportTentLobby) &&
-               (script == 0x08271353 ||
-                (half(c, world + 4) == 0x051a && script == 0x0823f113) ||
-                script == 0x08271330);
+               (script == emeraldAddress(0x08271353) ||
+                (half(c, world + 4) == 0x051a && script == emeraldAddress(0x0823f113)) ||
+                script == emeraldAddress(0x08271330));
   *closing = saved || cancelled;
   return *closing;
 }
@@ -139,18 +141,18 @@ static bool summary(const GameReadPort *c, SavePromptState *s) {
     unsigned section = byte(c, 0x0203732c);
     if (!ram(world, 0x1380) || !ram(trainer, 0x60) || section > 212)
       return false;
-    unsigned place = word(c, 0x085a147c + section * 8 + 4);
-    if (section == 0x56) place = 0x085ec9d8; // SECRET BASE
-    if (section == 0x57) place = 0x085ec9d2; // FERRY
+    unsigned place = word(c, emeraldAddress(0x085a147c) + section * 8 + 4);
+    if (section == 0x56) place = emeraldAddress(0x085ec9d8); // SECRET BASE
+    if (section == 0x57) place = emeraldAddress(0x085ec9d2); // FERRY
     if (place < 0x08000000 || place > 0x09000000 - 64 ||
         !menuText(c, place, 64, s->place, sizeof s->place) ||
         !menuText(c, trainer, 8, s->trainer, sizeof s->trainer) ||
-        !menuText(c, 0x085ee6e2, 5, s->title, sizeof s->title) ||
-        !menuText(c, 0x085eed26, 7, s->player, sizeof s->player) ||
-        !menuText(c, 0x085eed2d, 7, s->badgeLabel, sizeof s->badgeLabel) ||
-        !menuText(c, 0x085eed34, 8, s->dex, sizeof s->dex) ||
-        !menuText(c, 0x085eed3c, 5, s->time, sizeof s->time) ||
-        !menuText(c, 0x085ee491, 7, s->answers, sizeof s->answers)) return false;
+        !menuText(c, emeraldAddress(0x085ee6e2), sizeof s->title, s->title, sizeof s->title) ||
+        !menuText(c, emeraldAddress(0x085eed26), sizeof s->player, s->player, sizeof s->player) ||
+        !menuText(c, emeraldAddress(0x085eed2d), sizeof s->badgeLabel, s->badgeLabel, sizeof s->badgeLabel) ||
+        !menuText(c, emeraldAddress(0x085eed34), sizeof s->dex, s->dex, sizeof s->dex) ||
+        !menuText(c, emeraldAddress(0x085eed3c), sizeof s->time, s->time, sizeof s->time) ||
+        !menuText(c, emeraldAddress(0x085ee491), sizeof s->answers, s->answers, sizeof s->answers)) return false;
     s->hours = half(c, trainer + 14);
     s->minutes = byte(c, trainer + 16);
     s->leftIsA = byte(c, trainer + 19) == 2;
@@ -163,7 +165,7 @@ static bool summary(const GameReadPort *c, SavePromptState *s) {
         bool national = byte(c, trainer + 0x1a) == 0xda;
         s->owned = 0;
         for (unsigned i = 0; i < (national ? 386u : 202u); i++) {
-            unsigned id = national ? i : half(c, 0x0831dfb8 + 2*i) - 1;
+            unsigned id = national ? i : half(c, emeraldAddress(0x0831dfb8) + 2*i) - 1;
             if (id >= 386) return false;
             s->owned += (byte(c, trainer + 0x28 + id/8) >> (id%8)) & 1;
         }
@@ -182,11 +184,12 @@ static bool message(const GameReadPort *c, unsigned source, SavePromptState *s) 
     // During flash I/O the printer is stopped. The game may already be
     // expanding the next string into its scratch buffer, while the screen
     // and the callback still belong to SAVING. Keep that exact ROM line.
-    unsigned text = source == saving && !active ? saving : string4;
+    unsigned text = source == emeraldAddress(saving) && !active ? emeraldAddress(saving) : string4;
     unsigned start = string4, second = 0, end = 0;
     unsigned p = string4;
-    if (source == saved) {
-        if (half(c, source) != 0x01fd) return false;
+    if (source == emeraldAddress(saved)) {
+        // A translated string can start on an odd bus address.
+        if (byte(c, source) != 0xfd || byte(c, source + 1) != 1) return false;
         source += 2;
         unsigned name = word(c, 0x03005d90);
         while (p < string4 + 7 && byte(c, name) != 255) {
@@ -241,7 +244,7 @@ static bool message(const GameReadPort *c, unsigned source, SavePromptState *s) 
             const char *glyph;
             switch (b) {
                 case 0: glyph = " "; break;
-                case 0x1b: glyph = "é"; break;
+                case 0xae: glyph = "-"; break;
                 case 0xab: glyph = "!"; break;
                 case 0xac: glyph = "?"; break;
                 case 0xad: glyph = "."; break;
@@ -249,7 +252,9 @@ static bool message(const GameReadPort *c, unsigned source, SavePromptState *s) 
                 case 0xb4: glyph = "’"; break;
                 case 0xb8: glyph = ","; break;
                 case 0xfe: case 0xfa: glyph = "\n"; break;
-                default: return false;
+                default:
+                    glyph = latinGlyph(b);
+                    if (!glyph) return false;
             }
             size_t n = strlen(glyph);
             if (n >= (size_t)(s->message + sizeof s->message - out)) return false;
@@ -263,20 +268,20 @@ static bool message(const GameReadPort *c, unsigned source, SavePromptState *s) 
 
 bool savePromptRead(SavePromptState *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-        word(c, mainCallback) != 0x08085e5d || !byte(c, 0x03000f2c) ||
+    if (!out || !c || !c->advanced || c->crc32 != emeraldCRC() ||
+        word(c, mainCallback) != emeraldAddress(0x08085e5d) || !byte(c, 0x03000f2c) ||
         (half(c, 0x04000000) & 0x180) != 0x100 || half(c, 0x04000008) != 0x1f08)
       return false;
     bool closing = false;
     bool tower = towerSave(c, &closing);
-    unsigned prompt = ask;
+    unsigned prompt = emeraldAddress(ask);
     if (!tower && !startSave(c, &prompt, &closing))
       return false;
     SavePromptState s = {.mode = SavePromptOpening, .choice = -1, .held = half(c, held)};
     if (!summary(c, &s)) return false;
-    if (prompt != ask &&
-        !menuText(c, prompt == rest ? 0x085ee6fa : 0x085ee6f3,
-                  prompt == rest ? 5 : 7, s.title, sizeof s.title))
+    if (prompt != emeraldAddress(ask) &&
+        !menuText(c, prompt == emeraldAddress(rest) ? emeraldAddress(0x085ee6fa) : emeraldAddress(0x085ee6f3),
+                  sizeof s.title, s.title, sizeof s.title))
       return false;
     if (closing) {
       s.mode = SavePromptClosing;
@@ -285,35 +290,35 @@ bool savePromptRead(SavePromptState *out) {
     }
     // The old nested callback outlives the menu. Ignore it on both entry frames.
     unsigned owner = word(c, startCallback);
-    if (!tower && owner != 0x0809fe45 && owner != 0x0809fed5) {
+    if (!tower && owner != emeraldAddress(0x0809fe45) && owner != emeraldAddress(0x0809fed5)) {
       *out = s;
       return true;
     }
     unsigned fn = word(c, saveCallback);
-    if (prompt == retire) {
-      if (fn == 0x080a035d) {
+    if (prompt == emeraldAddress(retire)) {
+      if (fn == emeraldAddress(0x080a035d)) {
         *out = s;
         return true;
       }
-      if (fn != 0x080a0389 && fn != 0x080a03a5)
+      if (fn != emeraldAddress(0x080a0389) && fn != emeraldAddress(0x080a03a5))
         return false;
     } else {
-      if (fn == 0x080a00a1) {
+      if (fn == emeraldAddress(0x080a00a1)) {
         *out = s;
         return true;
       }
-      if (fn == 0x080a0389 || fn == 0x080a03a5)
+      if (fn == emeraldAddress(0x080a0389) || fn == emeraldAddress(0x080a03a5))
         return false;
     }
     unsigned w = byte(c, summaryWindow);
-    if (prompt != retire &&
+    if (prompt != emeraldAddress(retire) &&
         !window(c, w, 0x0e010100, s.owned < 0 ? 0x00080f08 : 0x00080f0a)) {
       if (tower)
         return false;
       // Synchronous Start redraw spans several VBlanks. The old yes/no
       // callback and the latched B or NO survive until Start owns input.
       unsigned keys = half(c, newKeys), count = byte(c, startRow + 1);
-      if ((fn != 0x080a0109 && fn != 0x080a01ed) ||
+      if ((fn != emeraldAddress(0x080a0109) && fn != emeraldAddress(0x080a01ed)) ||
           !(keys & 2 || (keys & 1 && byte(c, menu + 2) == 1)) || w >= 32 ||
           (byte(c, windows + w * 12) != 255 &&
            !window(c, w, 0x07011600, 0x01390f00 + 2 * count + 2)))
@@ -323,7 +328,7 @@ bool savePromptRead(SavePromptState *out) {
       return true;
     }
     unsigned source;
-    switch (fn) {
+    switch (emeraldKey(fn)) {
         case 0x080a00ed: case 0x080a0109:
         case 0x080a0389:
         case 0x080a03a5:
@@ -334,23 +339,23 @@ bool savePromptRead(SavePromptState *out) {
             *out = s; return true;
         case 0x080a01b5: case 0x080a01d1: case 0x080a01ed:
             if (byte(c, 0x020322d4) == 1) {
-                s.mode = SavePromptWarning; source = warning;
+                s.mode = SavePromptWarning; source = emeraldAddress(warning);
             } else {
-                s.mode = SavePromptOverwrite; source = overwrite;
+                s.mode = SavePromptOverwrite; source = emeraldAddress(overwrite);
             }
             break;
         case 0x080a0235:
             s.mode = SavePromptWriting; *out = s; return true;
         case 0x080a024d:
-            s.mode = SavePromptWriting; source = saving; break;
+            s.mode = SavePromptWriting; source = emeraldAddress(saving); break;
         case 0x080a02b1: case 0x080a02d9:
-            s.mode = SavePromptSaved; source = saved; break;
+            s.mode = SavePromptSaved; source = emeraldAddress(saved); break;
         case 0x080a02fd: case 0x080a0325:
-            s.mode = SavePromptError; source = failed; break;
+            s.mode = SavePromptError; source = emeraldAddress(failed); break;
         default: return false;
     }
     if (!message(c, source, &s)) return false;
-    if (fn == 0x080a0109 || fn == 0x080a01ed || fn == 0x080a03a5) {
+    if (fn == emeraldAddress(0x080a0109) || fn == emeraldAddress(0x080a01ed) || fn == emeraldAddress(0x080a03a5)) {
       unsigned cursor = byte(c, menu + 2);
       if (byte(c, printer + 27) ||
           !window(c, byte(c, yesNoWindow), 0x05091500, 0x01250f04) ||
@@ -361,8 +366,8 @@ bool savePromptRead(SavePromptState *out) {
     }
     // Success counts down only once the cartridge's sound has finished.
     // On error the full delay must expire before A can dismiss the message.
-    if (fn == 0x080a02d9) s.waiting = byte(c, timer) < 60;
-    if (fn == 0x080a0325) s.waiting = !byte(c, timer);
+    if (fn == emeraldAddress(0x080a02d9)) s.waiting = byte(c, timer) < 60;
+    if (fn == emeraldAddress(0x080a0325)) s.waiting = !byte(c, timer);
     *out = s;
     return true;
 }

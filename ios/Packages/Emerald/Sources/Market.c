@@ -1,3 +1,5 @@
+#include "Latin.h"
+#include "Edition.h"
 #include "GameRead.h"
 #include "Market.h"
 #include <string.h>
@@ -49,7 +51,6 @@ static bool decode(const GameReadPort *c, unsigned start, unsigned length, bool 
         else switch (b) {
             case 0: case 0x77: glyph = " "; break;
             case 0xfe: glyph = prefix ? "\n" : " "; break;
-            case 0x1b: glyph = "é"; break;
             case 0x2d: glyph = "&"; break;
             case 0x2e: glyph = "+"; break;
             case 0x5b: glyph = "%"; break;
@@ -63,7 +64,9 @@ static bool decode(const GameReadPort *c, unsigned start, unsigned length, bool 
             case 0xb7: glyph = "₽"; break;
             case 0xb8: glyph = ","; break;
             case 0xba: glyph = "/"; break;
-            default: return false;
+            default:
+                glyph = latinGlyph(b);
+                if (!glyph) return false;
         }
         size_t n = strlen(glyph);
         if (used + n >= capacity) return false;
@@ -103,16 +106,16 @@ bool marketProductRead(int id, char name[48], char detail[256], uint32_t pixels[
     if (!c || !name || !detail || !pixels || id < 0 || id >= 377) return false;
     if (!id) {
         memset(pixels, 0, 576 * sizeof(*pixels));
-        return decode(c, 0x085e93e0, 32, false, detail, 256) &&
-               decode(c, 0x085e8cf7, 16, false, name, 48);
+        return decode(c, emeraldAddress(0x085e93e0), 32, false, detail, 256) &&
+               decode(c, emeraldAddress(0x085e8cf7), 16, false, name, 48);
     }
-    unsigned item = products + 44 * id, desc = word(c, item + 20);
+    unsigned item = emeraldAddress(products) + 44 * id, desc = word(c, item + 20);
     if (half(c, item + 14) != (unsigned)id || !rom(desc, 128) ||
         !decode(c, item, 14, false, name, 48) || !decode(c, desc, 128, false, detail, 256))
         return false;
     uint8_t tiles[288], palette[32];
-    if (!unpack(c, word(c, icons + id * 8), tiles, sizeof(tiles)) ||
-        !unpack(c, word(c, icons + id * 8 + 4), palette, sizeof(palette))) return false;
+    if (!unpack(c, word(c, emeraldAddress(icons) + id * 8), tiles, sizeof(tiles)) ||
+        !unpack(c, word(c, emeraldAddress(icons) + id * 8 + 4), palette, sizeof(palette))) return false;
     uint32_t colors[16] = {0};
     for (int i = 1; i < 16; i++) {
         unsigned p = palette[2*i] | palette[2*i+1] << 8;
@@ -140,7 +143,7 @@ static unsigned task(const GameReadPort *c, unsigned fn) {
 static bool stockScript(const GameReadPort *c, unsigned pc) {
     unsigned stock = word(c, shop + 8), count = byte(c, shop + 12);
     if (!rom(pc - 5, 6) || byte(c, pc - 5) != 0x86 ||
-        word(c, shop) != 0x08098f3d || word(c, shop + 4) != 0x08589a10 ||
+        word(c, shop) != emeraldAddress(0x08098f3d) || word(c, shop + 4) != emeraldAddress(0x08589a10) ||
         byte(c, shop + 15) != 0 || !count || count >= MarketCapacity ||
         !rom(stock, 2 * (count + 1)) || (stock & 1) || half(c, stock + count * 2)) return false;
     for (unsigned i = 0; i < 4; i++)
@@ -169,26 +172,26 @@ static bool clerk(const GameReadPort *c, unsigned pc, MarketState *s, char *mess
     bool greeting = rom(pc - 6, 6) && byte(c, pc - 6) == 0x67 &&
         byte(c, pc - 5) == 0x21 && byte(c, pc - 4) == 0x2a &&
         byte(c, pc - 3) == 0x27 && byte(c, pc - 2) == 8 && byte(c, pc - 1) == 0x66;
-    bool farewell = (pc == 0x08271330 || pc == 0x08271331) &&
+    bool farewell = (pc == emeraldAddress(0x08271330) || pc == emeraldAddress(0x08271331)) &&
         byte(c, 0x03000e40) == 1 && stockScript(c, word(c, script + 4) - 8);
     if (greeting || farewell) {
-        if (byte(c, printer + 27) && !task(c, 0x08098155)) return false;
+        if (byte(c, printer + 27) && !task(c, emeraldAddress(0x08098155))) return false;
         s->mode = MarketSpeech;
         if (!printed(c, 0, s, message)) return false;
-        if (farewell && pc == 0x08271331) s->waiting = true;
+        if (farewell && pc == emeraldAddress(0x08271331)) s->waiting = true;
         return true;
     }
     if (!stockScript(c, pc)) return false;
-    if (task(c, leaving) || task(c, returning)) {
+    if (task(c, emeraldAddress(leaving)) || task(c, emeraldAddress(returning))) {
         s->mode = MarketHandoff;
         s->ready = false;
         return true;
     }
-    if (task(c, counter)) {
+    if (task(c, emeraldAddress(counter))) {
         s->mode = MarketCounter;
         s->cursor = byte(c, menu + 2);
         if (s->cursor > 2 || byte(c, menu + 4) != 2 || byte(c, printer + 27)) return false;
-    } else if (task(c, messaging) && word(c, printNext) == resumeCounter &&
+    } else if (task(c, emeraldAddress(messaging)) && word(c, printNext) == emeraldAddress(resumeCounter) &&
                byte(c, 0x0203a140) == 0) {
         s->mode = MarketSpeech;
     } else if (word(c, 0x0600f804) == 0xe215e215 &&
@@ -217,7 +220,7 @@ static bool readStock(const GameReadPort *c, unsigned list, MarketState *s, Mark
     if (count != half(c, list + 12) || !visible || visible > 8 ||
         first + visible > count || row >= visible || !ram(rows, 8 * count) ||
         rows != word(c, shop + 20) || !ram(names, 16 * count) ||
-        word(c, list + 4) != 0x080e003d || word(c, list + 8) != 0x080e0115)
+        word(c, list + 4) != emeraldAddress(0x080e003d) || word(c, list + 8) != emeraldAddress(0x080e0115))
       return false;
     s->cursor = first + row;
   }
@@ -232,7 +235,7 @@ static bool readStock(const GameReadPort *c, unsigned list, MarketState *s, Mark
           return false;
         if (id >= 377 || index[id] >= 0 || (!id && i != count - 1))
           return false;
-        unsigned item = products + 44*id;
+        unsigned item = emeraldAddress(products) + 44*id;
         int price = half(c, item + 16);
         if (id) {
             unsigned pocket = byte(c, item + 26);
@@ -255,7 +258,7 @@ static bool readStock(const GameReadPort *c, unsigned list, MarketState *s, Mark
             if (id >= 377) return false;
             if (index[id] < 0) continue;
             unsigned units = half(c, base + 4*i + 2) ^ (mask & 65535);
-            if (!units || units > 99 || byte(c, products + id*44 + 26) != pocket+1) return false;
+            if (!units || units > 99 || byte(c, emeraldAddress(products) + id*44 + 26) != pocket+1) return false;
             items[index[id]].owned += units;
         }
     }
@@ -265,60 +268,60 @@ static bool readStock(const GameReadPort *c, unsigned list, MarketState *s, Mark
 static bool buying(const GameReadPort *c, MarketState *s, MarketItem *items, char *message, unsigned mask) {
     unsigned data = word(c, shop + 16);
     if (!ram(data, 0x2010)) return false;
-    unsigned list = task(c, 0x081ae459);
+    unsigned list = task(c, emeraldAddress(0x081ae459));
     if (!list || !readStock(c, list + 8, s, items, mask)) return false;
     data += 0x2000;
     unsigned t = 0;
     for (unsigned p = tasks; p < tasks + 16*40; p += 40) {
-        if (byte(c, p+4) != 1 || p == list || word(c, p) == 0x081af505) continue;
+        if (byte(c, p+4) != 1 || p == list || word(c, p) == emeraldAddress(0x081af505)) continue;
         if (t || half(c, p+22) != (list-tasks)/40) return false;
         t = p;
     }
     if (!t) return false;
     unsigned fn = word(c, t);
-    if (fn == closeList) {
+    if (fn == emeraldAddress(closeList)) {
         s->mode = MarketHandoff;
         s->ready = false;
         return true;
     }
-    if (fn == browse) {
+    if (fn == emeraldAddress(browse)) {
         s->mode = MarketBrowse;
         return true;
     }
     MarketItem selected = items[s->cursor];
     if (!selected.id || half(c, t + 18) != (unsigned)selected.id) return false;
     unsigned after = word(c, printNext);
-    if (fn == messaging) {
+    if (fn == emeraldAddress(messaging)) {
         if (byte(c, 0x0203a140) != 5 ||
-            (after != askAmount && after != askConfirm && after != deduct && after != resumeList))
+            (after != emeraldAddress(askAmount) && after != emeraldAddress(askConfirm) && after != emeraldAddress(deduct) && after != emeraldAddress(resumeList)))
             return false;
         // The scratch string is overwritten with "×01" one frame before
         // the quantity task begins. No button may cross this boundary.
-        if (!byte(c, printer + 5*36 + 27) && after == askAmount) {
+        if (!byte(c, printer + 5*36 + 27) && after == emeraldAddress(askAmount)) {
             s->mode = MarketHandoff;
             s->ready = false;
             return true;
         }
         s->mode = MarketPrinting;
         if (!printed(c, 5, s, message)) return false;
-        if (after == askAmount || after == resumeList) return true;
-    } else if (fn == chooseAmount) {
+        if (after == emeraldAddress(askAmount) || after == emeraldAddress(resumeList)) return true;
+    } else if (fn == emeraldAddress(chooseAmount)) {
         s->mode = MarketQuantity;
         // The same prompt is still on screen, but gStringVar4 now holds
         // the count. Read its ROM template after the item substitution.
-        if (!decode(c, products + 44*selected.id, 14, false, message, 48)) return false;
+        if (!decode(c, emeraldAddress(products) + 44*selected.id, 14, false, message, 48)) return false;
         size_t used = strlen(message);
-        if (!decode(c, 0x085e93ef + 2, 64, false, message + used, 256 - used)) return false;
-    } else if (fn == yesNo && word(c, 0x0203a138) == 0x080e0edd &&
-               word(c, 0x0203a13c) == resumeList && byte(c, menu + 4) == 1) {
+        if (!decode(c, emeraldAddress(0x085e93ef) + 2, 64, false, message + used, 256 - used)) return false;
+    } else if (fn == emeraldAddress(yesNo) && word(c, 0x0203a138) == emeraldAddress(0x080e0edd) &&
+               word(c, 0x0203a13c) == emeraldAddress(resumeList) && byte(c, menu + 4) == 1) {
         s->mode = MarketConfirm;
         s->choice = byte(c, menu + 2);
         if (s->choice > 1 || !printed(c, 5, s, message)) return false;
-    } else if (fn == receipt) {
+    } else if (fn == emeraldAddress(receipt)) {
         s->mode = MarketReceipt;
         s->waiting = true;
         // Drawing the new balance also overwrites the receipt buffer.
-        if (!decode(c, 0x085e94c5, 64, false, message, 256)) return false;
+        if (!decode(c, emeraldAddress(0x085e94c5), 64, false, message, 256)) return false;
     } else return false;
     s->quantity = half(c, t + 10);
     s->limit = byte(c, data + 10);
@@ -331,12 +334,12 @@ bool marketMenuRead(MarketState *out, MarketItem items[MarketCapacity], char mes
     const GameReadPort *c = gameReadFrame();
     if (!c || !out || !items || !message || !byte(c, 0x03000f2c)) return false;
     unsigned cb = word(c, 0x030022c4);
-    bool reload = cb == 0x080860c9 || cb == 0x080860f5;
-    if (cb != field && cb != buy && cb != loading && !reload)
+    bool reload = cb == emeraldAddress(0x080860c9) || cb == emeraldAddress(0x080860f5);
+    if (cb != emeraldAddress(field) && cb != emeraldAddress(buy) && cb != emeraldAddress(loading) && !reload)
       return false;
     // Ordinary marts and the three floors that use the same purchase
     // script. Decorations on 5F and rooftop vendors have different menus.
-    switch (word(c, 0x02037318)) {
+    switch (emeraldKey(word(c, 0x02037318))) {
         case 0x08427150:
         case 0x08448f98: case 0x084490d8: case 0x08449218:
             break;
@@ -349,23 +352,23 @@ bool marketMenuRead(MarketState *out, MarketItem items[MarketCapacity], char mes
     *out = (MarketState){.money = money, .choice = -1, .ready = !(byte(c, 0x02037fdb) & 128)};
     message[0] = 0;
     unsigned pc = word(c, script);
-    if (cb == field) return clerk(c, pc, out, message);
+    if (cb == emeraldAddress(field)) return clerk(c, pc, out, message);
     if (!stockScript(c, pc)) return false;
     if (reload) {
       unsigned stage = byte(c, 0x030026f8), after = word(c, 0x03005dac);
-      if (!c->advanced || c->crc32 != 0x1f1c08fb || stage > 3 ||
-          (cb == 0x080860c9 && (stage || !task(c, 0x081ae459))))
+      if (!c->advanced || c->crc32 != emeraldCRC() || stage > 3 ||
+          (cb == emeraldAddress(0x080860c9) && (stage || !task(c, emeraldAddress(0x081ae459)))))
         return false;
       // FieldCB_ReturnToShop gives way to the clerk task on the
       // last reload step. The loader itself is shared with battles.
-      if (stage < 3 ? after != 0x080dfce1 : (after || !task(c, returning)))
+      if (stage < 3 ? after != emeraldAddress(0x080dfce1) : (after || !task(c, emeraldAddress(returning))))
         return false;
       out->mode = MarketBrowse;
       out->ready = false;
-      out->returnStep = cb == 0x080860c9 ? 1 : 2 + stage;
+      out->returnStep = cb == emeraldAddress(0x080860c9) ? 1 : 2 + stage;
       return readStock(c, 0, out, items, mask);
     }
-    if (cb == loading) {
+    if (cb == emeraldAddress(loading)) {
         out->ready = false;
         return true;
     }

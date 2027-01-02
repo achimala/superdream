@@ -9,7 +9,7 @@ struct StartMenuPage: Equatable {
 
   var caption: String? {
     if rows.first == 8 {
-      return cartridgeText(0x085e_e6ff, until: 0xfe).capitalized + "  ×  \(detail)"
+      return cartridgeText(emeraldAddress(0x085e_e6ff), until: 0xfe).capitalized + "  ×  \(detail)"
     }
     guard detail > 0 else { return nil }
     return detail == 8 ? "Pyramid  /  Summit" : "Pyramid  /  Floor \(detail)"

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Game.h"
 #include "BagText.h"
 
@@ -5,23 +6,23 @@
 // controller identifies the list task, whose rows point back into the ROM.
 int verdanturfRules(char *labels) {
   const GameReadPort *c = gameReadFrame();
-  if (!labels || !c || !c->advanced || c->crc32 != 0x1f1c08fb ||
+  if (!labels || !c || !c->advanced || c->crc32 != emeraldCRC() ||
       regionMap() != VerdanturfLobby || !gameLocked() ||
-      c->word(0x03000e48) != 0x08201b20 || c->word(0x02020010) != 0x0d011000 ||
+      c->word(0x03000e48) != emeraldAddress(0x08201b20) || c->word(0x02020010) != 0x0d011000 ||
       c->word(0x02020014) != 0x00640f0c || c->half(0x0600f81e) != 0xe214 ||
       c->half(0x0600fb7a) != 0xe21c)
     return -1;
   for (unsigned i = 0; i < 16; ++i) {
     unsigned task = 0x03005e00 + i * 40;
-    if (!c->byte(task + 4) || c->word(task) != 0x0813a4ed ||
+    if (!c->byte(task + 4) || c->word(task) != emeraldAddress(0x0813a4ed) ||
         c->word(task + 8) != 0x00070006)
       continue;
     unsigned id = c->half(task + 36);
     if (id >= 16)
       return -1;
     unsigned list = 0x03005e00 + id * 40;
-    if (!c->byte(list + 4) || c->word(list) != 0x081ae459 ||
-        c->word(list + 12) != 0x0813a46d || c->word(list + 20) != 0x00060007)
+    if (!c->byte(list + 4) || c->word(list) != emeraldAddress(0x081ae459) ||
+        c->word(list + 12) != emeraldAddress(0x0813a46d) || c->word(list + 20) != 0x00060007)
       return -1;
     unsigned rows = c->word(list + 8);
     unsigned top = c->half(list + 32), cursor = c->half(list + 34);

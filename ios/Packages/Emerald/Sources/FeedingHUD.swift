@@ -94,7 +94,7 @@ final class FeedingHUD: UIView {
       selected = page.index
       symbol = "pawprint.fill"
       if page.mode == .pick {
-        caption.text = cartridgeText(0x085e_9e43, until: 0xad).replacingOccurrences(
+        caption.text = cartridgeText(emeraldAddress(0x085e_9e43), until: 0xad).replacingOccurrences(
           of: "POKéMON", with: "Pokémon")
       }
     case .confirm(let choice):

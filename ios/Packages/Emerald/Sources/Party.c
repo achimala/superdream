@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "Game.h"
 #include "PartyName.h"
@@ -79,42 +80,42 @@ enum {
 };
 
 static bool dayCareRoster(const GameReadPort *c) {
-  if (word(c, menu + 4) != returnScript || byte(c, menu + 12) != 6)
+  if (word(c, menu + 4) != emeraldAddress(returnScript) || byte(c, menu + 12) != 6)
     return false;
   unsigned save = word(c, 0x03005d8c);
   return ram(save, 0x4000) && half(c, save + 4) == 0x16;
 }
 
 static bool giftBag(const GameReadPort *c) {
-  return word(c, callback) == 0x081aad5d && word(c, bag + 4) == 0x081b41f1 &&
+  return word(c, callback) == emeraldAddress(0x081aad5d) && word(c, bag + 4) == emeraldAddress(0x081b41f1) &&
          byte(c, bag + 8) == 2;
 }
 
 // These loaders free the old windows before constructing the next list.
 // Keep the previous artwork with input disabled, never read a freed list.
 static bool giftLoading(const GameReadPort *c, unsigned cb) {
-  if (cb == 0x081b41c5)
-    return word(c, menu + 4) == field && word(c, task) == fade;
-  if (cb != 0x081aad8d && cb != 0x081b41f1 && cb != 0x081b01e1)
+  if (cb == emeraldAddress(0x081b41c5))
+    return word(c, menu + 4) == emeraldAddress(field) && word(c, task) == emeraldAddress(fade);
+  if (cb != emeraldAddress(0x081aad8d) && cb != emeraldAddress(0x081b41f1) && cb != emeraldAddress(0x081b01e1))
     return false;
-  return word(c, bag + 4) == 0x081b41f1 && byte(c, bag + 8) == 2 &&
-         word(c, menu + 4) == field && !byte(c, menu + 12);
+  return word(c, bag + 4) == emeraldAddress(0x081b41f1) && byte(c, bag + 8) == 2 &&
+         word(c, menu + 4) == emeraldAddress(field) && !byte(c, menu + 12);
 }
 
 static unsigned letter(const GameReadPort *c) {
-  if (word(c, callback) != 0x08121c65)
+  if (word(c, callback) != emeraldAddress(0x08121c65))
     return 0;
   unsigned p = word(c, 0x0203a134);
-  return ram(p, 0x22c) && word(c, p + 0x20c) == 0x081b4ae1 ? p : 0;
+  return ram(p, 0x22c) && word(c, p + 0x20c) == emeraldAddress(0x081b4ae1) ? p : 0;
 }
 
 static bool fromBag(const GameReadPort *c) {
   // Give and Use share their return callback with the move teaching UI.
   // The latter owns TM/HM compatibility and all move replacement prompts.
   unsigned mode = byte(c, menu + 15), id = half(c, bag + 40);
-  if (word(c, bag + 4) != field || byte(c, bag + 8) || !id || id >= 377 ||
+  if (word(c, bag + 4) != emeraldAddress(field) || byte(c, bag + 8) || !id || id >= 377 ||
       byte(c, bag + 9) >= 5 ||
-      byte(c, items + 44 * id + 26) != 1 + byte(c, bag + 9))
+      byte(c, emeraldAddress(items) + 44 * id + 26) != 1 + byte(c, bag + 9))
     return false;
   if (mode == 5)
     return half(c, menu + 16) == id;
@@ -124,13 +125,13 @@ static bool fromBag(const GameReadPort *c) {
 // Field PP restoratives use a different Bag handler from HP medicine.
 // At openUse the previous Party menu fields may still be stale.
 static bool openingPPItem(const GameReadPort *c, unsigned cb) {
-  if ((cb != openUse && cb != loadParty) || c->crc32 != 0x1f1c08fb ||
-      word(c, bag + 4) != field || byte(c, bag + 8) || byte(c, bag + 9))
+  if ((cb != emeraldAddress(openUse) && cb != emeraldAddress(loadParty)) || c->crc32 != emeraldCRC() ||
+      word(c, bag + 4) != emeraldAddress(field) || byte(c, bag + 8) || byte(c, bag + 9))
     return false;
   unsigned id = half(c, bag + 40);
-  if (!id || id >= 377 || word(c, items + 44 * id + 28) != 0x080fdef5)
+  if (!id || id >= 377 || word(c, emeraldAddress(items) + 44 * id + 28) != emeraldAddress(0x080fdef5))
     return false;
-  return cb == openUse || (word(c, menu + 4) == returnBag &&
+  return cb == emeraldAddress(openUse) || (word(c, menu + 4) == emeraldAddress(returnBag) &&
                            !byte(c, menu + 12) && byte(c, menu + 15) == 3);
 }
 
@@ -139,11 +140,11 @@ static bool openingPPItem(const GameReadPort *c, unsigned cb) {
 // rebuilds. Follow the one pending player command, not stale menu pointers.
 enum Picker { noPicker, openingPicker, livePicker, closingPicker };
 static enum Picker battlePicker(const GameReadPort *c, unsigned cb) {
-  bool loadingSummary = cb == openSummary || cb == loadSummary;
-  bool fromSummary = cb == returnSummary;
-  if (!loadingSummary && !fromSummary && cb != battleScreen &&
-      cb != loadParty && cb != partyScreen && cb != returnBattle &&
-      cb != 0x080a92f9 && cb != 0x080a933d)
+  bool loadingSummary = cb == emeraldAddress(openSummary) || cb == emeraldAddress(loadSummary);
+  bool fromSummary = cb == emeraldAddress(returnSummary);
+  if (!loadingSummary && !fromSummary && cb != emeraldAddress(battleScreen) &&
+      cb != emeraldAddress(loadParty) && cb != emeraldAddress(partyScreen) && cb != emeraldAddress(returnBattle) &&
+      cb != emeraldAddress(0x080a92f9) && cb != emeraldAddress(0x080a933d))
     return noPicker;
   unsigned flags = word(c, 0x02022fec), mask = word(c, 0x02024068);
   bool hill = flags == BattleHillPair || flags == BattleHillSingle;
@@ -157,27 +158,27 @@ static enum Picker battlePicker(const GameReadPort *c, unsigned cb) {
       (flags == TowerPartyBattle && towerSwitchRequest(c));
   // Partner summaries retain their interleaved roster in PartySummary.
   // Other summaries restore the selected row of the ordinary battle list.
-  if (fromSummary && (mixed || word(c, task) != 0x081c0485))
+  if (fromSummary && (mixed || word(c, task) != emeraldAddress(0x081c0485)))
     return noPicker;
   if (flags == BattleArenaSingle) {
     // Arena and Fallarbor allow inspecting the team, never changing
     // its order. Match the active room, trainer and its facility data.
     unsigned save = word(c, 0x03005d8c);
-    if (!ram(save, 6) || c->crc32 != 0x1f1c08fb ||
+    if (!ram(save, 6) || c->crc32 != emeraldCRC() ||
         !battleArenaRoster(flags, half(c, save + 4), half(c, 0x02038bca),
                            byte(c, partyCount)) ||
         byte(c, 0x02023065) != 2)
       return noPicker;
     bool tent = half(c, save + 4) == FallarborRing;
-    if (word(c, 0x0203bc88) != (tent ? FallarborTrainers : 0x085d5acc) ||
-        word(c, 0x0203bc8c) != (tent ? FallarborPool : 0x085d97bc))
+    if (word(c, 0x0203bc88) != (tent ? emeraldAddress(FallarborTrainers) : emeraldAddress(0x085d5acc)) ||
+        word(c, 0x0203bc8c) != (tent ? emeraldAddress(FallarborPool) : emeraldAddress(0x085d97bc)))
       return noPicker;
   } else if (challengeDouble(flags) || flags == SlateportTentSingle ||
              flags == BattleDomeSingle || flags == BattleTowerSingle ||
              flags == PikePair || flags == PikeWild || pyramidBattle(flags) ||
              palaceBattle(flags)) {
     unsigned save = word(c, 0x03005d8c);
-    if (!ram(save, 6) || (palaceBattle(flags) && c->crc32 != 0x1f1c08fb))
+    if (!ram(save, 6) || (palaceBattle(flags) && c->crc32 != emeraldCRC()))
       return noPicker;
     unsigned origin = half(c, save + 4), trainer = half(c, 0x02038bca);
     unsigned size = byte(c, partyCount);
@@ -201,17 +202,17 @@ static enum Picker battlePicker(const GameReadPort *c, unsigned cb) {
   // A trapping ability also packs the source battler into the high nibble.
   if (byte(c, packet) != BattleChooseParty || reason > 4)
     return noPicker;
-  if (cb == battleScreen && controller == 0x080597cd)
+  if (cb == emeraldAddress(battleScreen) && controller == emeraldAddress(0x080597cd))
     return openingPicker;
-  if (controller != 0x08059829 || word(c, menu + 4) != returnBattle ||
+  if (controller != emeraldAddress(0x08059829) || word(c, menu + 4) != emeraldAddress(returnBattle) ||
       byte(c, menu + 12) != (mixed  ? 0x21
                              : pair ? 0x11
                                     : 1) ||
       byte(c, menu + 15) != reason)
     return noPicker;
-  if (cb == partyScreen)
+  if (cb == emeraldAddress(partyScreen))
     return livePicker;
-  return cb == loadParty || fromSummary ? openingPicker : closingPicker;
+  return cb == emeraldAddress(loadParty) || fromSummary ? openingPicker : closingPicker;
 }
 
 enum {
@@ -226,9 +227,9 @@ enum {
 // the day care. Only this script's menu allows Take / Toss / Cancel.
 static bool pyramidHeld(const GameReadPort *c) {
   unsigned save = word(c, 0x03005d8c);
-  return word(c, menu + 4) == returnScript && byte(c, menu + 12) == 12 &&
-         byte(c, menu + 15) == 0 && word(c, menu + 8) == 0x081b879d &&
-         word(c, 0x03000e48) == 0x08250e54 && byte(c, 0x03000f2c) &&
+  return word(c, menu + 4) == emeraldAddress(returnScript) && byte(c, menu + 12) == 12 &&
+         byte(c, menu + 15) == 0 && word(c, menu + 8) == emeraldAddress(0x081b879d) &&
+         word(c, 0x03000e48) == emeraldAddress(0x08250e54) && byte(c, 0x03000f2c) &&
          ram(save, 6) && half(c, save + 4) == 0x191a;
 }
 
@@ -237,33 +238,33 @@ static bool pyramidHeld(const GameReadPort *c) {
 static bool fieldRoster(const GameReadPort *c) {
   if (byte(c, menu + 15) || !byte(c, 0x03000f2c))
     return false;
-  if (word(c, menu + 4) == field)
-    return !byte(c, menu + 12) && word(c, startAction) == startParty;
-  return dayCareRoster(c) && word(c, 0x03000e48) == 0x08291d84;
+  if (word(c, menu + 4) == emeraldAddress(field))
+    return !byte(c, menu + 12) && word(c, startAction) == emeraldAddress(startParty);
+  return dayCareRoster(c) && word(c, 0x03000e48) == emeraldAddress(0x08291d84);
 }
 
 static enum Picker fieldRosterPhase(const GameReadPort *c, unsigned cb) {
-  if (cb != loadParty && cb != openSummary && cb != loadSummary &&
-      cb != returnSummary)
+  if (cb != emeraldAddress(loadParty) && cb != emeraldAddress(openSummary) && cb != emeraldAddress(loadSummary) &&
+      cb != emeraldAddress(returnSummary))
     return noPicker;
   if (!fieldRoster(c))
     return noPicker;
-  if (cb == loadParty && dayCareRoster(c)) {
+  if (cb == emeraldAddress(loadParty) && dayCareRoster(c)) {
     unsigned p = word(c, menu);
-    if (ram(p, 24) && (word(c, p) == handleRoster || word(c, p) == reopen))
+    if (ram(p, 24) && (word(c, p) == emeraldAddress(handleRoster) || word(c, p) == emeraldAddress(reopen)))
       return openingPicker;
   }
   // Party has freed its windows. Keep only the outgoing roster until
   // Summary has its own page. Never dereference the old Party pointer.
-  if (cb == openSummary && word(c, task) == fade)
+  if (cb == emeraldAddress(openSummary) && word(c, task) == emeraldAddress(fade))
     return closingPicker;
-  if (cb == loadSummary) {
+  if (cb == emeraldAddress(loadSummary)) {
     unsigned p = word(c, 0x0203cf1c);
     if (ram(p, 0x40c0) && word(c, p) == partyBase &&
-        word(c, p + 4) == returnSummary && !byte(c, p + 0x40bc))
+        word(c, p + 4) == emeraldAddress(returnSummary) && !byte(c, p + 0x40bc))
       return closingPicker;
   }
-  if (cb == returnSummary && word(c, task) == 0x081c0485)
+  if (cb == emeraldAddress(returnSummary) && word(c, task) == emeraldAddress(0x081c0485))
     return openingPicker;
   return noPicker;
 }
@@ -274,7 +275,7 @@ bool dayCareChoosing(void) {
   if (!c || !dayCareRoster(c))
     return false;
   unsigned cb = word(c, callback);
-  return cb == partyScreen || fieldRosterPhase(c, cb) != noPicker;
+  return cb == emeraldAddress(partyScreen) || fieldRosterPhase(c, cb) != noPicker;
 }
 
 // Start hands off before the icon sprites exist. Show the same validated,
@@ -285,39 +286,39 @@ static enum Picker rosterPhase(const GameReadPort *c, unsigned cb) {
   enum Picker phase = fieldRosterPhase(c, cb);
   if (phase != noPicker)
     return phase;
-  if ((cb == loadParty || cb == returnScript || cb == 0x080860c9 ||
-       cb == 0x080860f5) &&
+  if ((cb == emeraldAddress(loadParty) || cb == emeraldAddress(returnScript) || cb == emeraldAddress(0x080860c9) ||
+       cb == emeraldAddress(0x080860f5)) &&
       pyramidHeld(c))
-    return cb == loadParty ? openingPicker : closingPicker;
-  if (cb != partyScreen && bagMoveTarget())
+    return cb == emeraldAddress(loadParty) ? openingPicker : closingPicker;
+  if (cb != emeraldAddress(partyScreen) && bagMoveTarget())
     return closingPicker;
   if (sizeJudgeTransition(c, cb) || nameRaterParty(c, cb))
-    return cb == loadParty ? openingPicker : closingPicker;
-  if (cb == loadParty && towerPreview(c, cb))
+    return cb == emeraldAddress(loadParty) ? openingPicker : closingPicker;
+  if (cb == emeraldAddress(loadParty) && towerPreview(c, cb))
     return openingPicker;
   if (openingPPItem(c, cb))
     return openingPicker;
-  if ((cb == openFromStart || cb == loadParty) &&
-      word(c, startAction) == startParty) {
-    if (cb == openFromStart)
+  if ((cb == emeraldAddress(openFromStart) || cb == emeraldAddress(loadParty)) &&
+      word(c, startAction) == emeraldAddress(startParty)) {
+    if (cb == emeraldAddress(openFromStart))
       return openingPicker;
-    if (word(c, menu + 4) == field && !byte(c, menu + 12) &&
+    if (word(c, menu + 4) == emeraldAddress(field) && !byte(c, menu + 12) &&
         !byte(c, menu + 15) && !giftLoading(c, cb))
       return openingPicker;
   }
   // Return from the actual field roster, never a battle switch, daycare,
   // a held-item recipient or a move performed on the map.
-  if ((cb == field || cb == 0x080860f5) && word(c, menu + 4) == field &&
-      !byte(c, menu + 12) && !byte(c, menu + 15) && rebuildingStart(c, 1, fade))
+  if ((cb == emeraldAddress(field) || cb == emeraldAddress(0x080860f5)) && word(c, menu + 4) == emeraldAddress(field) &&
+      !byte(c, menu + 12) && !byte(c, menu + 15) && rebuildingStart(c, 1, emeraldAddress(fade)))
     return closingPicker;
   // Flash reloads the dark floor before the partner's entry. Keep the
   // already selected party member visible, with input disabled, until
   // the first field frame. The return callbacks are shared with battles.
-  if ((cb == 0x080860c9 || cb == 0x080860f5) &&
-      word(c, menu + 4) == 0x080860c9 && !byte(c, menu + 12) &&
+  if ((cb == emeraldAddress(0x080860c9) || cb == emeraldAddress(0x080860f5)) &&
+      word(c, menu + 4) == emeraldAddress(0x080860c9) && !byte(c, menu + 12) &&
       byte(c, menu + 13) < byte(c, partyCount) &&
-      word(c, 0x0203ceec) == 0x08137179 && byte(c, 0x02037318 + 21) == 1 &&
-      word(c, 0x030022c0) == 0x08085e05 && !word(c, 0x03000e48)) {
+      word(c, 0x0203ceec) == emeraldAddress(0x08137179) && byte(c, 0x02037318 + 21) == 1 &&
+      word(c, 0x030022c0) == emeraldAddress(0x08085e05) && !word(c, 0x03000e48)) {
     unsigned save = word(c, 0x03005d8c);
     if (ram(save, 0x34) && byte(c, save + 0x30) >= 2 &&
         byte(c, save + 0x30) <= 7)
@@ -327,9 +328,9 @@ static enum Picker rosterPhase(const GameReadPort *c, unsigned cb) {
     return closingPicker;
   // Fly replaces the return callback before the Party fade, then frees
   // the windows. Retain only the last decoded page until Fly owns the chart.
-  if ((cb == partyScreen || cb == loadFly) && word(c, menu + 4) == loadFly &&
+  if ((cb == emeraldAddress(partyScreen) || cb == emeraldAddress(loadFly)) && word(c, menu + 4) == emeraldAddress(loadFly) &&
       !byte(c, menu + 12) &&
-      (cb == loadFly || (byte(c, task + 4) == 1 && word(c, task) == fade)))
+      (cb == emeraldAddress(loadFly) || (byte(c, task + 4) == 1 && word(c, task) == emeraldAddress(fade))))
     return closingPicker;
   return battlePicker(c, cb);
 }
@@ -348,16 +349,16 @@ PARTY_SWIFT unsigned partyTowerSlide(void) {
   const GameReadPort *c = gameReadFrame();
   if (!c || !towerPreview(c, word(c, callback)))
     return 0;
-  if (word(c, callback) == loadParty || word(c, task) == 0x081b917d)
+  if (word(c, callback) == emeraldAddress(loadParty) || word(c, task) == emeraldAddress(0x081b917d))
     return 256;
-  return word(c, task) == TowerSlide ? half(c, task + 8) : 0;
+  return word(c, task) == emeraldAddress(TowerSlide) ? half(c, task + 8) : 0;
 }
 
 PARTY_SWIFT unsigned partyPartnerRows(char name[32]) {
   const GameReadPort *c = gameReadFrame();
   name[0] = 0;
   if (c && towerLineup(c)) {
-    unsigned record = TowerPartyPool + 52 * half(c, TowerPartyPartner);
+    unsigned record = emeraldAddress(TowerPartyPool) + 52 * half(c, TowerPartyPartner);
     if (!menuText(c, record + 4, 8, name, 32))
       strcpy(name, "PARTNER");
     return TowerPartnerRows;
@@ -376,23 +377,23 @@ bool partyMenuVisible(void) {
   unsigned cb = word(c, callback);
   if (towerPreview(c, cb))
     return true;
-  if (cb != partyScreen)
+  if (cb != emeraldAddress(partyScreen))
     return giftBag(c) || giftLoading(c, cb) || letter(c) ||
            rosterPhase(c, cb) != noPicker;
   unsigned dest = word(c, menu + 4), kind = byte(c, menu + 12);
-  if (dest == field || dayCareChoosing())
+  if (dest == emeraldAddress(field) || dayCareChoosing())
     return true;
   // The Name Rater and NPC trades ask a script for exactly one slot.
   // This callback also serves Day Care, which has a separate STORE menu.
-  if (dest == returnScript)
+  if (dest == emeraldAddress(returnScript))
     return (kind == 3 && byte(c, menu + 15) == 11 && byte(c, 0x03000f2c)) ||
            pyramidHeld(c);
-  if (dest == returnBag)
+  if (dest == emeraldAddress(returnBag))
     return (!kind && fromBag(c)) || bagMoveTarget();
-  if (dest == loadFly)
+  if (dest == emeraldAddress(loadFly))
     return rosterPhase(c, cb) == closingPicker;
-  if (dest == 0x080860c9)
-    return !kind && word(c, task) == fade; // field move
+  if (dest == emeraldAddress(0x080860c9))
+    return !kind && word(c, task) == emeraldAddress(fade); // field move
   // Leave PC recipients, Wally and link battle selections to their owners.
   unsigned flags = word(c, 0x02022fec);
   if (challengeDouble(flags) || flags == SlateportTentSingle ||
@@ -402,15 +403,15 @@ bool partyMenuVisible(void) {
       flags == BattleHillPair || flags == TowerPartyBattle ||
       flags == PikeWild || pyramidBattle(flags) || palaceBattle(flags))
     return battlePicker(c, cb) == livePicker;
-  return dest == returnBattle &&
+  return dest == emeraldAddress(returnBattle) &&
          ((kind == 1 && battlePlainSingle(flags)) ||
           (kind == 0x11 &&
            (flags == BattleTrainerDouble || flags == BattleTwoTrainers)));
 }
 
 static bool itemName(const GameReadPort *c, unsigned id, char *name) {
-  return id && id < 377 && half(c, items + 44 * id + 14) == id &&
-         menuText(c, items + 44 * id, 14, name, 48);
+  return id && id < 377 && half(c, emeraldAddress(items) + 44 * id + 14) == id &&
+         menuText(c, emeraldAddress(items) + 44 * id, 14, name, 48);
 }
 
 // Follow window 6 only as far as its live glyph pointer. A page break
@@ -434,8 +435,8 @@ static int message(const GameReadPort *c, bool yesNo, bool bagAlert,
         0x085e9a08, 0x085e9a69, 0x085e9cb7};
     start = 0;
     for (unsigned i = 0; i < sizeof(fixed) / sizeof(*fixed); ++i)
-      if (end > fixed[i] && end <= fixed[i] + 96)
-        start = fixed[i];
+      if (end > emeraldAddress(fixed[i]) && end <= emeraldAddress(fixed[i]) + 96)
+        start = emeraldAddress(fixed[i]);
     if (!start || bagAlert)
       return hidden;
   }
@@ -520,7 +521,7 @@ static int letterRead(const GameReadPort *c, unsigned p, char *out,
   if (!ram(save, 0x2e20) || mail < save + 0x2be0 ||
       mail >= save + 0x2be0 + 6 * 36 || (mail - save - 0x2be0) % 36 ||
       style >= 12 || half(c, mail + 32) != 121 + style ||
-      byte(c, p + 0x218) != 1 || layout != 0x0859f458 + style * 12 ||
+      byte(c, p + 0x218) != 1 || layout != emeraldAddress(0x0859f458) + style * 12 ||
       !pcText(c, p + 0x200, 12, sender, 48, Expanded))
     return hidden;
   unsigned lines = byte(c, layout);
@@ -561,24 +562,24 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
                             .selected = -1,
                             .cursor = -1,
                             .departing =
-                                cb == partyScreen && word(c, task) == fade};
-    return cb == loadParty ? arriving : browsing;
+                                cb == emeraldAddress(partyScreen) && word(c, task) == emeraldAddress(fade)};
+    return cb == emeraldAddress(loadParty) ? arriving : browsing;
   }
   enum Picker picker = rosterPhase(c, cb);
   if (picker == openingPicker) {
     unsigned count = tower ? 4 : byte(c, partyCount),
-             slot = cb == loadParty || cb == returnSummary ? byte(c, menu + 13)
+             slot = cb == emeraldAddress(loadParty) || cb == emeraldAddress(returnSummary) ? byte(c, menu + 13)
                                                            : 0;
     // Summary has published the last inspected slot, but the old
     // Party cursor still points at the member Summary opened with.
-    if (cb == returnSummary && fieldRoster(c))
+    if (cb == emeraldAddress(returnSummary) && fieldRoster(c))
       slot = byte(c, lastViewed);
     if (tower)
       slot = towerPartyRow(slot);
     if (!count || count > BattleSlots || slot >= count)
       return hidden;
     if (openingPPItem(c, cb) && (!itemName(c, half(c, bag + 40), item) ||
-                                 !menuText(c, 0x085e9e79, 64, prompt, 256)))
+                                 !menuText(c, emeraldAddress(0x085e9e79), 64, prompt, 256)))
       return hidden;
     *out = (PartyMenuState){.count = count, .selected = slot, .cursor = slot};
     return arriving;
@@ -590,40 +591,40 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
   unsigned mail = letter(c);
   if (mail) {
     *out = (PartyMenuState){.ready = canPress(c) &&
-                                     word(c, mail + 0x210) == 0x08121cc1};
+                                     word(c, mail + 0x210) == emeraldAddress(0x08121cc1)};
     return letterRead(c, mail, prompt, item);
   }
-  if (cb != partyScreen || !byte(c, task + 4))
+  if (cb != emeraldAddress(partyScreen) || !byte(c, task + 4))
     return hidden;
   unsigned p = word(c, menu);
   if (!ram(p, 24))
     return hidden;
   unsigned owner = word(c, p), fn = word(c, task), dest = word(c, menu + 4);
-  bool fieldMenu = dest == field && byte(c, menu + 12) == 0;
-  bool pyramid = dest == returnScript && pyramidHeld(c);
-  if (owner != handleRoster && owner != reopen &&
-      !(fieldMenu && (owner == give || owner == replace)))
+  bool fieldMenu = dest == emeraldAddress(field) && byte(c, menu + 12) == 0;
+  bool pyramid = dest == emeraldAddress(returnScript) && pyramidHeld(c);
+  if (owner != emeraldAddress(handleRoster) && owner != emeraldAddress(reopen) &&
+      !(fieldMenu && (owner == emeraldAddress(give) || owner == emeraldAddress(replace))))
     return hidden;
   int count = tower ? 4 : byte(c, partyCount), slot = byte(c, menu + 13);
   if (tower)
     slot = towerPartyRow(slot);
   if (count < 1 || count > 6 || (slot >= count && slot != 7))
     return hidden;
-  if (fieldMenu && owner == handleRoster &&
-      (byte(c, menu + 15) == 10 || fn == recoveryReceipt))
+  if (fieldMenu && owner == emeraldAddress(handleRoster) &&
+      (byte(c, menu + 15) == 10 || fn == emeraldAddress(recoveryReceipt)))
     return recoveryPanel(c, out, count, slot, fn, prompt);
   // Match the full action byte. Script selection (11) also has bit 3 set.
   bool switching = byte(c, menu + 15) == 8;
   int cursor = switching ? byte(c, menu + 14) : slot;
   if ((cursor >= count && cursor != 7) || (switching && slot >= count))
     return hidden;
-  bool swapping = fn == swapSlots || fn == finishSwap;
+  bool swapping = fn == emeraldAddress(swapSlots) || fn == emeraldAddress(finishSwap);
   int n = 0, mode = browsing;
-  if ((dest == returnBag || fn == 0x081b43a9 || fn == 0x081b43dd) &&
+  if ((dest == emeraldAddress(returnBag) || fn == emeraldAddress(0x081b43a9) || fn == emeraldAddress(0x081b43dd)) &&
       !itemName(c, half(c, bag + 40), item))
     return hidden;
-  if (fn == handleActions) {
-    if (slot >= count || dest == returnBag)
+  if (fn == emeraldAddress(handleActions)) {
+    if (slot >= count || dest == emeraldAddress(returnBag))
       return hidden;
     n = byte(c, p + 23);
     cursor = byte(c, selection + 2);
@@ -650,16 +651,16 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
           !(id == 14 && dayCareChoosing()) &&
           !(fieldMenu && ((id >= 6 && id <= 8) || (id >= 19 && id <= 32))))
         return hidden;
-      unsigned name = word(c, actionTable + 8 * id);
+      unsigned name = word(c, emeraldAddress(actionTable) + 8 * id);
       if (name < 0x08000000 || name > 0x08ffffe0 ||
           !menuText(c, name, 24, labels + 72 * i, 72))
         return hidden;
       actions[i] = id;
     }
-  } else if (pyramid && fn != handleRoster && fn != fade) {
+  } else if (pyramid && fn != emeraldAddress(handleRoster) && fn != emeraldAddress(fade)) {
     if (slot >= count)
       return hidden;
-    switch (fn) {
+    switch (emeraldKey(fn)) {
     case switchMessage:
       mode = changing;
       break;
@@ -675,7 +676,7 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
     default:
       return hidden;
     }
-  } else if (picker == livePicker && fn == switchMessage) {
+  } else if (picker == livePicker && fn == emeraldAddress(switchMessage)) {
     if (slot >= count)
       return hidden;
     // In battle this task runs the entire refusal, including the A/B
@@ -683,13 +684,13 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
     mode = message(c, false, false, prompt);
     if (mode == printing && !prompt[0])
       mode = changing;
-  } else if (fn == reopen && owner == reopen &&
+  } else if (fn == emeraldAddress(reopen) && owner == emeraldAddress(reopen) &&
              (picker == livePicker || dayCareChoosing())) {
     mode = arriving; // returning from Summary
-  } else if (fn != handleRoster && !swapping && fn != fade) {
-    if (slot >= count || (!fieldMenu && dest != returnBag))
+  } else if (fn != emeraldAddress(handleRoster) && !swapping && fn != emeraldAddress(fade)) {
+    if (slot >= count || (!fieldMenu && dest != emeraldAddress(returnBag)))
       return hidden;
-    switch (fn) {
+    switch (emeraldKey(fn)) {
     case give:
     case replace:
     case reopen:
@@ -697,7 +698,7 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
       mode = changing;
       break;
     case 0x081b6ab5: // Single-move PP item
-      if (dest != returnBag || byte(c, menu + 15) != 3)
+      if (dest != emeraldAddress(returnBag) || byte(c, menu + 15) != 3)
         return hidden;
       if (byte(c, p + 12) == 255 && byte(c, p + 13) == 255) {
         // The windows are retired one frame before the receipt task takes
@@ -714,7 +715,7 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
       break;
     case 0x081b1e61:
     case 0x081b672d: // applying HP recovery
-      if (dest != returnBag || byte(c, menu + 15) != 3)
+      if (dest != emeraldAddress(returnBag) || byte(c, menu + 15) != 3)
         return hidden;
       mode = changing;
       break;
@@ -747,11 +748,11 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
   }
   // The cartridge installs its input task before the palette finishes.
   // A touch on that still-fading roster must not queue an action.
-  if ((fn == handleRoster || fn == handleActions) && mode == browsing &&
-      (byte(c, 0x02037fdb) & 128) && (owner == reopen || dayCareRoster(c)) &&
+  if ((fn == emeraldAddress(handleRoster) || fn == emeraldAddress(handleActions)) && mode == browsing &&
+      (byte(c, 0x02037fdb) & 128) && (owner == emeraldAddress(reopen) || dayCareRoster(c)) &&
       fieldRoster(c))
     mode = arriving;
-  if (mode == browsing && !swapping && fn != fade &&
+  if (mode == browsing && !swapping && fn != emeraldAddress(fade) &&
       !menuText(c, text, 96, prompt, 256))
     return hidden;
   *out = (PartyMenuState){count,
@@ -760,9 +761,9 @@ PARTY_SWIFT int partyPanelRead(PartyMenuState *out, uint8_t actions[8],
                           n,
                           switching,
                           swapping,
-                          fn == fade,
+                          fn == emeraldAddress(fade),
                           mode != changing && mode != arriving && !swapping &&
-                              fn != fade && canPress(c)};
+                              fn != emeraldAddress(fade) && canPress(c)};
   return mode;
 }
 
@@ -785,15 +786,15 @@ PARTY_SWIFT int partyGiftRead(BagMenuState *out, char labels[8 * 72],
   if (pocket >= 5 || !ram(word(c, bag), 0x834))
     return hidden;
   *out = (BagMenuState){.pocket = pocket};
-  if (fn == exitBag || fn == 0x081ab8f9 || fn == flip) {
-    out->departing = fn != flip;
-    out->changing = fn == flip;
+  if (fn == emeraldAddress(exitBag) || fn == emeraldAddress(0x081ab8f9) || fn == emeraldAddress(flip)) {
+    out->departing = fn != emeraldAddress(flip);
+    out->changing = fn == emeraldAddress(flip);
     return changing;
   }
-  if (!id || id >= 16 || (fn != choose && fn != 0x08121f3d))
+  if (!id || id >= 16 || (fn != emeraldAddress(choose) && fn != emeraldAddress(0x08121f3d)))
     return hidden;
-  if (fn == 0x08121f3d) {
-    if (word(c, 0x0300117c) != 0x081ad351 || half(c, task + 28) != 6)
+  if (fn == emeraldAddress(0x08121f3d)) {
+    if (word(c, 0x0300117c) != emeraldAddress(0x081ad351) || half(c, task + 28) != 6)
       return hidden;
     // The printer task survives for several frames while its window is
     // torn down and the shared text buffer is reused for quantities.
@@ -801,10 +802,10 @@ PARTY_SWIFT int partyGiftRead(BagMenuState *out, char labels[8 * 72],
       return changing;
   }
   unsigned listTask = task + 40 * id, data = listTask + 8;
-  if (word(c, listTask) != 0x081ae459)
+  if (word(c, listTask) != emeraldAddress(0x081ae459))
     return hidden;
   if (!byte(c, listTask + 4)) {
-    out->changing = fn == choose;
+    out->changing = fn == emeraldAddress(choose);
     return changing;
   }
   unsigned count = half(c, data + 12), visible = half(c, data + 14);
@@ -829,8 +830,8 @@ PARTY_SWIFT int partyGiftRead(BagMenuState *out, char labels[8 * 72],
     unsigned item = close ? 0 : half(c, base + 4 * index);
     unsigned qty = close ? 0 : half(c, base + 4 * index + 2) ^ mask;
     if (!close &&
-        (!item || item >= 377 || half(c, items + 44 * item + 14) != item ||
-         byte(c, items + 44 * item + 26) != pocket + 1 || !qty ||
+        (!item || item >= 377 || half(c, emeraldAddress(items) + 44 * item + 14) != item ||
+         byte(c, emeraldAddress(items) + 44 * item + 26) != pocket + 1 || !qty ||
          qty > (pocket == 3 ? 999 : 99)))
       return hidden;
     bool hm = item >= 339 && item <= 346;
@@ -844,13 +845,13 @@ PARTY_SWIFT int partyGiftRead(BagMenuState *out, char labels[8 * 72],
     } else if (!menuText(c, name, 24, title, 72))
       return hidden;
     stock[i] = hm || pocket == 4 ? 0 : qty;
-    if (i != cursor || fn != choose)
+    if (i != cursor || fn != emeraldAddress(choose))
       continue;
     if (close) {
       if (!menuText(c, text, 64, detail, 256))
         return hidden;
     } else {
-      unsigned desc = word(c, items + 44 * item + 20);
+      unsigned desc = word(c, emeraldAddress(items) + 44 * item + 20);
       if (desc < 0x08000000 || desc > 0x08ffff80 ||
           !menuText(c, desc, 128, detail, 256))
         return hidden;
@@ -862,14 +863,14 @@ PARTY_SWIFT int partyGiftRead(BagMenuState *out, char labels[8 * 72],
                         .visible = visible,
                         .cursor = first + cursor,
                         .ready = canPress(c)};
-  if (fn == choose)
+  if (fn == emeraldAddress(choose))
     return browsing;
   return message(c, false, true, detail);
 }
 
 PARTY_SWIFT int partyGiftIcon(uint32_t pixels[1024]) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !pixels || !giftBag(c) || word(c, task) != choose)
+  if (!c || !pixels || !giftBag(c) || word(c, task) != emeraldAddress(choose))
     return 0;
   unsigned info = word(c, bag);
   if (!ram(info, 0x834))
@@ -892,7 +893,7 @@ static unsigned partySlot(const GameReadPort *c, unsigned row) {
 }
 
 static unsigned memberRecord(const GameReadPort *c, unsigned row) {
-  if (word(c, callback) == battleScreen) {
+  if (word(c, callback) == emeraldAddress(battleScreen)) {
     unsigned id = word(c, 0x02024068) == 1 ? 0 : 2;
     unsigned order = byte(c, 0x02023064 + 512 * id + 4 + row / 2);
     row = row & 1 ? order & 15 : order >> 4;
@@ -910,7 +911,7 @@ PARTY_SWIFT int partyHeldName(int row, char name[48]) {
   if (row >= 6)
     return 0;
   unsigned cb = word(c, callback);
-  if (cb != partyScreen && rosterPhase(c, cb) != openingPicker)
+  if (cb != emeraldAddress(partyScreen) && rosterPhase(c, cb) != openingPicker)
     return 0;
   unsigned mon = memberRecord(c, row);
   int id = mon ? growthData(c, mon, NULL) : 0;
@@ -940,14 +941,14 @@ bool partyEntryRead(int row, PartyEntry *out, char nickname[32]) {
     return false;
   unsigned cb = word(c, callback), icon = 0, held = 0;
   int item;
-  if (cb == partyScreen) {
+  if (cb == emeraldAddress(partyScreen)) {
     unsigned sprite = spriteAt(c, row, 9);
     if (!sprite)
       return false;
     // The menu's sprite is authoritative once loaded, including forms.
     unsigned sheet = word(c, sprite + 12);
     for (unsigned i = 1; i < 440; i++) {
-      if (word(c, 0x0857bca8 + 4 * i) == sheet) {
+      if (word(c, emeraldAddress(0x0857bca8) + 4 * i) == sheet) {
         icon = i;
         break;
       }
@@ -997,7 +998,7 @@ bool partyIconRead(int row, uint32_t pixels[1024]) {
   if (!pixels || !partyMenuVisible())
     return false;
   const GameReadPort *c = gameReadFrame();
-  if (word(c, callback) != partyScreen)
+  if (word(c, callback) != emeraldAddress(partyScreen))
     return false;
   unsigned sprite = spriteAt(c, partySlot(c, row), 9);
   if (!sprite)
@@ -1009,7 +1010,7 @@ bool partyIconRead(int row, uint32_t pixels[1024]) {
 // decoding a BattleFrame so regular field and single battles pay no extra pass.
 bool partyBattleCommands(void) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || word(c, 0x030022c4) != 0x08038421)
+  if (!c || word(c, 0x030022c4) != emeraldAddress(0x08038421))
     return false;
   unsigned flags = word(c, 0x02022fec);
   return (flags == BattleTrainerDouble || flags == BattleTwoTrainers ||

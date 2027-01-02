@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "PowderJar.h"
 #include "BagText.h"
@@ -40,14 +41,14 @@ static const Counter counters[] = {
 
 static bool stock(const GameReadPort *g, PowderState *s, PowderRow *rows) {
   const Counter *shop = counters + s->list;
-  unsigned owner = active(g, 0x0813a4ed);
+  unsigned owner = active(g, emeraldAddress(0x0813a4ed));
   if (!owner)
-    owner = active(g, 0x0813a2dd);
+    owner = active(g, emeraldAddress(0x0813a2dd));
   if (!owner || g->half(owner + 30) != (unsigned)s->list)
     return false;
   unsigned window = windows + 12 * shop->slot;
-  bool drawing = g->word(owner) == 0x0813a2dd;
-  unsigned pending = drawing ? active(g, 0x081ae459) : 0;
+  bool drawing = g->word(owner) == emeraldAddress(0x0813a2dd);
+  unsigned pending = drawing ? active(g, emeraldAddress(0x081ae459)) : 0;
   if (drawing && !pending) {
     // Setup takes several ticks before the cartridge publishes any rows.
     s->mode = PowderMessage;
@@ -62,8 +63,8 @@ static bool stock(const GameReadPort *g, PowderState *s, PowderRow *rows) {
   // The task writes its handle only after the first redraw.
   unsigned id = drawing ? (pending - tasks) / 40 : g->half(owner + 36);
   unsigned list = tasks + 40 * id;
-  if (id >= 16 || g->byte(list + 4) != 1 || g->word(list) != 0x081ae459 ||
-      g->word(list + 12) != 0x0813a46d ||
+  if (id >= 16 || g->byte(list + 4) != 1 || g->word(list) != emeraldAddress(0x081ae459) ||
+      g->word(list + 12) != emeraldAddress(0x0813a46d) ||
       g->word(list + 20) != 0x60000u + shop->count ||
       g->byte(list + 24) != shop->slot)
     return false;
@@ -77,7 +78,7 @@ static bool stock(const GameReadPort *g, PowderState *s, PowderRow *rows) {
     unsigned entry = items + 8 * index, label = g->word(entry);
     if (g->word(entry + 4) != index || label < 0x08000000 ||
         label > 0x08ffffe0 ||
-        label != g->word(0x085b2cf0 + s->list * 64 + index * 4))
+        label != g->word(emeraldAddress(0x085b2cf0) + s->list * 64 + index * 4))
       return false;
     PowderRow *r = &rows[i];
     if (index + 1 == shop->count || s->list == 2 || s->list == 8) {
@@ -105,8 +106,8 @@ static bool stock(const GameReadPort *g, PowderState *s, PowderRow *rows) {
     if (!menuText(g, split, 8, r->price, sizeof r->price))
       return false;
   }
-  if (shop->detail) {
-    unsigned detail = g->word(shop->detail + 4 * (first + row));
+  if (emeraldAddress(shop->detail)) {
+    unsigned detail = g->word(emeraldAddress(shop->detail) + 4 * (first + row));
     if (detail < 0x08000000 || detail >= 0x08ffffc0 ||
         !menuText(g, detail, 64, s->message, sizeof s->message))
       return false;
@@ -115,13 +116,13 @@ static bool stock(const GameReadPort *g, PowderState *s, PowderRow *rows) {
   s->count = shop->count;
   s->first = first;
   s->cursor = first + row;
-  s->ready = g->word(owner) == 0x0813a4ed;
+  s->ready = g->word(owner) == emeraldAddress(0x0813a4ed);
   return true;
 }
 
 static bool question(const GameReadPort *g, PowderState *s, unsigned slot) {
   bool printing = g->byte(printer + 27) == 1;
-  unsigned task = active(g, 0x080e215d);
+  unsigned task = active(g, emeraldAddress(0x080e215d));
   if (!task)
     return !printing; // answer accepted, script resumes next frame
   s->mode = PowderQuestion;
@@ -154,9 +155,9 @@ static bool counterRead(const GameReadPort *g, PowderState *s,
   const Counter *shop = counters + s->list;
   unsigned pc = g->word(script), caller = g->word(script + 4);
   bool tutor = s->list == 9 || s->list == 10;
-  bool list = pc == shop->pc || (s->list == 9 && pc == 0x08265348) ||
-              (s->list == 10 && pc == 0x08265538);
-  if (shop->detail) {
+  bool list = pc == emeraldAddress(shop->pc) || (s->list == 9 && pc == emeraldAddress(0x08265348)) ||
+              (s->list == 10 && pc == emeraldAddress(0x08265538));
+  if (emeraldAddress(shop->detail)) {
     unsigned trainer = g->word(0x03005d90);
     if (trainer < 0x02000000 || trainer > 0x02040000 - 0xeba ||
         g->word(windows + 12) != 0x06010100 || g->byte(windows + 16) != 2)
@@ -176,14 +177,14 @@ static bool counterRead(const GameReadPort *g, PowderState *s,
       return true;
     return stock(g, s, rows);
   }
-  if (!shop->detail || (printing && !active(g, 0x08098155)))
+  if (!emeraldAddress(shop->detail) || (printing && !active(g, emeraldAddress(0x08098155))))
     return false;
   unsigned step = g->byte(printer + 28);
-  s->ready = printing ? step >= 1 && step <= 3 : pc == 0x08271331;
-  if (pc == 0x08271338 || pc == 0x0827133b) {
+  s->ready = printing ? step >= 1 && step <= 3 : pc == emeraldAddress(0x08271331);
+  if (pc == emeraldAddress(0x08271338) || pc == emeraldAddress(0x0827133b)) {
     // Each prize has a separate 35-byte script. Both tutors share a
     // single question and have already set the cost variable.
-    unsigned delta = caller - shop->confirmation;
+    unsigned delta = caller - emeraldAddress(shop->confirmation);
     if (tutor) {
       if (delta)
         return false;
@@ -194,27 +195,27 @@ static bool counterRead(const GameReadPort *g, PowderState *s,
       // The script operands are unaligned on every other choice.
       s->cost = g->byte(caller + 14) | (g->byte(caller + 15) << 8);
     }
-    return pc == 0x08271338 || question(g, s, tutor ? 3 : 2);
+    return pc == emeraldAddress(0x08271338) || question(g, s, tutor ? 3 : 2);
   }
-  if (tutor && ((s->list == 9 && pc == 0x08265335) ||
-                (s->list == 10 && pc == 0x08265525)))
+  if (tutor && ((s->list == 9 && pc == emeraldAddress(0x08265335)) ||
+                (s->list == 10 && pc == emeraldAddress(0x08265525))))
     return true; // prompt before returning to the list
-  if (pc != 0x08271330 && pc != 0x08271331)
+  if (pc != emeraldAddress(0x08271330) && pc != emeraldAddress(0x08271331))
     return false;
   if (tutor)
-    return caller == 0x08265690 || caller == 0x0826569e;
+    return caller == emeraldAddress(0x08265690) || caller == emeraldAddress(0x0826569e);
   // Farewell, insufficient points, delivery, full PC, prize and full Bag.
-  return caller == 0x0825f085 || caller == 0x0825f0a2 || caller == 0x0825f10c ||
-         caller == 0x0825f125 || caller == 0x0825f155 || caller == 0x0825f16e;
+  return caller == emeraldAddress(0x0825f085) || caller == emeraldAddress(0x0825f0a2) || caller == emeraldAddress(0x0825f10c) ||
+         caller == emeraldAddress(0x0825f125) || caller == emeraldAddress(0x0825f155) || caller == emeraldAddress(0x0825f16e);
 }
 
 // The cashier waits for the field fade before it starts the recipient
 // screen. Keep only the last prompt, without controls, through setup.
 int powderTutorDim(int list) {
   const GameReadPort *g = gameReadFrame();
-  if (!g || !g->advanced || g->crc32 != 0x1f1c08fb ||
+  if (!g || !g->advanced || g->crc32 != emeraldCRC() ||
       (list != 9 && list != 10) || !g->byte(0x03000f2c) ||
-      g->word(script + 4) != 0x0826569e ||
+      g->word(script + 4) != emeraldAddress(0x0826569e) ||
       g->half(0x020375e0) != (unsigned)list)
     return -1;
   unsigned save = g->word(0x03005d8c);
@@ -223,9 +224,9 @@ int powderTutorDim(int list) {
       listAt(0x311a, g->half(0x020375f2)) != (unsigned)list)
     return -1;
   unsigned pc = g->word(script), cb = g->word(0x030022c4);
-  if (cb == 0x081b01e1 && pc == 0x082656ad && g->word(0x0203cec8) == 0x080861cd)
+  if (cb == emeraldAddress(0x081b01e1) && pc == emeraldAddress(0x082656ad) && g->word(0x0203cec8) == emeraldAddress(0x080861cd))
     return 16;
-  if (cb != 0x08085e5d || pc != 0x082656a3)
+  if (cb != emeraldAddress(0x08085e5d) || pc != emeraldAddress(0x082656a3))
     return -1;
   unsigned blend = g->half(0x02037fd8), mix = (blend >> 6) & 31;
   if (blend >> 11 != 16 || mix > 16)
@@ -249,20 +250,20 @@ static bool lounge(const GameReadPort *g, PowderState *s, PowderRow *rows) {
   s->balance = g->half(trainer + 0xeb8);
   s->mode = PowderMessage;
   bool printing = g->byte(printer + 27) == 1;
-  if (pc != 0x08261dee) {
-    bool retry = pc == 0x08261e6f && caller == 0x08261e69;
+  if (pc != emeraldAddress(0x08261dee)) {
+    bool retry = pc == emeraldAddress(0x08261e6f) && caller == emeraldAddress(0x08261e69);
     bool result =
-        (pc == 0x08261e9a || pc == 0x08261e9b) && caller == 0x08261e90;
-    bool line = (pc == 0x08271330 || pc == 0x08271331) &&
-                (caller == 0x08261e69 || caller == 0x08261e90);
+        (pc == emeraldAddress(0x08261e9a) || pc == emeraldAddress(0x08261e9b)) && caller == emeraldAddress(0x08261e90);
+    bool line = (pc == emeraldAddress(0x08271330) || pc == emeraldAddress(0x08271331)) &&
+                (caller == emeraldAddress(0x08261e69) || caller == emeraldAddress(0x08261e90));
     unsigned step = g->byte(printer + 28);
     s->ready = printing ? step >= 1 && step <= 3
-                        : pc == 0x08271331 || pc == 0x08261e9b;
-    return (retry || result || line) && (!printing || active(g, 0x08098155));
+                        : pc == emeraldAddress(0x08271331) || pc == emeraldAddress(0x08261e9b);
+    return (retry || result || line) && (!printing || active(g, emeraldAddress(0x08098155)));
   }
-  if (printing || (caller != 0x08261dcf && caller != 0x08261e69))
+  if (printing || (caller != emeraldAddress(0x08261dcf) && caller != emeraldAddress(0x08261e69)))
     return false;
-  unsigned task = active(g, 0x080e2059), widget = g->word(windows + 24);
+  unsigned task = active(g, emeraldAddress(0x080e2059)), widget = g->word(windows + 24);
   // The script can yield before publishing or just after dismissing its task.
   if (!task)
     return widget == 0xff || widget == 0x05051500;
@@ -270,9 +271,9 @@ static bool lounge(const GameReadPort *g, PowderState *s, PowderRow *rows) {
       g->word(task + 20) != 0x00570002 || g->half(0x020375f0) != 255 ||
       g->half(picker + 4) != 0x0203 || g->byte(picker + 2) >= 4)
     return false;
-  unsigned entry = 0x0858b760 + 8 * s->list;
+  unsigned entry = emeraldAddress(0x0858b760) + 8 * s->list;
   unsigned labels = g->word(entry);
-  if (labels != 0x0858b408 || g->byte(entry + 4) != 4)
+  if (labels != emeraldAddress(0x0858b408) || g->byte(entry + 4) != 4)
     return false;
   s->mode = PowderList;
   s->count = 4;
@@ -291,8 +292,8 @@ static bool lounge(const GameReadPort *g, PowderState *s, PowderRow *rows) {
 
 bool powderRead(PowderState *s, PowderRow rows[6]) {
   const GameReadPort *g = gameReadFrame();
-  if (!s || !rows || !g || !g->advanced || g->crc32 != 0x1f1c08fb ||
-      g->word(0x030022c4) != 0x08085e5d || !g->byte(0x03000f2c) ||
+  if (!s || !rows || !g || !g->advanced || g->crc32 != emeraldCRC() ||
+      g->word(0x030022c4) != emeraldAddress(0x08085e5d) || !g->byte(0x03000f2c) ||
       g->word(windows) != 0x1b0f0200 || (g->byte(0x02037fdb) & 128))
     return false;
   unsigned save = g->word(0x03005d8c);
@@ -305,7 +306,7 @@ bool powderRead(PowderState *s, PowderRow rows[6]) {
   // ItemUse at 080fdca4 shares its return callback with other items.
   // Bag use has its own printer, already handled by BagMenu.
   if (g->half(save + 0x496) == jar && g->half(0x0203ce7c) == jar &&
-      g->word(0x0300117c) == 0x080fd1f9 && active(g, 0x08121f3d)) {
+      g->word(0x0300117c) == emeraldAddress(0x080fd1f9) && active(g, emeraldAddress(0x08121f3d))) {
     s->mode = PowderRegistered;
     s->ready = printing && step == 1;
     return printing && emeraldPrinterText(s->message, sizeof s->message);
@@ -331,7 +332,7 @@ bool powderRead(PowderState *s, PowderRow rows[6]) {
   unsigned pc = g->word(script), caller = g->word(script + 4);
   if (!emeraldPrinterText(s->message, sizeof s->message))
     return false;
-  if (pc == 0x081dd3d9 && !printing) {
+  if (pc == emeraldAddress(0x081dd3d9) && !printing) {
     // The list closes one frame before waitstate resumes the script.
     if (!g->byte(0x03000e38) && g->word(windows + 24) == 0xff) {
       s->mode = PowderMessage;
@@ -339,27 +340,27 @@ bool powderRead(PowderState *s, PowderRow rows[6]) {
     }
     return stock(g, s, rows);
   }
-  if (printing && !active(g, 0x08098155))
+  if (printing && !active(g, emeraldAddress(0x08098155)))
     return false;
   s->mode = PowderMessage;
-  s->ready = printing ? step >= 1 && step <= 3 : pc == 0x08271331;
-  switch (pc) {
+  s->ready = printing ? step >= 1 && step <= 3 : pc == emeraldAddress(0x08271331);
+  switch (emeraldKey(pc)) {
   case 0x081dd3d0:
     return true; // exchange prompt
   case 0x08271b9b:
-    return caller == 0x081dd58b; // receipt fanfare
+    return caller == emeraldAddress(0x081dd58b); // receipt fanfare
   case 0x08271330:
   case 0x08271331:
-    return caller == 0x081dd552 || caller == 0x081dd58b ||
-           caller == 0x081dd5bc || caller == 0x081dd5c9 || caller == 0x081dd5d6;
+    return caller == emeraldAddress(0x081dd552) || caller == emeraldAddress(0x081dd58b) ||
+           caller == emeraldAddress(0x081dd5bc) || caller == emeraldAddress(0x081dd5c9) || caller == emeraldAddress(0x081dd5d6);
   case 0x08271338:
   case 0x0827133b:
-    if (caller != 0x081dd55f && caller != 0x081dd5a9)
+    if (caller != emeraldAddress(0x081dd55f) && caller != emeraldAddress(0x081dd5a9))
       return false;
     // Each option script sets VAR_0x8009 before the confirmation.
-    if (caller == 0x081dd55f)
+    if (caller == emeraldAddress(0x081dd55f))
       s->cost = g->half(0x020375ea);
-    if (pc == 0x08271338)
+    if (pc == emeraldAddress(0x08271338))
       return true;
     return question(g, s, 2);
   default:

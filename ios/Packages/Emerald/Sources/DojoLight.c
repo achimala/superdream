@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald, BPEE revision 0. Follow the field's own Flash command.
 // Battle results, trainer IDs and the badge flag all change at different times.
 #include "GameRead.h"
@@ -15,7 +16,7 @@ enum {
 static unsigned darkHeader(const GameReadPort *c, unsigned map) {
     unsigned number = map >> 8;
     if (!c || (map & 255) != 24 || number >= 108) return 0;
-    unsigned header = c->word(dungeonHeaders + 4 * number);
+    unsigned header = c->word(emeraldAddress(dungeonHeaders) + 4 * number);
     if ((header & 3) || header < 0x08000000 || header > 0x09000000 - 28) return 0;
     return c->byte(header + 21) == 1 ? header : 0;
 }
@@ -26,7 +27,7 @@ bool dojoLightRequired(int map) {
 
 static bool installed(const GameReadPort *c, unsigned map, unsigned layout) {
     if (map == DojoLightMap)
-        return layout == 65 && c->word(mapHeader) == 0x08427620;
+        return layout == 65 && c->word(mapHeader) == emeraldAddress(0x08427620);
 
     unsigned header = darkHeader(c, map);
     return header && c->byte(mapHeader + 21) == 1 &&
@@ -51,18 +52,18 @@ static bool reveal(const GameReadPort *c, DojoLightState *s) {
     unsigned status = c->byte(scriptStatus);
     if (s->map == DojoLightMap) {
         // One locked frame between the return fade and resuming the trainer script.
-        if (pc == afterBattle) return status == 0;
+        if (pc == emeraldAddress(afterBattle)) return status == 0;
         // Seven branches, 11 bytes apart. The operand also handles skipped students.
-        if (pc < firstReveal || pc > lastReveal || (pc - firstReveal) % 11) return false;
+        if (pc < emeraldAddress(firstReveal) || pc > emeraldAddress(lastReveal) || (pc - emeraldAddress(firstReveal)) % 11) return false;
     } else {
         // The party menu and field-move cut-in retain their own presentation.
         // HM05 then runs setflashradius 1, never the Gym's full-room reveal.
-        if (pc != useFlash + 2) return false;
+        if (pc != emeraldAddress(useFlash) + 2) return false;
     }
     if (c->byte(pc - 2) != 0x9a) return false;
     unsigned next = c->byte(pc - 1);
     if (next >= (unsigned)s->level || (s->map != DojoLightMap && next != 1)) return false;
-    unsigned end = c->half(radiusTable + next * 2);
+    unsigned end = c->half(emeraldAddress(radiusTable) + next * 2);
     if (end <= s->radiusPixels || end > DojoLightClear) return false;
 
     // The task has gone away one frame before the script commits flashLevel.
@@ -72,7 +73,7 @@ static bool reveal(const GameReadPort *c, DojoLightState *s) {
     }
     if (status != 1) return false;
     for (unsigned task = tasks; task < tasks + 16 * 40; task += 40) {
-        if (c->byte(task + 4) != 1 || c->word(task) != flashTask) continue;
+        if (c->byte(task + 4) != 1 || c->word(task) != emeraldAddress(flashTask)) continue;
         unsigned phase = c->half(task + 8);
         unsigned cursor = c->half(task + 14);
         if (c->half(task + 10) != 120 || c->half(task + 12) != 80 ||
@@ -94,8 +95,8 @@ static bool reveal(const GameReadPort *c, DojoLightState *s) {
 
 bool dojoLightRead(DojoLightState *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || c->word(0x030022c4) != 0x08085e5d ||
-        c->word(0x080000ac) != 0x45455042 || c->byte(0x080000bc)) return false;
+    if (!out || !c || c->word(0x030022c4) != emeraldAddress(0x08085e5d) ||
+        c->word(0x080000ac) != emeraldCode() || c->byte(0x080000bc)) return false;
     unsigned save = c->word(0x03005d8c);
     // A warp can publish the saved map before installing the corresponding grid.
     if ((save & 3) || save < 0x02000000 || save > 0x02040000 - 0x34) return false;
@@ -103,7 +104,7 @@ bool dojoLightRead(DojoLightState *out) {
     if (!installed(c, map, c->half(save + 0x32))) return false;
     unsigned level = c->byte(save + 0x30);
     if (level > 7) return false;
-    unsigned radius = c->half(radiusTable + level * 2);
+    unsigned radius = c->half(emeraldAddress(radiusTable) + level * 2);
     if (level ? (radius < 24 || radius > 72) : radius != DojoLightClear) return false;
     DojoLightState s = { .level = (int)level, .radiusPixels = radius, .map = map };
     if (level && c->byte(0x03000f2c) == 1)

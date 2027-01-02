@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "RoadDeck.h"
 #include <string.h>
@@ -14,14 +15,14 @@ static uint16_t cell(const GameReadPort *c, int x, int z) {
 
 bool roadDeckRead(RoadDeckLevel *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || c->word(0x080000ac) != 0x45455042 ||
-        c->byte(0x080000bc) || c->word(0x030022c4) != 0x08085e5d)
+    if (!out || !c || c->word(0x080000ac) != emeraldCode() ||
+        c->byte(0x080000bc) || c->word(0x030022c4) != emeraldAddress(0x08085e5d))
         return false;
     unsigned save = c->word(0x03005d8c);
     if ((save & 3) || save < 0x02000000 || save > 0x02040000-0x1270 ||
         c->half(save+4) != RoadDeckMap || c->half(save+0x32) != 26 ||
-        c->word(0x02037318) != layout || c->word(0x0203731c) != events ||
-        c->byte(events) != RoadDeckCount-1)
+        c->word(0x02037318) != emeraldAddress(layout) || c->word(0x0203731c) != emeraldAddress(events) ||
+        c->byte(emeraldAddress(events)) != RoadDeckCount-1)
         return false;
 
     RoadDeckLevel levels[RoadDeckCount] = {0};

@@ -17,9 +17,9 @@ private struct CardPrint: Equatable {
       }.joined(separator: " ")
     }
     return [
-      label(0x085e_cfb8, capitals: [0, 2]), label(0x085e_cfcd), label(0x085e_d010),
-      label(0x085e_d085).replacingOccurrences(of: " w/", with: " with "),
-      "Contest wins with friends", label(0x085e_d0b6),
+      label(emeraldAddress(0x085e_cfb8), capitals: [0, 2]), label(emeraldAddress(0x085e_cfcd)), label(emeraldAddress(0x085e_d010)),
+      label(emeraldAddress(0x085e_d085)).replacingOccurrences(of: " w/", with: " with "),
+      "Contest wins with friends", label(emeraldAddress(0x085e_d0b6)),
     ]
   }
   let name, serial, money, time: String

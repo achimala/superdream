@@ -21,9 +21,9 @@ struct BattlePike {
       striking = port.word(0x0300_0e48) == PikeStrike && regionPhase() == RegionScript
       return
     }
-    guard events == 0x0853_cd40, port.byte(events + 2) == 9, !gameLocked() else { return }
+    guard events == emeraldAddress(0x0853_cd40), port.byte(events + 2) == 9, !gameLocked() else { return }
     let triggers = port.word(events + 12)
-    guard triggers == 0x0853_ccb0 else { return }
+    guard triggers == emeraldAddress(0x0853_ccb0) else { return }
     for i: UInt32 in 0..<3 {
       let p = triggers + i * 16
       doors.append(V2(Float(port.half(p)), Float(port.half(p + 2))))

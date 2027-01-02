@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include <stdbool.h>
 
@@ -16,7 +17,7 @@ enum {
 static inline bool verdanturfDesk(unsigned map, unsigned pc, unsigned back,
                                   unsigned mode, unsigned facility,
                                   unsigned level, unsigned limit) {
-  return map == VerdanturfLobby && pc == 0x0820191b && back == 0x080f94b9 &&
+  return map == VerdanturfLobby && pc == emeraldAddress(0x0820191b) && back == emeraldAddress(0x080f94b9) &&
          mode == 0 && facility == 2 && level == 1 && limit == 3;
 }
 

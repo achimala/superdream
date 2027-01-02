@@ -155,14 +155,10 @@ struct MoveFinish {
     let drive = 0.24 * hold + 0.58 * lower
     let base = V2(7.24, 15.52)
     poses[410] = Pose(position: base, action: SIMD4(drive, 0, 0, 0), yaw: yaw, phase: phase)
-    let a = min(11, Int(phase))
-    let joint = SIMD3<Float>(grip[a])
-    let local = joint + (SIMD3<Float>(grip[a + 1]) - joint) * (phase - Float(a))
-    let z = local.z + 0.13 * drive * smooth(local.y, 0.13, 1.34)
-    let hand = base + V2(local.x * cos(yaw) + z * sin(yaw), z * cos(yaw) - local.x * sin(yaw))
+    let (hand, height) = Encounter.palm(grip, base: base, angle: yaw, phase: phase, drive: drive)
     let close = smooth(age, 29, 49)
     poses[ball] = Pose(
-      position: hand, lift: local.y - drive * 0.045, scale: 0.79 * close,
+      position: hand, lift: height, scale: 0.79 * close,
       flash: sin(.pi * close), yaw: yaw)
   }
 

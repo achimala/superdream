@@ -5,6 +5,42 @@ extension FieldActor {
   var surfing: Bool { graphic == 2 || graphic == 92 || graphic == 111 || graphic == 112 }
 }
 
+// Some base packs use ordinary walk cycles in the two surface rider slots.
+// Keep the original ride animation for seated models and unknown layouts.
+enum SurfaceCostume {
+  private struct Scene: Decodable {
+    struct Chunk: Decodable { let poses: Int }
+    let chunks: [Chunk]
+  }
+
+  static func replacements(_ root: URL) -> [Int32: Int32] {
+    var result: [Int32: Int32] = [:]
+    let people = root.appendingPathComponent("humans")
+    for (ride, idle): (Int32, Int32) in [(2, 0), (92, 89)] {
+      let folder = people.appendingPathComponent(String(idle))
+      guard ["scene.json", "scene.bin"].allSatisfy({
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
+      }), let data = try? Data(contentsOf: people.appendingPathComponent("\(ride)/scene.json")),
+        let scene = try? JSONDecoder().decode(Scene.self, from: data),
+        !scene.chunks.isEmpty, scene.chunks.allSatisfy({ $0.poses == 13 })
+      else { continue }
+      result[ride] = idle
+    }
+    return result
+  }
+
+  static func stand(_ pose: inout Pose, graphic: Int32, contact: Float) {
+    pose.graphic = graphic
+    pose.phase = 0
+    pose.weight = 0
+    // Move the foot origin to the animated saddle after current and bank.
+    let height = contact * 0.61
+    let direction = V2(sin(pose.yaw), cos(pose.yaw))
+    pose.position += direction * (sin(pose.tilt) * height)
+    pose.lift += cos(pose.tilt) * height
+  }
+}
+
 struct SurfRide {
   static let mount: Int32 = 9720
   struct Signal {
@@ -16,9 +52,12 @@ struct SurfRide {
   }
 
   #if EMERALD_PACKAGE
+  private static let surfaceCache = GenerationValue(SurfaceCostume.replacements)
+  private static var surfaceModels: [Int32: Int32] { surfaceCache.value(at: content) }
   private static let ridersCache = GenerationValue(loadRiders)
   private static var riders: Set<Int32> { ridersCache.value(at: content) }
   #else
+  private static let surfaceModels = SurfaceCostume.replacements(content)
   private static let riders = loadRiders(content)
   #endif
   private static func loadRiders(_ root: URL) -> Set<Int32> {
@@ -325,6 +364,9 @@ struct SurfRide {
       if !deep && arrival == 26 { wake.splash(center, surface: surface, landing: true) }
     }
     current.fit(&trainer, &body)
+    if !deep, state.diveTick == 0, let idle = Self.surfaceModels[girl ? 92 : 2] {
+      SurfaceCostume.stand(&trainer, graphic: idle, contact: callingNow ? 0 : seat)
+    }
     poses[255] = trainer
     if amount > 0.001 { poses[Self.mount] = body }
     if deep {

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "BerryBlender.h"
 #include "Bag.h"
 #include "BagText.h"
@@ -30,13 +31,13 @@ static void animation(const GameReadPort *c, unsigned p, BlendFrame *f) {
     if ((c->byte(s + 62) & 5) != 1)
       continue;
     unsigned fn = c->word(s + 28);
-    if (fn == 0x0807fd09 && c->byte(p) == 12) {
+    if (fn == emeraldAddress(0x0807fd09) && c->byte(p) == 12) {
       int n = c->byte(p + 0x114);
       if (n > 0 && n <= f->count)
         f->drop = n;
-    } else if (fn == 0x08083011 && c->byte(p) == 17 && c->half(s + 52) < 3) {
+    } else if (fn == emeraldAddress(0x08083011) && c->byte(p) == 17 && c->half(s + 52) < 3) {
       f->countdown = 3 - c->half(s + 52);
-    } else if (fn == 0x080830c1 && c->byte(p) == 17) {
+    } else if (fn == emeraldAddress(0x080830c1) && c->byte(p) == 17) {
       f->countdown = 4;
     } else
       continue;
@@ -50,7 +51,7 @@ static void animation(const GameReadPort *c, unsigned p, BlendFrame *f) {
 // Match the complete name. The last occupied slot need not be this award.
 static unsigned awardColor(const GameReadPort *c, unsigned message) {
   for (unsigned color = 1; color <= 14; color++) {
-    unsigned name = c->word(0x085b262c + 4 * color);
+    unsigned name = c->word(emeraldAddress(0x085b262c) + 4 * color);
     if (name < 0x08000000 || name > 0x08ffffe0)
       continue;
     for (unsigned i = 0; i < 24; i++) {
@@ -74,13 +75,13 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
   unsigned cb = c->word(0x030022c4);
   // The Bag route survives both directions of Check Tag. Only bridge the
   // loaders. The published list and tag own their own controls and art.
-  bool loading = cb == loadBag || cb == returnBag || cb == openTag ||
-                 cb == loadTag || cb == runBag;
-  if (loading && (c->word(bag + 4) != fromBag || c->byte(bag + 8) != 5 ||
+  bool loading = cb == emeraldAddress(loadBag) || cb == emeraldAddress(returnBag) || cb == emeraldAddress(openTag) ||
+                 cb == emeraldAddress(loadTag) || cb == emeraldAddress(runBag);
+  if (loading && (c->word(bag + 4) != emeraldAddress(fromBag) || c->byte(bag + 8) != 5 ||
                   c->byte(bag + 9) != 3))
     return false;
-  if (!loading && cb != openGame && cb != intro && cb != fromBag &&
-      cb != setup && cb != play && cb != results && cb != exitGame)
+  if (!loading && cb != emeraldAddress(openGame) && cb != emeraldAddress(intro) && cb != emeraldAddress(fromBag) &&
+      cb != emeraldAddress(setup) && cb != emeraldAddress(play) && cb != emeraldAddress(results) && cb != emeraldAddress(exitGame))
     return false;
   // Both entry points pass this script variable to 0807fe54. Zero selects
   // the link game, including before any remote player has joined.
@@ -95,14 +96,14 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
   *out = (BlendFrame){.count = count, .held = c->half(0x030022ec)};
   memset(seats, 0, 4 * sizeof(*seats));
   if (loading) {
-    if (cb == runBag) {
+    if (cb == emeraldAddress(runBag)) {
       // The list task starts before the stock digits reach VRAM. Hand
       // off on the first readable row, even during the remaining fade.
       BagMenuState state;
       uint8_t actions[6];
       char name[72];
       int quantity;
-      if (c->word(0x03005e00) != 0x081abd29 || !bagMenuRead(&state, actions) ||
+      if (c->word(0x03005e00) != emeraldAddress(0x081abd29) || !bagMenuRead(&state, actions) ||
           state.ready || !state.visible ||
           bagEntryRead(state.first, name, &quantity))
         return false;
@@ -110,8 +111,8 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
     out->phase = BlendIntro;
     return menuTextUntil(c, 0x08339759, 80, out->text, sizeof(out->text), 0xfb);
   }
-  if (cb == openGame || cb == fromBag) {
-    out->phase = cb == openGame ? BlendIntro : BlendLoad;
+  if (cb == emeraldAddress(openGame) || cb == emeraldAddress(fromBag)) {
+    out->phase = cb == emeraldAddress(openGame) ? BlendIntro : BlendLoad;
     return true; // The entry callback has yet to allocate or reset the work
                  // area.
   }
@@ -121,32 +122,32 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
   unsigned step = c->byte(p), stage = c->byte(p + 0x63);
   unsigned cursor = c->word(printer);
   bool waiting = c->byte(printer + 27) && c->byte(printer + 28) == 2;
-  if (cb == intro) {
+  if (cb == emeraldAddress(intro)) {
     if (step > 6)
       return false;
     out->phase = BlendIntro;
-    unsigned page = step >= 4 && cursor > 0x08339759 && cursor <= 0x0833979b
+    unsigned page = step >= 4 && cursor > 0x08339759 && cursor <= emeraldAddress(0x0833979b)
                         ? 0x08339759
-                        : 0x0833973a;
+                        : emeraldAddress(0x0833973a);
     out->ready =
         step == 4 && waiting && (cursor == 0x08339759 || cursor == 0x0833979a);
     return menuTextUntil(c, page, 80, out->text, sizeof(out->text), 0xfb);
   }
   out->angle = c->half(p + 0x4a);
-  if (cb == setup) {
+  if (cb == emeraldAddress(setup)) {
     if (step > 21)
       return false;
     out->phase = step < 17 ? BlendLoad : BlendCount;
     if (step < 3)
       return true;
     animation(c, p, out);
-  } else if (cb == play) {
+  } else if (cb == emeraldAddress(play)) {
     if (stage || step != 21)
       return false;
     out->phase = BlendSpin;
     // Only a rising A edge scores. A second touch must allow key-up.
     out->ready = !(out->held & 1);
-  } else if (cb == results) {
+  } else if (cb == emeraldAddress(results)) {
     if (stage < 1 || stage > 12)
       return false;
     if (stage < 5 || (stage == 5 && step < 4))
@@ -169,7 +170,7 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
       out->choice = c->byte(0x0203cd92);
       if (out->ready && out->choice > 1)
         return false;
-      if (!menuText(c, 0x08339831, 64, out->text, sizeof(out->text)))
+      if (!menuText(c, emeraldAddress(0x08339831), 64, out->text, sizeof(out->text)))
         return false;
     }
   } else {
@@ -187,7 +188,7 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
   // compares the high byte against a per-corner centre from the ROM.
   // 08083210 returns hundredths of an RPM. Peak and standings are stored.
   out->speed = c->half(p + 0x4c);
-  out->rpm = (out->speed * c->word(0x08083228)) >> 16;
+  out->rpm = (out->speed * c->word(emeraldAddress(0x08083228))) >> 16;
   out->peak = c->half(p + 0x4e);
   out->frames = c->word(p + 0x104);
   // 08083140 eases the displayed fill toward the score, which can exceed 1000.
@@ -205,12 +206,12 @@ bool berryBlenderRead(BlendFrame *out, BlendSeat seats[4]) {
     a->perfect = c->half(score);
     a->good = c->half(score + 2);
     a->miss = c->half(score + 4);
-    if (cb == setup && step < 14)
+    if (cb == emeraldAddress(setup) && step < 14)
       continue;
     unsigned corner = c->half(p + 0x96 + i * 2);
     if (corner >= 4 || c->half(p + 0x8e + 2 * corner) != i)
       return false;
-    a->target = c->byte(0x083399e7 + corner);
+    a->target = c->byte(emeraldAddress(0x083399e7) + corner);
     if (out->phase == BlendRank || out->phase == BlendResults) {
       unsigned id = c->byte(p + 0x13c + i);
       if (id >= count || (used & (1u << id)))

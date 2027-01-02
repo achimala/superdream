@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "AshField.h"
 #include <string.h>
@@ -35,7 +36,7 @@ static bool entrance(unsigned top, unsigned bottom) {
 // crediting the sack). Ignore tall-grass overlays and hidden trainers' puffs.
 static bool shedding(const GameReadPort *c, unsigned x, unsigned z) {
     for (unsigned p = 0x02020630; p < 0x02020630+64*68; p += 68) {
-        if (word(c, p+28) == 0x08155461 && (byte(c, p+62) & 5) == 1 &&
+        if (word(c, p+28) == emeraldAddress(0x08155461) && (byte(c, p+62) & 5) == 1 &&
             half(c, p+46) == 2 && half(c, p+48) == x+7 && half(c, p+50) == z+7 &&
             half(c, p+52) == AshGreen) return true;
     }
@@ -69,9 +70,9 @@ static void stride(const GameReadPort *c, AshFieldState *s) {
 
 bool ashFieldRead(AshFieldState *out, uint32_t green[AshPatchCount]) {
     const GameReadPort *c = gameReadFrame();
-    if (!c || !out || !green || word(c, 0x030022c4) != 0x08085e5d ||
-        word(c, 0x080000ac) != 0x45455042 || byte(c, 0x080000bc) ||
-        word(c, 0x02037318) != 0x083fa5c4 || word(c, 0x0203731c) != 0x08529e54)
+    if (!c || !out || !green || word(c, 0x030022c4) != emeraldAddress(0x08085e5d) ||
+        word(c, 0x080000ac) != emeraldCode() || byte(c, 0x080000bc) ||
+        word(c, 0x02037318) != emeraldAddress(0x083fa5c4) || word(c, 0x0203731c) != emeraldAddress(0x08529e54))
         return false;
     unsigned save = word(c, 0x03005d8c), player = word(c, 0x03005d90);
     if ((save & 3) || save < 0x02000000 || save > 0x02040000-0x142e ||
@@ -85,7 +86,7 @@ bool ashFieldRead(AshFieldState *out, uint32_t green[AshPatchCount]) {
     uint32_t mask[AshPatchCount] = {0};
     unsigned sites = 0;
     for (unsigned j = 2; j <= 14; ++j) for (unsigned i = 19; i <= 84; ++i) {
-        if (half(c, 0x083f9624 + 2*(j*100+i)) != (0x3000 | AshCovered)) continue;
+        if (half(c, emeraldAddress(0x083f9624) + 2*(j*100+i)) != (0x3000 | AshCovered)) continue;
         ++sites;
         unsigned t = cell(c, i, j);
         if (t == (0x3000 | AshGreen)) mask[j/5*20+i/5] |= 1u << (j%5*5+i%5);

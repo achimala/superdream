@@ -13,6 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B tools/check_source.py
+      - run: node website/latest.test.mjs
   build:
     needs: source
     # The console uses iOS 27.1 layout APIs, so macos-26 and Xcode 26 can't compile it.

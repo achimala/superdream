@@ -1,7 +1,7 @@
 {
-  "license": "CC-BY-NC-4.0",
   "attribution": "Original Emerald enhancement artwork © 2026 Anshu Chimala and the contributing artists, where they hold rights.",
-  "source": "https://github.com/achimala/superdream/tree/main/assets/Emerald",
+  "license": "CC-BY-NC-4.0",
+  "notice": "Creative Commons Attribution-NonCommercial 4.0 International. https://creativecommons.org/licenses/by-nc/4.0/ • Keep credit, the source, this license link and any prior modification notices. Identify changes you make. The license includes a disclaimer of warranties. Separate permissions may be necessary. Graphics 3 replaces the human models, textures and animations using Rodin 2.5 and custom rigging and edits.",
   "scope": "Only original artwork, models, materials, textures, scene and animation data that their creators authorize for this pack. Excludes all cartridge content, underlying game IP, third-party material, trademarks and personal layers. No endorsement or rights in excluded material.",
-  "notice": "Creative Commons Attribution-NonCommercial 4.0 International. https://creativecommons.org/licenses/by-nc/4.0/ • Keep credit, the source, this license link and any prior modification notices. Identify changes you make. The license includes a disclaimer of warranties. Separate permissions may be necessary."
+  "source": "https://github.com/achimala/superdream/tree/main/assets/Emerald"
 }

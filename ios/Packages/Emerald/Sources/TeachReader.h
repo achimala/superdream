@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 // Local to LearnMove.c. The field machine sequence uses Bag's text task,
 // Party's printer and its own return address on the shared move picker.
@@ -26,8 +27,8 @@ static bool atReminder(const GameReadPort *c, unsigned pc) {
 }
 
 static bool reminderTeam(const GameReadPort *c) {
-    return word(c, partyState+4) == reminderParty && byte(c, partyState+12) == 7 &&
-           byte(c, partyState+15) == 11 && atReminder(c, 0x082013e2);
+    return word(c, partyState+4) == emeraldAddress(reminderParty) && byte(c, partyState+12) == 7 &&
+           byte(c, partyState+15) == 11 && atReminder(c, emeraldAddress(0x082013e2));
 }
 
 // One-time tutors share a script but each map object supplies its own
@@ -35,8 +36,8 @@ static bool reminderTeam(const GameReadPort *c) {
 // overwrites that variable with the chosen move slot on the return trip.
 static unsigned townOffer(const GameReadPort *c) {
   unsigned caller = word(c, 0x03000e4c), id = half(c, 0x020375f2);
-  if (caller < 0x082c7f56 || caller > 0x082c82fe ||
-      (caller - 0x082c7f56) % 0x68 || !id)
+  if (caller < emeraldAddress(0x082c7f56) || caller > emeraldAddress(0x082c82fe) ||
+      (caller - emeraldAddress(0x082c7f56)) % 0x68 || !id)
     return 0;
   unsigned events = word(c, 0x0203731c);
   if (events < 0x08000000 || events > 0x08fffff0 || (events & 3) ||
@@ -51,19 +52,19 @@ static unsigned townOffer(const GameReadPort *c) {
   unsigned index = byte(c, caller - 7);
   if (index >= 30 || byte(c, caller - 6))
     return 0;
-  return half(c, 0x0861500c + index * 2);
+  return half(c, emeraldAddress(0x0861500c) + index * 2);
 }
 
 // Both Frontier tutors leave the same script suspended while Party and
 // Summary run. The script keeps the row and desk through the rewrite, even
 // when the move slot overwrites the tutor index in the special variables.
 static unsigned tutorOffer(const GameReadPort *c) {
-  if (word(c, partyState + 4) != 0x080861cd || !byte(c, 0x03000f2c))
+  if (word(c, partyState + 4) != emeraldAddress(0x080861cd) || !byte(c, 0x03000f2c))
     return 0;
   unsigned pc = word(c, 0x03000e48);
-  if (pc == 0x082c832a)
+  if (pc == emeraldAddress(0x082c832a))
     return townOffer(c);
-  if (pc != 0x082656ad)
+  if (pc != emeraldAddress(0x082656ad))
     return 0;
   unsigned save = word(c, 0x03005d8c);
   if (save < 0x02000000 || save > 0x02040000 - 0x13ba || (save & 3) ||
@@ -73,7 +74,7 @@ static unsigned tutorOffer(const GameReadPort *c) {
   if (row >= 10 || desk > 1 || half(c, 0x020375f2) != 2 + desk ||
       half(c, save + 0x13b4) != 9 + desk || half(c, 0x020375e0) != 9 + desk)
     return 0;
-  return half(c, 0x085b31f8 + 2 * (10 * desk + row));
+  return half(c, emeraldAddress(0x085b31f8) + 2 * (10 * desk + row));
 }
 
 static unsigned teamSprite(const GameReadPort *c, int i) {
@@ -86,9 +87,9 @@ static unsigned teamSprite(const GameReadPort *c, int i) {
 
 bool learnMemberIcon(int i, uint32_t pixels[1024]) {
     const GameReadPort *c = gameReadFrame();
-    if (!pixels || !c || word(c, callback) != teachParty ||
-        word(c, tasks) != partyInput ||
-        (word(c, partyState + 4) != returnBag && !reminderTeam(c) &&
+    if (!pixels || !c || word(c, callback) != emeraldAddress(teachParty) ||
+        word(c, tasks) != emeraldAddress(partyInput) ||
+        (word(c, partyState + 4) != emeraldAddress(returnBag) && !reminderTeam(c) &&
          !tutorOffer(c)) ||
         i >= (int)byte(c, partyCount))
       return false;
@@ -108,7 +109,7 @@ static bool teamCard(const GameReadPort *c, unsigned i, LearnMember *out) {
     out->level = byte(c, slot+84);
     unsigned sheet = word(c, sprite+12);
     for (int id = 1; id <= 439; id++)
-        if (word(c, 0x0857bca8+id*4) == sheet) { out->species = id; break; }
+        if (word(c, emeraldAddress(0x0857bca8)+id*4) == sheet) { out->species = id; break; }
     if (!out->level || out->level > 100 || !out->species || out->species == 412) return false;
     unsigned left = i ? 77 : 12, top = i ? 6 : 36;
     int span = 0, ink = 0;
@@ -134,19 +135,19 @@ static bool teachText(const GameReadPort *c, LearnMoveState *s, unsigned task) {
     unsigned step = byte(c, source+28);
     if (byte(c, source+4) != window || byte(c, source+5) != 1 ||
         active > 1 || step > 6) return false;
-    if (!s->reminder && task == 0x081b7089) {
+    if (!s->reminder && task == emeraldAddress(0x081b7089)) {
       // The sole non-expanded string is printed straight from ROM.
       // One byte per glyph, then WAIT_BUTTON and EOS. Do not reveal
       // another glyph while the printer advances through those controls.
       enum { start = 0x085e9b96, wait = 0x085e9bb5 };
-      char question[wait - start + 1];
-      if (end < start || end > wait + 3 || byte(c, wait + 1) != 9 ||
-          byte(c, wait + 2) != 255 ||
-          !menuTextUntil(c, start, sizeof(question), question, sizeof(question),
+      char question[128];
+      if (end < emeraldAddress(start) || end > emeraldAddress(wait) + 3 || byte(c, emeraldAddress(wait) + 1) != 9 ||
+          byte(c, emeraldAddress(wait) + 2) != 255 ||
+          !menuTextUntil(c, emeraldAddress(start), sizeof(question), question, sizeof(question),
                          0xfc) ||
-          strlen(question) != wait - start)
+          strlen(question) != emeraldAddress(wait) - emeraldAddress(start))
         return false;
-      size_t used = end < wait ? end - start : wait - start;
+      size_t used = end < emeraldAddress(wait) ? end - emeraldAddress(start) : emeraldAddress(wait) - emeraldAddress(start);
       memcpy(s->message, question, used);
       s->message[used] = 0;
     } else {
@@ -190,8 +191,8 @@ static bool teachText(const GameReadPort *c, LearnMoveState *s, unsigned task) {
         s->ready = true;
     } else {
         // The "learned" page becomes interactive only after the fanfare.
-        bool fanfare = s->reminder ? s->step == 33 : task == 0x081b6f99 && !activeTask(c, 0x080a3141);
-        s->waiting = (active && (step == 1 || step == 2)) || task == 0x080fdfbd || fanfare;
+        bool fanfare = s->reminder ? s->step == 33 : task == emeraldAddress(0x081b6f99) && !activeTask(c, emeraldAddress(0x080a3141));
+        s->waiting = (active && (step == 1 || step == 2)) || task == emeraldAddress(0x080fdfbd) || fanfare;
         s->ready = active || s->waiting;
     }
     return true;
@@ -222,26 +223,26 @@ static bool recipients(const GameReadPort *c, LearnMoveState *s) {
 static bool machineOffer(const GameReadPort *c, unsigned cb,
                          LearnMoveState *s) {
   unsigned item = half(c, currentItem);
-  if (item < 289 || item > 346 || word(c, bagState + 4) != 0x08086195 ||
+  if (item < 289 || item > 346 || word(c, bagState + 4) != emeraldAddress(0x08086195) ||
       byte(c, bagState + 8) != 0 || byte(c, bagState + 9) != 2)
     return false;
   s->machine = item - 288;
   s->candidate = half(c, 0x08615b94 + (item - 289) * 2);
   unsigned task = word(c, tasks);
-  if (cb == fieldBag) {
+  if (cb == emeraldAddress(fieldBag)) {
     unsigned after = word(c, afterPrint);
-    if (task == 0x081ab931 && after == 0x080fe025)
+    if (task == emeraldAddress(0x081ab931) && after == emeraldAddress(0x080fe025))
       return true;
-    if (!byte(c, tasks + 4) || (after != 0x080fdf91 && after != 0x080fe025) ||
+    if (!byte(c, tasks + 4) || (after != emeraldAddress(0x080fdf91) && after != emeraldAddress(0x080fe025)) ||
         word(c, fieldWindows + 72) != 0x1b0f0201)
       return false;
-    switch (task) {
+    switch (emeraldKey(task)) {
     case 0x08121f3d:
     case 0x080fdfbd:
       s->mode = LearnMessage;
       break;
     case 0x08121fdd:
-      if (after != 0x080fe025)
+      if (after != emeraldAddress(0x080fe025))
         return false;
       s->mode = LearnTeach;
       break;
@@ -250,8 +251,8 @@ static bool machineOffer(const GameReadPort *c, unsigned cb,
     }
     return teachText(c, s, task);
   }
-  if (cb == openTeaching)
-    return word(c, afterPrint) == 0x080fe025;
+  if (cb == emeraldAddress(openTeaching))
+    return word(c, afterPrint) == emeraldAddress(0x080fe025);
   return true;
 }
 
@@ -260,31 +261,31 @@ static bool teaching(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
   s->step = task;
   s->candidate = tutorOffer(c);
   if (s->candidate) {
-    if (cb == fieldBag || cb == reloadBag || cb == openTeaching ||
-        cb == returnBag)
+    if (cb == emeraldAddress(fieldBag) || cb == emeraldAddress(reloadBag) || cb == emeraldAddress(openTeaching) ||
+        cb == emeraldAddress(returnBag))
       return false;
     s->tutor = true;
   } else {
     if (!machineOffer(c, cb, s))
       return false;
-    if (cb == fieldBag || cb == openTeaching)
+    if (cb == emeraldAddress(fieldBag) || cb == emeraldAddress(openTeaching))
       return true;
-    if (word(c, partyState + 4) != returnBag)
+    if (word(c, partyState + 4) != emeraldAddress(returnBag))
       return false;
   }
-  if (cb == openParty || cb == returnBag || cb == reloadBag)
+  if (cb == emeraldAddress(openParty) || cb == emeraldAddress(returnBag) || cb == emeraldAddress(reloadBag))
     return true;
-  if (cb != teachParty)
+  if (cb != emeraldAddress(teachParty))
     return half(c, partyState + 18) == (unsigned)s->candidate;
   if (!byte(c, tasks + 4))
     return false;
-  if (task == partyInput)
+  if (task == emeraldAddress(partyInput))
     return recipients(c, s);
-  if (task == 0x081b12f9)
+  if (task == emeraldAddress(0x081b12f9))
     return true;
   if (half(c, partyState + 18) != (unsigned)s->candidate)
     return false;
-  switch (task) {
+  switch (emeraldKey(task)) {
   case 0x081b711d:
   case 0x081b6eb5:
     return true;
@@ -313,13 +314,13 @@ static bool teaching(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
 // recompute which moves a particular species or level ought to remember.
 static bool reminder(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
     s->reminder = true;
-    if (cb == teachParty) {
+    if (cb == emeraldAddress(teachParty)) {
         if (!reminderTeam(c) || !byte(c, tasks+4)) return false;
-        if (word(c, tasks) == 0x081b12f9) return true;
-        return word(c, tasks) == partyInput && recipients(c, s);
+        if (word(c, tasks) == emeraldAddress(0x081b12f9)) return true;
+        return word(c, tasks) == emeraldAddress(partyInput) && recipients(c, s);
     }
-    if (!atReminder(c, 0x08201418)) return false;
-    if (cb == returnReminder) return true;
+    if (!atReminder(c, emeraldAddress(0x08201418))) return false;
+    if (cb == emeraldAddress(returnReminder)) return true;
     unsigned p = word(c, reminderData);
     if (p < 0x02000000 || p > 0x02040000-0x118 || (p&3)) return false;
     s->step = byte(c, p);
@@ -339,7 +340,7 @@ static bool reminder(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
     unsigned list = tasks+id*40, offset = half(c, reminderData+4), row = half(c, reminderData+6);
     unsigned tab = byte(c, reminderData+8);
     if (n < 2 || n > 25 || visible != (n < 6 ? n : 6) || offset+visible > n ||
-        row >= visible || tab > 1 || id >= 16 || word(c, list) != 0x081ae459 ||
+        row >= visible || tab > 1 || id >= 16 || word(c, list) != emeraldAddress(0x081ae459) ||
         byte(c, list+4) != 1 || word(c, list+8) != p+0x48 ||
         half(c, list+20) != n || half(c, list+22) != visible ||
         half(c, list+32)+visible > n || half(c, list+34) >= visible) return false;
@@ -350,7 +351,7 @@ static bool reminder(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
     for (unsigned i = 0; i < n-1; ++i) {
         unsigned move = half(c, p+0x12+2*i);
         if (!move || move > 354 || word(c, p+0x4c+8*i) != move ||
-            word(c, p+0x48+8*i) != 0x0831977c+13*move) return false;
+            word(c, p+0x48+8*i) != emeraldAddress(0x0831977c)+13*move) return false;
         s->recall[i] = move;
     }
     if (word(c, p+0x4c+8*(n-1)) != 0xfffffffe) return false;

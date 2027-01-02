@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "Game.h"
 #include "IceGym.h"
@@ -73,8 +74,8 @@ static void readScript(const GameReadPort *c, IceGymState *s) {
     unsigned pc = word(c,script), timer = half(c,pauseTicks);
     bool gym = s->map == IceGymMap;
     if (gym && s->x == 8) {
-        unsigned end = s->z == 17 ? 0x08224ef5 : s->z == 12 ? 0x08224f09 :
-                       s->z == 6 ? 0x08224f1d : 0;
+        unsigned end = s->z == 17 ? emeraldAddress(0x08224ef5) : s->z == 12 ? emeraldAddress(0x08224f09) :
+                       s->z == 6 ? emeraldAddress(0x08224f1d) : 0;
         if (end && timer <= 40 && (pc == end || pc == end+11)) {
             s->phase = IceUnlock;
             s->progress = 40-timer;
@@ -88,7 +89,7 @@ static void readScript(const GameReadPort *c, IceGymState *s) {
     if (under != hole && under != cracked)
       return;
     unsigned below = tower ? s->map - 256 : gym ? IceGymBelow : IcePillarBelow;
-    unsigned start = gym ? 0x08224f2a : 0x082a8338;
+    unsigned start = gym ? emeraldAddress(0x08224f2a) : emeraldAddress(0x082a8338);
     switch (pc - start) {
     case 0:
         s->phase = IceFracture;
@@ -107,7 +108,7 @@ static void readScript(const GameReadPort *c, IceGymState *s) {
         s->progress = 63-timer;
         return;
     case 22: case 23:
-      if (!transfer(c, s, below) || !task(c, 0x080afa0d))
+      if (!transfer(c, s, below) || !task(c, emeraldAddress(0x080afa0d)))
         return;
       s->phase = IceCover;
       s->fade = (half(c, palette + 4) >> 6) & 31;
@@ -117,7 +118,7 @@ static void readScript(const GameReadPort *c, IceGymState *s) {
 
 static bool landing(const GameReadPort *c, IceGymState *s, unsigned sprite) {
     if (!gameLocked() || !transfer(c,s,s->map)) return false;
-    unsigned p = task(c,0x080b6b95);
+    unsigned p = task(c,emeraldAddress(0x080b6b95));
     if (!p) return false;
     switch (half(c,p)) {
     case 0: case 1: case 2:
@@ -151,7 +152,7 @@ bool iceGymRead(IceGymState *out, IceGymCell cells[IceCellLimit]) {
         id != IcePillarBelow && id != MirageFirst && !mirageFloor(id))
       return false;
     unsigned save = word(c,0x03005d8c), layout = word(c,0x02037318);
-    if (word(c,0x080000ac) != 0x45455042 || byte(c,0x080000bc) ||
+    if (word(c,0x080000ac) != emeraldCode() || byte(c,0x080000bc) ||
         (save & 3) || save < 0x02000000 || save > 0x02040000-52) return false;
     unsigned x = half(c,save), z = half(c,save+2);
     bool tower = id == MirageFirst || mirageFloor(id);
@@ -180,7 +181,7 @@ bool iceGymRead(IceGymState *out, IceGymCell cells[IceCellLimit]) {
     }
     if (!sprite) return false;
     if (id == IceGymBelow || id == IcePillarBelow || id == MirageFirst ||
-        (id == MirageSecond && task(c, 0x080b6b95))) {
+        (id == MirageSecond && task(c, emeraldAddress(0x080b6b95)))) {
       if (!landing(c, &s, sprite))
         return false;
     } else

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "PartnerSelect.h"
 #include "BagIcon.h"
@@ -43,75 +44,75 @@ enum Picker {
   fallarbor
 };
 static enum Picker request(const GameReadPort *c) {
-  if (word(c, menu + 8) != 0x081b879d || byte(c, menu + 12) != 4 ||
+  if (word(c, menu + 8) != emeraldAddress(0x081b879d) || byte(c, menu + 12) != 4 ||
       byte(c, menu + 15) || !byte(c, 0x03000f2c) ||
-      word(c, 0x080000ac) != 0x45455042 || byte(c, 0x080000bc))
+      word(c, 0x080000ac) != emeraldCode() || byte(c, 0x080000bc))
     return unsupported;
   unsigned save = word(c, 0x03005d8c);
   if (!ram(save, 6))
     return unsupported;
   unsigned pc = word(c, 0x03000e48), back = word(c, menu + 4);
   unsigned map = half(c, save + 4);
-  if (map == 0x0a0e && pc == 0x0822401f && back == 0x080f9461)
+  if (map == 0x0a0e && pc == emeraldAddress(0x0822401f) && back == emeraldAddress(0x080f9461))
     return steven;
   // Tower counters share both callbacks. Match the desk's paused script,
   // saved mode and facility, and live limits. Mode 2 is the local NPC partner.
   enum { mode = 0x139c + 2 * 0xce, facility = 0x139c + 2 * 0xcf };
-  if (c->crc32 == 0x1f1c08fb && ram(save, facility + 2) &&
+  if (c->crc32 == emeraldCRC() && ram(save, facility + 2) &&
       palaceDesk(map, pc, back, half(c, save + mode), half(c, save + facility),
                  half(c, levelMode), half(c, maxEntries)))
     return palace;
-  if (c->crc32 == 0x1f1c08fb && ram(save, facility + 2) &&
+  if (c->crc32 == emeraldCRC() && ram(save, facility + 2) &&
       verdanturfDesk(map, pc, back, half(c, save + mode),
                      half(c, save + facility), half(c, levelMode),
                      half(c, maxEntries)))
     return verdanturf;
-  if (c->crc32 == 0x1f1c08fb && ram(save, facility + 2) &&
+  if (c->crc32 == emeraldCRC() && ram(save, facility + 2) &&
       pikeDesk(map, pc, back, half(c, save + facility), half(c, levelMode),
                half(c, maxEntries)))
     return pike;
-  if (c->crc32 == 0x1f1c08fb && ram(save, facility + 2) &&
+  if (c->crc32 == emeraldCRC() && ram(save, facility + 2) &&
       fallarborDesk(map, pc, back, half(c, save + mode),
                     half(c, save + facility), half(c, levelMode),
                     half(c, maxEntries)))
     return fallarbor;
-  if (back != 0x080f94b9 || !ram(save, facility + 2) || half(c, levelMode) > 1)
+  if (back != emeraldAddress(0x080f94b9) || !ram(save, facility + 2) || half(c, levelMode) > 1)
     return unsupported;
-  if (c->crc32 == 0x1f1c08fb) {
+  if (c->crc32 == emeraldCRC()) {
     unsigned desk = half(c, save + facility), style = half(c, save + mode);
     unsigned limit = half(c, maxEntries);
-    if (map == 0x051a && pc == 0x0823ecc6 && !desk && style == 2 && limit == 2)
+    if (map == 0x051a && pc == emeraldAddress(0x0823ecc6) && !desk && style == 2 && limit == 2)
       return towerMulti;
     if (desk == 1 && style <= 1) {
-      if (map == 0x121a && pc == 0x08249b27 && limit == 3)
+      if (map == 0x121a && pc == emeraldAddress(0x08249b27) && limit == 3)
         return domeLobby;
-      if (map == 0x141a && pc == 0x0824b489 && limit == 2 &&
+      if (map == 0x141a && pc == emeraldAddress(0x0824b489) && limit == 2 &&
           byte(c, partySize) == 3)
         return domeMatch;
     }
-    if (map == PyramidLobby && pc == 0x0825096c && desk == 6 && !style &&
+    if (map == PyramidLobby && pc == emeraldAddress(0x0825096c) && desk == 6 && !style &&
         limit == 3)
       return pyramid;
-    if (map == 0x1c1a && pc == 0x08255eaf && desk == 3 && !style && limit == 3)
+    if (map == 0x1c1a && pc == emeraldAddress(0x08255eaf) && desk == 3 && !style && limit == 3)
       return arena;
   }
   if (map != 0x051a || half(c, save + facility))
     return unsupported;
-  if (pc == 0x0823e9f1 && half(c, save + mode) == 0 && half(c, maxEntries) == 3)
+  if (pc == emeraldAddress(0x0823e9f1) && half(c, save + mode) == 0 && half(c, maxEntries) == 3)
     return towerSingles;
-  if (pc == 0x0823eb5a && half(c, save + mode) == 1 && half(c, maxEntries) == 4)
+  if (pc == emeraldAddress(0x0823eb5a) && half(c, save + mode) == 1 && half(c, maxEntries) == 4)
     return towerDoubles;
   return unsupported;
 }
 
 static enum Picker picker(const GameReadPort *c) {
-  if (!c || word(c, 0x030022c4) != 0x081b01b1)
+  if (!c || word(c, 0x030022c4) != emeraldAddress(0x081b01b1))
     return unsupported;
   unsigned data = word(c, menu);
   if (!ram(data, 24) || byte(c, task + 4) != 1)
     return unsupported;
   unsigned owner = word(c, data);
-  return owner == roster || owner == resume ? request(c) : unsupported;
+  return owner == emeraldAddress(roster) || owner == emeraldAddress(resume) ? request(c) : unsupported;
 }
 
 static unsigned sprite(const GameReadPort *c, unsigned slot) {
@@ -146,7 +147,7 @@ static bool member(const GameReadPort *c, unsigned slot, PartnerMember *m,
     if (sheet < 0x08000000 || sheet >= 0x09000000)
       return false;
     icon = 1;
-    while (icon < 440 && word(c, icons + 4 * icon) != sheet)
+    while (icon < 440 && word(c, emeraldAddress(icons) + 4 * icon) != sheet)
       ++icon;
     if (icon == 440)
       return false;
@@ -173,7 +174,7 @@ static bool member(const GameReadPort *c, unsigned slot, PartnerMember *m,
   m->icon = icon;
   unsigned flags = byte(c, mon + 19) & 7;
   if (icon == 412) {
-    if (flags != 6 || !menuText(c, 0x085e8264, 4, m->name, sizeof(m->name)))
+    if (flags != 6 || !menuText(c, emeraldAddress(0x085e8264), 4, m->name, sizeof(m->name)))
       return false;
   } else {
     if (flags != 2 || byte(c, mon + 18) != 2 ||
@@ -191,11 +192,11 @@ static bool member(const GameReadPort *c, unsigned slot, PartnerMember *m,
   m->eligible = m->hp != 0;
   if (tower) {
     enum { banned = 0x08611c9a, length = 10 };
-    if (half(c, banned + 2 * length) != 0xffff)
+    if (half(c, emeraldAddress(banned) + 2 * length) != 0xffff)
       return false;
     m->eligible = icon != 412 && (half(c, levelMode) || m->level <= 50);
     for (unsigned i = 0; i < length; ++i)
-      if (icon == half(c, banned + 2 * i))
+      if (icon == half(c, emeraldAddress(banned) + 2 * i))
         m->eligible = false;
   }
   if (!m->eligible && m->rank)
@@ -216,15 +217,15 @@ static bool message(const GameReadPort *c, unsigned fn, PartnerSelectState *s) {
     unsigned end = word(c, printer), active = byte(c, printer+27), step = byte(c, printer+28);
     if (byte(c, printer+4) != 6 || byte(c, printer+5) != 1 || active > 1 || step > 1 ||
         end < text || end > text+64) return false;
-    if (!active && fn != cancelChoice) return true; // between tasks
+    if (!active && fn != emeraldAddress(cancelChoice)) return true; // between tasks
     unsigned limit = end;
-    if (fn == cancelChoice) {
+    if (fn == emeraldAddress(cancelChoice)) {
         if (active || step || end == text || byte(c, end-1) != 255 || !cursor(c, s, 2) ||
-            !label(c, 0x085eae62, s->actions[0].title) ||
-            !label(c, 0x085eae66, s->actions[1].title)) return false;
+            !label(c, emeraldAddress(0x085eae62), s->actions[0].title) ||
+            !label(c, emeraldAddress(0x085eae66), s->actions[1].title)) return false;
         s->phase = PartnerQuestion;
         --limit;
-    } else if (fn == tooMany && end >= text+2 && byte(c, end-2) == 0xfc && byte(c, end-1) == 9) {
+    } else if (fn == emeraldAddress(tooMany) && end >= text+2 && byte(c, end-2) == 0xfc && byte(c, end-1) == 9) {
         // Acknowledging clears the wait several frames before the printer
         // consumes EOS. Keep the old page inert during those frames.
         if (!step) return true;
@@ -264,9 +265,9 @@ static bool readRoster(const GameReadPort *c, PartnerSelectState *s,
   for (unsigned i = 0; i < count; ++i)
     if (!member(c, i, members + i, tower, published))
       return false;
-  if (!label(c, tower ? 0x0859c6e3 : 0x085ead14, s->partner) ||
-      !label(c, word(c, 0x081b24a8), s->confirm) ||
-      !label(c, word(c, 0x081b255c), s->cancel))
+  if (!label(c, tower ? emeraldAddress(0x0859c6e3) : emeraldAddress(0x085ead14), s->partner) ||
+      !label(c, word(c, emeraldAddress(0x081b24a8)), s->confirm) ||
+      !label(c, word(c, emeraldAddress(0x081b255c)), s->cancel))
     return false;
   return true;
 }
@@ -309,11 +310,11 @@ static bool deskTitle(const GameReadPort *c, enum Picker kind,
 // separately.
 bool partnerRegistrationRead(PartnerSelectState *s, PartnerMember members[6]) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !s || !members || c->crc32 != 0x1f1c08fb)
+  if (!c || !s || !members || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = word(c, 0x030022c4);
-  bool opening = cb == 0x081b01e1;
-  if (!opening && cb != 0x080f94b9 && cb != 0x080861cd && cb != 0x080860f5)
+  bool opening = cb == emeraldAddress(0x081b01e1);
+  if (!opening && cb != emeraldAddress(0x080f94b9) && cb != emeraldAddress(0x080861cd) && cb != emeraldAddress(0x080860f5))
     return false;
   enum Picker kind = request(c);
   if (kind == unsupported || (kind == steven && !opening))
@@ -325,9 +326,9 @@ bool partnerRegistrationRead(PartnerSelectState *s, PartnerMember members[6]) {
   *s = (PartnerSelectState){0};
   if (opening) {
     unsigned data = word(c, menu);
-    if (!ram(data, 24) || word(c, data) != roster || slot >= count ||
+    if (!ram(data, 24) || word(c, data) != emeraldAddress(roster) || slot >= count ||
         byte(c, order) ||
-        !menuText(c, 0x085ea02a, 64, s->prompt, sizeof(s->prompt)))
+        !menuText(c, emeraldAddress(0x085ea02a), 64, s->prompt, sizeof(s->prompt)))
       return false;
   } else if (slot != 6 || half(c, 0x020375f0) != 1 ||
              !byte(c, order + limit - 1)) {
@@ -358,11 +359,11 @@ static bool decode(const GameReadPort *c, PartnerSelectState *s, PartnerMember *
                               .cursor = slot, .tower = tower, .limit = limit};
     // Menu actions can span multiple VBlanks. Do not pair the old task or
     // cursor with the new order or with a partially rebuilt action window.
-    if (fn == fade) { s->phase = PartnerLeaving; return true; }
-    if (fn == resume) return word(c, data) == resume;
-    if (fn == roster && byte(c, data+12) == 9) return true;
-    if (fn == actions && byte(c, data+12) == 255) return true;
-    if (fn == cancelChoice && byte(c, data+13) == 9) return true;
+    if (fn == emeraldAddress(fade)) { s->phase = PartnerLeaving; return true; }
+    if (fn == emeraldAddress(resume)) return word(c, data) == emeraldAddress(resume);
+    if (fn == emeraldAddress(roster) && byte(c, data+12) == 9) return true;
+    if (fn == emeraldAddress(actions) && byte(c, data+12) == 255) return true;
+    if (fn == emeraldAddress(cancelChoice) && byte(c, data+13) == 9) return true;
 
     if (!readRoster(c, s, members, true))
       return false;
@@ -379,7 +380,7 @@ static bool decode(const GameReadPort *c, PartnerSelectState *s, PartnerMember *
         for (int i = 0; i < n; ++i) {
             int id = byte(c, data+15+i);
             int expected = i == n-1 ? 2 : i == n-2 ? 0 : members[slot].rank ? 13 : 12;
-            if (id != expected || !label(c, word(c, actionTable+8*id), s->actions[i].title))
+            if (id != expected || !label(c, word(c, emeraldAddress(actionTable)+8*id), s->actions[i].title))
                 return false;
             s->actions[i].id = id;
         }
@@ -402,8 +403,8 @@ static bool decode(const GameReadPort *c, PartnerSelectState *s, PartnerMember *
     if (!menuText(c, text, 64, s->prompt, sizeof(s->prompt))) return false;
     if (slot == 6) {
         char prompt[64];
-        if (!menuText(c, 0x085ea02a, 64, prompt, sizeof(prompt))) return false;
-        if ((fn == roster) != (strcmp(prompt, s->prompt) == 0)) s->phase = PartnerRedraw;
+        if (!menuText(c, emeraldAddress(0x085ea02a), 64, prompt, sizeof(prompt))) return false;
+        if ((fn == emeraldAddress(roster)) != (strcmp(prompt, s->prompt) == 0)) s->phase = PartnerRedraw;
     }
     return true;
 }
@@ -425,7 +426,7 @@ bool partnerSelectVisible(void) {
 // The multi-battle preview uses the Party callback but has no cursor.
 // Only its slide, automatic display and exit tasks belong to this panel.
 static bool preview(const GameReadPort *c, unsigned cb, PartnerLineup *out) {
-  switch (cb) {
+  switch (emeraldKey(cb)) {
   case 0x08036761:
   case 0x08037d2d: // battle init and preview trampoline
   case 0x080367d5:
@@ -433,15 +434,15 @@ static bool preview(const GameReadPort *c, unsigned cb, PartnerLineup *out) {
     return true;
   case 0x081b01e1:
   case 0x081b01b1:
-    if (word(c, menu + 4) != 0x08037d2d || byte(c, menu + 12) != 0x35)
+    if (word(c, menu + 4) != emeraldAddress(0x08037d2d) || byte(c, menu + 12) != 0x35)
       return false;
-    if (cb == 0x081b01e1) {
+    if (cb == emeraldAddress(0x081b01e1)) {
       out->spread = 256;
       return true;
     }
     if (byte(c, task + 4) != 1)
       return false;
-    switch (word(c, task)) {
+    switch (emeraldKey(word(c, task))) {
     case 0x081b917d:
       out->spread = 256;
       break;
@@ -460,7 +461,7 @@ static bool preview(const GameReadPort *c, unsigned cb, PartnerLineup *out) {
   case 0x08038421:
     // Stop before the first trainer controller packet. From there
     // PairedBattle owns the entrance, speech and all player commands.
-    switch (word(c, 0x03005d04)) {
+    switch (emeraldKey(word(c, 0x03005d04))) {
     case 0x08039ecd:
     case 0x0803abc1:
     case 0x0803ac35:
@@ -477,19 +478,19 @@ static bool preview(const GameReadPort *c, unsigned cb, PartnerLineup *out) {
 
 bool partnerLineupRead(PartnerLineup *out, PartnerMember members[6]) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || !members || c->crc32 != 0x1f1c08fb)
+  if (!c || !out || !members || c->crc32 != emeraldCRC())
     return false;
   unsigned pc = word(c, 0x03000e48), cb = word(c, 0x030022c4);
-  if (pc != 0x0822401f && pc != 0x08224050)
+  if (pc != emeraldAddress(0x0822401f) && pc != emeraldAddress(0x08224050))
     return false;
   unsigned save = word(c, 0x03005d8c);
   if (!ram(save, 6) || half(c, save + 4) != 0x0a0e)
     return false;
   *out = (PartnerLineup){0};
-  if (pc == 0x0822401f) {
+  if (pc == emeraldAddress(0x0822401f)) {
     // Before the script compacts the party, use the confirmed order.
-    if ((cb != 0x080f9461 && cb != 0x080861cd && cb != 0x080860f5) ||
-        word(c, menu + 4) != 0x080f9461 || byte(c, menu + 13) != 6 ||
+    if ((cb != emeraldAddress(0x080f9461) && cb != emeraldAddress(0x080861cd) && cb != emeraldAddress(0x080860f5)) ||
+        word(c, menu + 4) != emeraldAddress(0x080f9461) || byte(c, menu + 13) != 6 ||
         half(c, 0x020375f0) != 1)
       return false;
     out->count = 3;
@@ -523,11 +524,11 @@ bool partnerLineupRead(PartnerLineup *out, PartnerMember members[6]) {
                          .eligible = true};
     memcpy(m->name, mon.nickname, sizeof(m->name));
     if (i >= 3) {
-      unsigned entry = 0x085dd6d0 + 20 * (i - 3);
+      unsigned entry = emeraldAddress(0x085dd6d0) + 20 * (i - 3);
       if (half(c, entry) != (unsigned)mon.species ||
           byte(c, entry + 3) != (unsigned)m->level)
         return false;
     }
   }
-  return label(c, 0x085ead14, out->partner);
+  return label(c, emeraldAddress(0x085ead14), out->partner);
 }

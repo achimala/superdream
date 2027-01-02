@@ -182,13 +182,21 @@ final class Grove {
       return known
     }
     // A worker can finish before its main-queue notification runs.
-    // Use the result only after completion. Removing the request also
-    // cancels work that has yet to start.
-    if let load = cache.asked.removeValue(forKey: key),
-      load.done.wait(timeout: .now()) == .success, let grove = load.result
-    {
-      cache.remember(grove, for: key)
-      return grove
+    // Leave neighboring foliage in flight instead of unpacking it twice
+    // on the crossing frame. The renderer tracks grove availability in
+    // its shadow key and picks it up when the worker publishes it.
+    if let load = cache.asked[key] {
+      if load.done.wait(timeout: .now()) == .success {
+        cache.asked[key] = nil
+        if let grove = load.result {
+          cache.remember(grove, for: key)
+          return grove
+        }
+      } else if let center = cache.around, key != (center == Region.town ? "town" : name(center)) {
+        return nil
+      } else {
+        cache.asked[key] = nil
+      }
     }
     let made = cache.plants.flatMap { Grove(key, device, root: cache.root, plants: $0) }
     if made == nil, FileManager.default.fileExists(atPath: cache.root.appendingPathComponent("grove/\(key).bin").path) {
@@ -214,7 +222,10 @@ final class Grove {
   }
   private static func request(_ maps: [Int32], _ cache: Cache, _ plants: Plants, visible: Int = 0) {
     let device = cache.device
-    for (index, map) in maps.prefix(8).enumerated() {
+    // A return link to the center is common. Count distinct places only.
+    var seen = Set<Int32>()
+    for (index, map) in maps.enumerated() where seen.insert(map).inserted {
+      if seen.count > 8 { break }
       let key = map == Region.town ? "town" : name(map)
       guard cache.available.contains(key), cache.kept[key] == nil, cache.asked[key] == nil else { continue }
       let load = Cache.Request()

@@ -17,6 +17,7 @@ struct StageCard: Equatable {
   var condition = ""
   var experience: Float?   // the player's own fighters
   var ally = true
+  var caught = false
   var seat: String?        // spoken place in a double battle
 
   static func condition(_ status: UInt32) -> String {
@@ -30,6 +31,7 @@ struct StageCard: Equatable {
   var spokenValue: String {
     var parts = [seat ?? (ally ? "Ally" : "Opponent")]
     if gender > 0 { parts.append(gender == 1 ? "male" : "female") }
+    if caught { parts.append("caught") }
     parts.append("level \(level)")
     parts.append("\(hp) of \(maxHP) HP")
     let words = ["SLP": "asleep", "PSN": "poisoned", "BRN": "burned", "FRZ": "frozen", "PAR": "paralyzed",
@@ -43,6 +45,7 @@ struct StageCard: Equatable {
 // One stroke of ink above a fighter, with a flick of the brush toward it.
 final class StagePlate: UIControl {
   static let height: CGFloat = 41
+  private let caughtMark = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
   private let ink = CAShapeLayer(), tail = CAShapeLayer()
   private let name = UILabel(), sex = UILabel(), level = UILabel(), score = UILabel(), flag = UILabel()
   private let channel = CALayer(), lag = CALayer(), fill = CALayer()
@@ -71,6 +74,10 @@ final class StagePlate: UIControl {
       v.isUserInteractionEnabled = false
       addSubview(v)
     }
+    caughtMark.tintColor = tone(0xffdc8e)
+    caughtMark.isAccessibilityElement = false
+    caughtMark.isHidden = true
+    addSubview(caughtMark)
     name.font = plateFont(18)
     name.textColor = tone(0xfffcf2)
     name.adjustsFontSizeToFitWidth = true
@@ -122,6 +129,7 @@ final class StagePlate: UIControl {
       title.append(NSAttributedString(string: "  " + owner, attributes: [
         .font: plateFont(13), .foregroundColor: tone(next.ally ? 0x93efd0 : 0xffb29a)]))
     }
+    caughtMark.isHidden = !next.caught
     name.attributedText = title
     name.textColor = tone(selected ? 0xffdc82 : 0xfffcf2)
     sex.text = next.gender == 1 ? "♂" : next.gender == 2 ? "♀" : nil
@@ -223,13 +231,15 @@ final class StagePlate: UIControl {
     tail.fillColor = ink.fillColor
     layer.shadowPath = ink.path
     let left: CGFloat = 13, right = w - 14
+    let nameStart = left + (card.caught ? 14 : 0)
+    caughtMark.frame = CGRect(x: left, y: 7, width: 12, height: 12)
     let mark: CGFloat = card.gender > 0 ? 12 : 0
     let lv = min(46, level.intrinsicContentSize.width + 2)
     level.frame = CGRect(x: right - lv + 1, y: 6, width: lv, height: 15)
-    let room = right - lv - 4 - left - mark
+    let room = right - lv - 4 - nameStart - mark
     let size = min(room, name.intrinsicContentSize.width + 1)
-    name.frame = CGRect(x: left, y: 3, width: size, height: 20)
-    sex.frame = CGRect(x: left + size + 2, y: 5, width: 13, height: 16)
+    name.frame = CGRect(x: nameStart, y: 3, width: size, height: 20)
+    sex.frame = CGRect(x: nameStart + size + 2, y: 5, width: 13, height: 16)
     let numbers = score.intrinsicContentSize.width + 2
     score.frame = CGRect(x: right - 3 - numbers, y: 22, width: numbers, height: 13)
     let tag: CGFloat = card.condition.isEmpty ? 0 : min(38, flag.intrinsicContentSize.width + 6)
