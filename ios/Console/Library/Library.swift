@@ -421,9 +421,51 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
     }
     saves.backgroundColor = UIColor(red: 0.31, green: 0.23, blue: 0.56, alpha: 1)
     saves.image = UIImage(systemName: "externaldrive")
-    let actions = UISwipeActionsConfiguration(actions: [saves])
+    var list = [saves]
+    #if CONSOLE_MODULE
+      let settingsAction = UIContextualAction(style: .normal, title: "Settings") {
+        [weak self] _, _, finish in
+        finish(true)
+        guard let self else { return }
+        self.presentGameOptions(for: game, isLive: self.current == game.slot)
+      }
+      settingsAction.backgroundColor = UIColor(red: 0.14, green: 0.42, blue: 0.40, alpha: 1)
+      settingsAction.image = UIImage(systemName: "slider.horizontal.3")
+      list.append(settingsAction)
+    #endif
+    let actions = UISwipeActionsConfiguration(actions: list)
     actions.performsFirstActionWithFullSwipe = false
     return actions
+  }
+  func tableView(
+    _ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath,
+    point: CGPoint
+  ) -> UIContextMenuConfiguration? {
+    guard games.indices.contains(indexPath.row) else { return nil }
+    let game = games[indexPath.row]
+    guard !game.study && !game.rescuePreview else { return nil }
+    return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+      var items = [UIAction]()
+      #if CONSOLE_MODULE
+        if game.recognized {
+          items.append(
+            UIAction(title: "Enhancements", image: UIImage(systemName: "sparkles")) { _ in
+              self?.manage(game)
+            })
+        }
+        items.append(
+          UIAction(title: "Game Settings", image: UIImage(systemName: "slider.horizontal.3")) { _ in
+            guard let self else { return }
+            self.presentGameOptions(for: game, isLive: self.current == game.slot)
+          })
+      #endif
+      items.append(
+        UIAction(title: "Saves", image: UIImage(systemName: "externaldrive")) { _ in
+          guard let self else { return }
+          self.presentSaveBackups(for: game, closeActive: self.closeActive)
+        })
+      return UIMenu(title: game.title, children: items)
+    }
   }
   func closedForSaveManagement() {
     current = nil

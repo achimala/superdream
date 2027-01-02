@@ -17,12 +17,12 @@ extension Layout {
 
 struct TouchLayout {
   let thumb: CGRect     // where a thumb raises the stick
-  let action, menu, item, library, original: CGPoint
-  /// Keep panel buttons out of the two navigation targets, even when the
+  let action, menu, item, library, original, options, speed: CGPoint
+  /// Keep panel buttons out of the top navigation targets, even when the
   /// camera cutout makes the left and right landscape insets asymmetric.
   func clear(_ space: CGRect) -> CGRect {
     var top = space.minY
-    for center in [library, original] {
+    for center in [library, original, options, speed] {
       let target = CGRect(x: center.x - 24, y: center.y - 22, width: 48, height: 44)
       if space.intersects(target) { top = max(top, target.maxY + 3) }
     }
@@ -35,7 +35,8 @@ struct TouchLayout {
     let left = max(14, safe.left + 4), right = bounds.width - max(14, safe.right + 4)
     let low = bounds.height - max(16, safe.bottom + 6)
     // Upright, the corners beside the camera housing are free.
-    let high = layout.mode == .portrait && safe.top > 40 ? safe.top - 12 : max(12, safe.top + 6) + 16
+    let cutout = layout.mode == .portrait && safe.top > 40
+    let high = cutout ? safe.top - 12 : max(12, safe.top + 6) + 16
     switch layout.mode {
     case .portrait:
       thumb = CGRect(x: 0, y: bounds.height * 0.5, width: bounds.width * 0.62, height: bounds.height * 0.5)
@@ -54,5 +55,15 @@ struct TouchLayout {
     let gutters = layout.mode == .field && safe.left == safe.right && safe.left >= 48
     original = CGPoint(x: gutters ? bounds.width - safe.right / 2 : right - 26, y: high)
     library = CGPoint(x: gutters ? safe.left / 2 : left + 26, y: high)
+    if gutters {
+      options = CGPoint(x: library.x, y: high + 39)
+      speed = CGPoint(x: original.x, y: high + 39)
+    } else if cutout {
+      options = CGPoint(x: library.x, y: safe.top + 24)
+      speed = CGPoint(x: original.x, y: safe.top + 24)
+    } else {
+      options = CGPoint(x: library.x + 48, y: high)
+      speed = CGPoint(x: original.x - 48, y: high)
+    }
   }
 }

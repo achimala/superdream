@@ -1,3 +1,5 @@
+import Combine
+import PlatformKit
 import UIKit
 
 /// The host selects a controller, never a scene graph or a menu description.
@@ -31,4 +33,30 @@ public extension GamePackage {
 
 extension Library {
   public static func recover(_ item: Cartridge) throws { try SaveBackup.recover(item) }
+  @MainActor public static func applyCheats(for item: Cartridge) {
+    guard !item.study && !item.rescuePreview else { return }
+    guard let store = try? CheatStore(directory: directory, digest: item.digest) else { return }
+    store.applyToActiveCore()
+  }
+}
+
+/// Keeps title modules decoupled from PlatformKit's identically named Cartridge/Session types.
+@MainActor public enum PlaybackControl {
+  public static var speedMultiplier: Int { GamePlaybackSettings.shared.speed.rawValue }
+  public static func toggleFastForward() { GamePlaybackSettings.shared.toggleFastForward() }
+  public static func syncSpeedToActiveCore() { GamePlaybackSettings.shared.syncToActiveCore() }
+  public static func observeSpeed(_ handler: @escaping (Int) -> Void) -> AnyCancellable {
+    GamePlaybackSettings.shared.$speed.sink { handler($0.rawValue) }
+  }
+  public static func hasActiveCheats(for item: Cartridge) -> Bool {
+    guard !item.study && !item.rescuePreview else { return false }
+    return CheatStore.hasActiveCheats(directory: Library.directory, digest: item.digest)
+  }
+  public static func observeCheats(_ handler: @escaping @MainActor () -> Void) -> NSObjectProtocol {
+    NotificationCenter.default.addObserver(
+      forName: CheatStore.didChangeNotification, object: nil, queue: .main
+    ) { _ in
+      Task { @MainActor in handler() }
+    }
+  }
 }

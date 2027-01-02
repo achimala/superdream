@@ -28,6 +28,7 @@ HOST = (
             "CartridgeStage",
             "Library",
             "SaveBackup",
+            "GameOptionsSheet",
             "Handheld",
             "HoloStage",
             "HoloShelf",
@@ -56,7 +57,10 @@ HOST = (
     ]
     + ["Platform/Host/Player.swift"]
 )
-ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
+ENGINE = [
+    "Platform/Engine/" + name + ".swift"
+    for name in ("Archive", "Cheats", "Models", "Packs", "Playback", "Session", "World")
+]
 SHARED = [
     "Platform/Core/" + name + ".h"
     for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
@@ -317,7 +321,8 @@ def export(folder, classic=False, packages=None):
             copy("Console/Hardware/" + name)
     for name in HOST + ENGINE + SHARED + [SHELF_SHADER] + ['Console/'+n for n in ('Main.swift','Empty.swift','Core.c','Mark.swift','build.py')] + [
             'Platform/Core/module.modulemap', 'Tools/core.sh', 'Tools/mgba.sh', 'Tools/prism_pack.py', 'Tools/PACKS.md',
-            'Console/DISTRIBUTION.md', 'Tests/test_content_store.py', 'Tests/ContentStoreProbe.swift']:
+            'Console/DISTRIBUTION.md', 'Tests/test_content_store.py', 'Tests/ContentStoreProbe.swift',
+            'Tests/test_cheats.py', 'Tests/CheatStoreProbe.swift']:
         copy(name)
     for module in modules(games):
         for name in rendering(module):

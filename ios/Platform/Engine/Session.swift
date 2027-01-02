@@ -114,6 +114,7 @@ private func identity(_ file: URL) throws -> String {
     selection = GridSelection(choice, panel: panel)
   }
   public let rate: Double, width: Int, height: Int
+  public let cartridgeID: String, title: String, platform: CheatPlatform, directory: URL
   public var display: Data {
     precondition(Self.owner === self)
     return Data(bytes: gameVideo(), count: width * height * 4)
@@ -121,8 +122,15 @@ private func identity(_ file: URL) throws -> String {
   public nonisolated static func drain(_ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>, _ count: UInt32) {
     gameAudio(left, right, count)
   }
+  public nonisolated static func clearAudio() {
+    gameClearAudio()
+  }
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
+    cartridgeID = item.id
+    title = item.title
+    platform = CheatPlatform(fileExtension: item.url.pathExtension)
+    self.directory = directory
     resume = directory.appendingPathComponent(item.id + "-v1.state")
     size = Int(gameBoot(item.url.path, directory.appendingPathComponent(item.id + ".sav").path))
     guard size > 0 else { throw ImportError.unsupported }
@@ -138,6 +146,10 @@ private func identity(_ file: URL) throws -> String {
     } catch {
       gameClose()
       throw error
+    }
+    GamePlaybackSettings.shared.syncToActiveCore()
+    if let cheatStore = try? CheatStore(directory: directory, digest: item.id) {
+      cheatStore.applyToActiveCore()
     }
     do {
       if let adapter = item.adapter, let pack = try store?.snapshot() {

@@ -3,6 +3,7 @@ import SwiftUI
 
 #if EMERALD_PACKAGE
 import CartridgeUI
+import Combine
 #else
 #if !targetEnvironment(macCatalyst)
 @main
@@ -41,6 +42,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   #if EMERALD_PACKAGE
     var launchItem: Cartridge!
     var openShelf: (() -> Void)?
+    private var speedSubscription: AnyCancellable?
+    private var cheatObserver: NSObjectProtocol?
     func endSession() throws {
       try game?.suspend()
       audio.pause()
@@ -48,6 +51,11 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       game = nil
       tactile.reset()
       link?.invalidate()
+      speedSubscription = nil
+      if let cheatObserver {
+        NotificationCenter.default.removeObserver(cheatObserver)
+        self.cheatObserver = nil
+      }
       NotificationCenter.default.removeObserver(self)
       gameClose()
     }
@@ -312,6 +320,17 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     controls.toggle = { [weak self] in self?.flip() }
     touch.library = { [weak self] in self?.showLibrary() }
     touch.flip = { [weak self] in self?.flip() }
+    #if EMERALD_PACKAGE
+      touch.openOptions = { [weak self] in self?.openGameOptions() }
+      touch.toggleSpeed = { PlaybackControl.toggleFastForward() }
+      speedSubscription = PlaybackControl.observeSpeed { [weak self] speed in
+        self?.touch.setSpeed(speed)
+      }
+      cheatObserver = PlaybackControl.observeCheats { [weak self] in
+        self?.refreshCheatIndicator()
+      }
+      refreshCheatIndicator()
+    #endif
     touch.camera = { [weak self] in self?.renderer?.camera ?? matrix_identity_float4x4 }
     touch.looking = { [weak self] in
       guard let profile = self?.game?.profile as? EmeraldProfile else { return 0 }
@@ -494,8 +513,29 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     away = own ? 0 : 60
     if own { controls.isHidden = true }
     audio.start()
+    #if EMERALD_PACKAGE
+      refreshCheatIndicator()
+    #endif
     view.setNeedsLayout()
   }
+  #if EMERALD_PACKAGE
+    private func refreshCheatIndicator() {
+      let item = game?.cartridge ?? launchItem
+      let active = item.map { PlaybackControl.hasActiveCheats(for: $0) } ?? false
+      touch.setCheatsActive(active)
+    }
+
+    private func openGameOptions() {
+      guard presentedViewController == nil, let item = game?.cartridge else { return }
+      tactile.reset()
+      audio.pause()
+      link?.isPaused = true
+      letGo()
+      presentGameOptions(for: item, isLive: true, delegate: self) { [weak self] in
+        self?.resume()
+      }
+    }
+  #endif
   func report(_ error: Error) {
     let alert = UIAlertController(
       title: "Couldn’t open game", message: error.localizedDescription, preferredStyle: .alert)
@@ -724,7 +764,15 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let modal = presentedViewController ?? parent?.presentedViewController
     let hidden = modal != nil && !isOpeningFromLibrary(modal)
     link?.isPaused = hidden
-    if !hidden && game != nil { audio.start() }
+    #if EMERALD_PACKAGE
+      if !hidden && game != nil {
+        PlaybackControl.syncSpeedToActiveCore()
+        refreshCheatIndicator()
+        audio.start()
+      }
+    #else
+      if !hidden && game != nil { audio.start() }
+    #endif
   }
   // A first-time Metal compile can outlast the approach to an arena.
   // Keep the last drawable and pause input sampling at this exact tick.
@@ -779,7 +827,12 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     guard let game, screen.bounds.width > 0 else { return }
     last = sender.timestamp
     let field = game.profile as? EmeraldProfile
-    let due = audio.clock.ticks(at: sender.timestamp, rate: game.rate)
+    #if EMERALD_PACKAGE
+      let speed = PlaybackControl.speedMultiplier
+    #else
+      let speed = 1
+    #endif
+    let due = audio.clock.ticks(at: sender.timestamp, rate: game.rate, speed: speed)
     let resumedFrame = waitingSince != nil
     if resumedFrame {
       if game.pending {
@@ -800,7 +853,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       sender, moving: walking || strike,
       display: view.window?.screen)
     let fast = motion.fast && sender.targetTimestamp - sender.timestamp < 1 / 66.0
-    let smooth = canMove && fast && !strike
+    let smooth = speed == 1 && canMove && fast && !strike
     if !smooth { previousField = nil }
     for i in 0..<ticks {
       if roaming != living {
@@ -834,9 +887,11 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       } else {
         unclaimedTicks = 0
       }
-      tactile.update(game.original ? nil : (game.profile as? EmeraldProfile)?.encounter,
-                     at: sender.targetTimestamp)
-      audio.sample(game)
+      if speed == 1 || i == ticks - 1 {
+        tactile.update(game.original ? nil : (game.profile as? EmeraldProfile)?.encounter,
+                       at: sender.targetTimestamp)
+      }
+      if speed == 1 || i == ticks - 1 { audio.sample(game) }
       if game.pending {
         holdScene(game, at: sender.timestamp)
         return
