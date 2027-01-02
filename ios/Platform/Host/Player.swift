@@ -468,7 +468,7 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
         controls.addSubview(cross)
         controls.addSubview(adaptiveCross)
         adaptiveCross.addSubview(pad)
-        console.screen.accessibilityLabel = "Original display"
+        console.screen.accessibilityLabel = I18n.ui("Original display")
         console.screen.isAccessibilityElement = true
         cross.changed = { [weak console] v in
           console?.press(16, v.x > 0.4)
@@ -667,9 +667,9 @@ struct Player: View {
       }
     }
     .alert(
-      "Cartridge", isPresented: Binding(get: { errorText != nil }, set: { _ in errorText = nil })
+      I18n.ui("Cartridge"), isPresented: Binding(get: { errorText != nil }, set: { _ in errorText = nil })
     ) {
-      Button("OK") {}
+      Button(I18n.ui("OK")) {}
     } message: {
       Text(errorText ?? "")
     }
@@ -747,7 +747,7 @@ struct Player: View {
                   RoundedRectangle(cornerRadius: 14).stroke(Ink.brass.opacity(0.7), lineWidth: 1))
               }
               .buttonStyle(.plain).frame(maxWidth: wide ? centerWidth : 520)
-              .accessibilityHint("Advance text")
+              .accessibilityHint(I18n.ui("Advance text"))
             } else if let panel {
               dock(panel, size: geo.size, wide: wide, ratio: ratio, centerWidth: centerWidth)
             } else if full || console.mode == .stage {
@@ -771,14 +771,14 @@ struct Player: View {
         } label: {
           Image(systemName: "chevron.backward").frame(width: 44, height: 44)
         }
-        .accessibilityLabel("Library")
+        .accessibilityLabel(I18n.ui("Library"))
         if enhanced {
           Button {
             expanded.toggle()
           } label: {
             Image(systemName: expanded ? "cube" : "rectangle.expand.vertical")
               .frame(width: 44, height: 44)
-          }.accessibilityLabel(expanded ? "Show 3D" : "Show original")
+          }.accessibilityLabel(I18n.ui(expanded ? "Show 3D" : "Show original"))
         }
       }.buttonStyle(.plain).foregroundStyle(Ink.paper)
         .background(Ink.night.opacity(0.78), in: Capsule())
@@ -851,7 +851,7 @@ struct Player: View {
         }
         .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
         .onTapGesture { if console.mode != .video { expanded.toggle() } }
-        .accessibilityLabel("Original display")
+        .accessibilityLabel(I18n.ui("Original display"))
     }
 
     private func controls(wide: Bool) -> some View {
@@ -869,7 +869,7 @@ struct Player: View {
           .background(Ink.night.opacity(0.76), in: Circle())
           .shadow(color: .black.opacity(0.3), radius: 5, y: 3)
           .contentShape(Rectangle())
-          .accessibilityLabel("Direction pad")
+          .accessibilityLabel(I18n.ui("Direction pad"))
           .gesture(
             DragGesture(minimumDistance: 0).onChanged { touch in
               let x = touch.location.x - 63

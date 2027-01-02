@@ -56,7 +56,7 @@ HOST = (
     ]
     + ["Platform/Host/Player.swift"]
 )
-ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
+ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'I18n', 'Models', 'Packs', 'Session', 'World')]
 SHARED = [
     "Platform/Core/" + name + ".h"
     for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
@@ -505,6 +505,13 @@ def spec(classic=False, packages=None, brand=None, *, ipad=False):
                     "buildPhase": "resources",
                 }
             )
+            targets[name]["sources"].append(
+                {
+                    "path": "Console/Localization",
+                    "type": "folder",
+                    "buildPhase": "resources",
+                }
+            )
         # Stamp a target-local plist before Xcode processes and signs the app.
         # Building Classic in parallel must not change the enhanced app's plist.
         targets[name]["preBuildScripts"] = [
@@ -538,6 +545,9 @@ def product(app):
     if app.stem in {APP, CLASSIC}:
         expected.add("Hardware")
         expected.update("Hardware/" + n for n in hardware(app.resolve() / "Hardware"))
+        expected.add("Localization")
+        expected.update(
+            "Localization/" + p.name for p in (IOS / "Console/Localization").glob("*.json"))
     if not (app/'default.metallib').is_file():
         raise ValueError('missing compiled shader code')
     for item in app.rglob('*'):

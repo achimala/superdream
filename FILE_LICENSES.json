@@ -77,9 +77,14 @@
       "sha256": "7e6677bddb49415f76538e4077424baad647ad5ab839ba5d5313d2a03c0cc3d0",
       "source": "LICENSING.md"
     },
+    "LOCALIZATION.md": {
+      "license": "MIT",
+      "sha256": "d381acee1215bafeee9cbb1166fd78177fa3c07448e1f914a8d6f0eb2abdda5c",
+      "source": "LOCALIZATION.md"
+    },
     "README.md": {
       "license": "MIT",
-      "sha256": "e7d8ab1cd7ab2d69b022b7ec43f8bd0834118e6bcd59b5b2974915a82783190b",
+      "sha256": "6c874ed2ac2e78646ca7453fded5d39d9d73ef77743f02813124cfd742e03569",
       "source": "README.md"
     },
     "RELEASE.md": {
@@ -144,7 +149,7 @@
     },
     "ios/Console/AppSettings.swift": {
       "license": "MIT",
-      "sha256": "e1cc3b61a706dfb40b657ecb356f05596022d5a3cdd2af7c8233a8b51a4746a2",
+      "sha256": "4a32343375fe047dc13904af40399fd8e9a0e522a7ae295e509aa66e425ec082",
       "source": "ios/Console/AppSettings.swift"
     },
     "ios/Console/AppUpdates.swift": {
@@ -164,7 +169,7 @@
     },
     "ios/Console/ConsoleController.swift": {
       "license": "MIT",
-      "sha256": "9e59f2664f342b4a4f79c9fdab3e0ba8c8882fd6ebef51dbfdabf158f5b15fe6",
+      "sha256": "5c46d22393176e81e715a67776e41f427df6955270cc8be9a545f59c150148ef",
       "source": "ios/Console/ConsoleController.swift"
     },
     "ios/Console/ContentStore.swift": {
@@ -189,7 +194,7 @@
     },
     "ios/Console/Enhancements.swift": {
       "license": "MIT",
-      "sha256": "51f413d8cb329bf500f949eefa19c7423cfcc9840d08f4508b70f5ee5f807d11",
+      "sha256": "d88285cd7bc969d6cd42ff1b14f2c041cfc8d42fd2ef5284b2703564909a5cdf",
       "source": "ios/Console/Enhancements.swift"
     },
     "ios/Console/Hardware.sha256": {
@@ -1014,12 +1019,12 @@
     },
     "ios/Console/Library/CartridgeStage.swift": {
       "license": "MIT",
-      "sha256": "0fb7c93b76ee821cfec8c6d27163f6b10ef4a2ca63b954645281d0a8b1bd2d49",
+      "sha256": "12c5129dc1bf4bb5b15cc8a132de91bfa6374e73c7ba05e500a4c2def1982f6d",
       "source": "ios/Console/Library/CartridgeStage.swift"
     },
     "ios/Console/Library/DeckShell.swift": {
       "license": "MIT",
-      "sha256": "046ff436ef1df153cb3a03965cb4e3398684510e9c7cb805f51e46efbaa85121",
+      "sha256": "dfe322ca78bb8596221d1ada8b31be7992f74499f9699ac179490ed533166f1d",
       "source": "ios/Console/Library/DeckShell.swift"
     },
     "ios/Console/Library/Handheld.swift": {
@@ -1029,7 +1034,7 @@
     },
     "ios/Console/Library/HoloShelf.swift": {
       "license": "MIT",
-      "sha256": "2c3422180c525a86dc2397390f25bf3bb8e81cd6a6fc3df6c37cc67a83cc05ad",
+      "sha256": "cb79e44e852def72edd2ec70ef33d640051c87a99149fd30ae562e9cd2d35c64",
       "source": "ios/Console/Library/HoloShelf.swift"
     },
     "ios/Console/Library/HoloStage.swift": {
@@ -1044,7 +1049,7 @@
     },
     "ios/Console/Library/Library.swift": {
       "license": "MIT",
-      "sha256": "8bee0ef188e0d55880b2a7eedfbd9ad4c85701d81521100bf8a1ee8883e6feae",
+      "sha256": "5e3a9b546a25991267770e5a2ab93a141e0acc2492665eeaa75475c7c30699db",
       "source": "ios/Console/Library/Library.swift"
     },
     "ios/Console/Library/PrintedLabel.swift": {
@@ -1054,8 +1059,18 @@
     },
     "ios/Console/Library/SaveBackup.swift": {
       "license": "MIT",
-      "sha256": "277918b982d2a2ecdeb6d1e38d2e7c43132d04ffd143ee799d52ed5ea8752a2a",
+      "sha256": "0f792bf4456b196ecb173a5e281856114e40f912a2c5b8f19037a4eb66efbc8a",
       "source": "ios/Console/Library/SaveBackup.swift"
+    },
+    "ios/Console/Localization/zh-Hans.json": {
+      "license": "MIT",
+      "sha256": "f3e538ed6bb18a29f50e7e297b01b3b936610ed6f051302a862305f10ee0cd64",
+      "source": "ios/Console/Localization/zh-Hans.json"
+    },
+    "ios/Console/Localization/zh-Hant.json": {
+      "license": "MIT",
+      "sha256": "6cf29b5c198b733eea270ef673df7d1818a3aec675765da99d5a2d3453af32e0",
+      "source": "ios/Console/Localization/zh-Hant.json"
     },
     "ios/Console/Main.swift": {
       "license": "MIT",
@@ -1099,7 +1114,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "1da9bddd29c8900afe86bdc537185a6a4b6e0c1cd904590487f6cc4443d0e358",
+      "sha256": "df0984f97821cf2fe62fd9a86f7aa9cf947b04fa7a9fec6d9e6c467bbcd13f01",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -5347,6 +5362,11 @@
       "sha256": "9030ccd7fee7a52adaf75fd6edddf3a1e7cc50100e54269d9c92cb3b6b9e382a",
       "source": "ios/Platform/Engine/Archive.swift"
     },
+    "ios/Platform/Engine/I18n.swift": {
+      "license": "MIT",
+      "sha256": "84b9e87ac2d2e160122fd7871e6f36361815e06be7c334b7fb4d9341849ff462",
+      "source": "ios/Platform/Engine/I18n.swift"
+    },
     "ios/Platform/Engine/Models.swift": {
       "license": "MIT",
       "sha256": "8faf8ffc1ccf1a2225749e107bce77835c047e3b6036ee8faae2b7b6e190c270",
@@ -5369,7 +5389,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "ce1fe0dd6d152e01e206a5bcd5f97584956cf9ca72ea54c0466f61b81f752755",
+      "sha256": "37cdff2ad3b1372112f6812c9f4bd43cbcecee0388331ac812b556ee5e13f9c5",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {
@@ -5486,6 +5506,11 @@
       "license": "MIT",
       "sha256": "564cc7afe4c24ab68edd9a1cdae00b8453f47c10e9881db5d459540f9f01ba53",
       "source": "ios/Tests/test_emerald.py"
+    },
+    "ios/Tests/test_i18n.py": {
+      "license": "MIT",
+      "sha256": "65348ff50adb4f218a6b79ee6378524a19fafc83fbddab1d2f7a5b4c0c326891",
+      "source": "ios/Tests/test_i18n.py"
     },
     "ios/Tests/test_move_cues.py": {
       "license": "MIT",

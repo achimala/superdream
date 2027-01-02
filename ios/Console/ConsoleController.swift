@@ -258,8 +258,8 @@ import PlatformKit
   }
   private func report(_ error: Error) {
     finishReturn()
-    let alert = UIAlertController(title: "Library", message: error.localizedDescription, preferredStyle: .alert)
-    alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in self?.showLibrary() })
+    let alert = UIAlertController(title: I18n.ui("Library"), message: I18n.ui(error.localizedDescription), preferredStyle: .alert)
+    alert.addAction(UIAlertAction(title: I18n.ui("OK"), style: .default) { [weak self] _ in self?.showLibrary() })
     present(alert, animated: true)
   }
 }

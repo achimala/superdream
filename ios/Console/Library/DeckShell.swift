@@ -1,3 +1,4 @@
+import PlatformKit
 import UIKit
 
 /// Rendered case, LCD and moving parts in the same coordinate system.
@@ -573,7 +574,7 @@ public final class DeckCross: UIView {
     }
     isAccessibilityElement = true
     accessibilityIdentifier = "Cross"
-    accessibilityLabel = "Move"
+    accessibilityLabel = I18n.ui("Move")
     accessibilityTraits = .allowsDirectInteraction
   }
   public required init?(coder: NSCoder) { fatalError() }

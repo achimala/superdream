@@ -1,3 +1,4 @@
+import PlatformKit
 import SceneKit
 import UIKit
 
@@ -409,8 +410,8 @@ final class CartridgeStage: UIControl {
   func show(_ item: Cartridge?, animated: Bool) {
     cartridge.isHidden = item == nil
     beam.isHidden = item == nil
-    caption.text = item.map { "▶   " + $0.title } ?? "Import from Files"
-    accessibilityLabel = item.map { "Play " + $0.title } ?? "Import a game"
+    caption.text = item.map { "▶   " + $0.title } ?? I18n.ui("Import from Files")
+    accessibilityLabel = item.map { I18n.ui("Play") + " " + $0.title } ?? I18n.ui("Import a game")
     pool.intensity = item == nil ? 0 : 235
     guard let item, lastSlot != item.slot else { return }
     lastSlot = item.slot
