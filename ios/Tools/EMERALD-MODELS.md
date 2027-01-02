@@ -6,7 +6,7 @@ Make your own models or choose ones you have permission to use. Third-party mode
 
 ## Supported ROM
 
-Enhanced graphics support the original unmodified English and French editions of Emerald (revision 0). [Regional support](REGIONS.md) is in beta. Both use one graphics pack. Each edition keeps its own saves.
+Enhanced graphics support the original unmodified English, French, German, Spanish and Italian editions of Emerald (revision 0). [Regional support](REGIONS.md) is in beta. All five use one graphics pack. Each edition keeps its own saves.
 
 ## Import on your iPhone
 

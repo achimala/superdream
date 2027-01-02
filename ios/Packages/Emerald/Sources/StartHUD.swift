@@ -16,6 +16,14 @@ struct FieldMenuLabels {
 
   static var current: FieldMenuLabels {
     switch emeraldCode() {
+    case 0x44455042: // BPED
+      return .init(bag: "Beutel", save: "Sichern", option: "Optionen", retire: "Aufgeben",
+                   rest: "Pause", exit: "Zurück",
+                   pockets: ["Items", "Pokébälle", "TMs & VMs", "Beeren", "Basis-Items"],
+                   backToField: "Zurück zum Spiel.",
+                   fight: "Kampf", run: "Flucht", yes: "Ja", no: "Nein", next: "Weiter",
+                   choosePartner: "Wähle einen Partner", chooseMove: "Wähle eine Attacke",
+                   confirmPartner: { "\($0) wählen?" }, action: { "Was soll \($0) tun?" })
     case 0x46455042: // BPEF
       return .init(bag: "Sac", save: "Sauver", option: "Options", retire: "Abandonner",
                    rest: "Pause", exit: "Retour",
@@ -24,6 +32,22 @@ struct FieldMenuLabels {
                    fight: "Attaque", run: "Fuite", yes: "Oui", no: "Non", next: "Suite",
                    choosePartner: "Choisis un partenaire", chooseMove: "Choisis une attaque",
                    confirmPartner: { "Choisir \($0) ?" }, action: { "Que doit faire \($0) ?" })
+    case 0x53455042: // BPES
+      return .init(bag: "Mochila", save: "Guardar", option: "Opciones", retire: "Retirarse",
+                   rest: "Descansar", exit: "Salir",
+                   pockets: ["Objetos", "Poké Balls", "MT y MO", "Bayas", "Objetos clave"],
+                   backToField: "Volver al juego.",
+                   fight: "Luchar", run: "Huir", yes: "Sí", no: "No", next: "Continuar",
+                   choosePartner: "Elige un compañero", chooseMove: "Elige un movimiento",
+                   confirmPartner: { "¿Elegir a \($0)?" }, action: { "¿Qué hará \($0)?" })
+    case 0x49455042: // BPEI
+      return .init(bag: "Zaino", save: "Salva", option: "Opzioni", retire: "Ritirati",
+                   rest: "Riposa", exit: "Esci",
+                   pockets: ["Strumenti", "Poké Ball", "MT e MN", "Bacche", "Strumenti base"],
+                   backToField: "Torna al gioco.",
+                   fight: "Lotta", run: "Fuga", yes: "Sì", no: "No", next: "Continua",
+                   choosePartner: "Scegli un compagno", chooseMove: "Scegli una mossa",
+                   confirmPartner: { "Scegli \($0)?" }, action: { "Cosa farà \($0)?" })
     default:
       return .init(bag: "Bag", save: "Save", option: "Option", retire: "Retire",
                    rest: "Rest", exit: "Exit",

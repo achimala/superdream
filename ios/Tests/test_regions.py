@@ -23,7 +23,10 @@ class RegionTests(unittest.TestCase):
         self.assertNotIn("__METADATA__", html)
         self.assertIn("default-src 'none'", html)
         # Independent task addresses include the Thumb flag.
-        anchors = {"BPEF": (0x08085e6d, 0x08098165, 0x0809fa49)}
+        anchors = {"BPED": (0x08085e79, 0x08098171, 0x0809fa51),
+                   "BPEF": (0x08085e6d, 0x08098165, 0x0809fa49),
+                   "BPEI": (0x08085e71, 0x08098169, 0x0809fa49),
+                   "BPES": (0x08085e71, 0x08098169, 0x0809fa49)}
         for code, expected in anchors.items():
             with self.subTest(code=code):
                 source = (regions.EMERALD / "Sources/EditionData.h").read_text()
@@ -38,11 +41,13 @@ class RegionTests(unittest.TestCase):
                                  expected)
                 self.assertTrue(all(regions.BASE <= x < 0x09000000
                                     for pair in table.items() for x in pair))
-                for start, end in [(0x08274320, 0x082745a0), (0x0827e38d, 0x0827e3c2),
-                                   (0x085e9b96, 0x085e9bb5), (0x085cc834, 0x085cc980)]:
-                    self.assertLess(table[start], table[end])
-                self.assertNotEqual(table[0x085e9bb5] - table[0x085e9b96], 31)
+                if code in ("BPED", "BPEF"):
+                    for start, end in [(0x08274320, 0x082745a0), (0x0827e38d, 0x0827e3c2),
+                                       (0x085e9b96, 0x085e9bb5), (0x085cc834, 0x085cc980)]:
+                        self.assertLess(table[start], table[end])
+                    self.assertNotEqual(table[0x085e9bb5] - table[0x085e9b96], 31)
 
+    @unittest.skipUnless(sys.platform == "darwin", "requires CommonCrypto")
     def test_cartridge_switch(self):
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp) / "editions"
