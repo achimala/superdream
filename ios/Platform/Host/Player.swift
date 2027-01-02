@@ -12,6 +12,15 @@ public enum GameAudioSession {
   }
 }
 
+func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
+  guard let provider = CGDataProvider(data: pixels as CFData) else { return nil }
+  return CGImage(
+    width: width, height: height, bitsPerComponent: 8,
+    bitsPerPixel: 32, bytesPerRow: 4 * width, space: CGColorSpaceCreateDeviceRGB(),
+    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+    provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+}
+
 @MainActor private final class Console: NSObject, ObservableObject {
   let session: Session
   let screen = UIImageView()
@@ -156,13 +165,7 @@ public enum GameAudioSession {
         shell?.illuminate($0.baseAddress, width: session.width, height: session.height)
       }
     #endif
-    if let provider = CGDataProvider(data: pixels as CFData),
-      let frame = CGImage(
-        width: session.width, height: session.height, bitsPerComponent: 8,
-        bitsPerPixel: 32, bytesPerRow: 4 * session.width, space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-    {
+    if let frame = classicFrame(pixels, width: session.width, height: session.height) {
       screen.image = UIImage(cgImage: frame)
     }
   }

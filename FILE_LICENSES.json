@@ -164,7 +164,7 @@
     },
     "ios/Console/ConsoleController.swift": {
       "license": "MIT",
-      "sha256": "4f836509f1627076b954a067be195f514ab716e3091f1b1ca504e18030664cb7",
+      "sha256": "20efdb6505cfacc17c9adb223c656f17f89fff44409d14c06b573b6c6592af70",
       "source": "ios/Console/ConsoleController.swift"
     },
     "ios/Console/ContentStore.swift": {
@@ -1134,7 +1134,7 @@
     },
     "ios/Console/Library/SaveBackup.swift": {
       "license": "MIT",
-      "sha256": "897e6579793f4b2382488462b908e2809e50b5cd4c617b2929d7d5055348526b",
+      "sha256": "277918b982d2a2ecdeb6d1e38d2e7c43132d04ffd143ee799d52ed5ea8752a2a",
       "source": "ios/Console/Library/SaveBackup.swift"
     },
     "ios/Console/Main.swift": {
@@ -4809,7 +4809,7 @@
     },
     "ios/Packages/Emerald/Sources/SurfRide.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d1f6bdcbf926f0ecebed82094971fc5ace6053c8860601ae3be8710a9a3a2e9b",
+      "sha256": "4ddb56c3dd9254195383b5095c0dbf1a1d528970e8c1795a5af41d64c9cb9379",
       "source": "ios/Packages/Emerald/Sources/SurfRide.swift"
     },
     "ios/Packages/Emerald/Sources/SurfTake.swift": {
@@ -5354,12 +5354,12 @@
     },
     "ios/Platform/Core/GameCore.h": {
       "license": "MIT",
-      "sha256": "3f18b88dbdc2633705f6ac7f6a1a5c53433f34404cba5a11aeec361db9e0c68d",
+      "sha256": "b9379a1c090eea2ccbb0625fa69b11b2f8c5ddf284337b48b907aa695a3952d6",
       "source": "ios/Platform/Core/GameCore.h"
     },
     "ios/Platform/Core/GameDriver.h": {
       "license": "MIT",
-      "sha256": "0dd3fcfae64c54ac33991148816b16d9127241ac961fba4c075ce0d0eff2864b",
+      "sha256": "e942eb55eecadcd3fb077712c24a8457be120833e32b0193457fcf53aeea9363",
       "source": "ios/Platform/Core/GameDriver.h"
     },
     "ios/Platform/Core/GameRead.h": {
@@ -5409,7 +5409,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "2fbb50b33dc6d8bd7f759597c582567210ca663267db4b287902bc22479038db",
+      "sha256": "9393c9e5c607d7a2f2f85f5920aa1ac214747ed7f7bb4905643d2d2463e67789",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {
@@ -5512,6 +5512,11 @@
       "sha256": "2a6f40978995a5091f5b3bc10153e449629d67de5c5b59ee71c5cb68556d7d1f",
       "source": "ios/Tests/SessionProbe.swift"
     },
+    "ios/Tests/test_autosaves.py": {
+      "license": "MIT",
+      "sha256": "918707d9b03ece379c4e34bb35ac04dbb4d3e3e8d8aab0a8e4742984dfde83cd",
+      "source": "ios/Tests/test_autosaves.py"
+    },
     "ios/Tests/test_content_store.py": {
       "license": "MIT",
       "sha256": "fa0ac37c58d987e332d40135e32d786dd288468f7f6eb052286508dd1ab0e4e9",
@@ -5546,6 +5551,11 @@
       "license": "MIT",
       "sha256": "97de0e94338737ea24f598cc5a27d4765654810e461d90a886c1b578037446da",
       "source": "ios/Tests/test_session.py"
+    },
+    "ios/Tests/test_surface_costume.py": {
+      "license": "MIT",
+      "sha256": "b48d76b83fdc5627d6a4a3dc17466595e32bde70fcbbd5d3a28f685cd7e538b0",
+      "source": "ios/Tests/test_surface_costume.py"
     },
     "ios/Tools/EMERALD-MODELS.md": {
       "license": "PolyForm-Noncommercial-1.0.0",

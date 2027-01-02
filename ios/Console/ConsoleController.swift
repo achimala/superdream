@@ -10,6 +10,7 @@ import PlatformKit
   private var unavailable: [String: String] = [:]
   private var current: String?
   private var playing: UIViewController?
+  private var autosave: Task<Void, Never>?
   private weak var frozenFrame: UIView?
   func finishReturn() {
     frozenFrame?.removeFromSuperview()
@@ -110,6 +111,8 @@ import PlatformKit
 
   private func stop() throws {
     try session?.endSession()
+    autosave?.cancel()
+    autosave = nil
     playing?.willMove(toParent: nil)
     playing?.view.removeFromSuperview()
     playing?.removeFromParent()
@@ -218,6 +221,18 @@ import PlatformKit
     child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(child.view)
     child.didMove(toParent: self)
+    if let store = try? SaveBackup(item) {
+      autosave = Task { [weak self] in
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(60)) } catch { return }
+          guard let self, !Task.isCancelled else { return }
+          guard self.presentedViewController == nil,
+            self.view.window?.windowScene?.activationState == .foregroundActive
+          else { continue }
+          await store.autosave()
+        }
+      }
+    }
     UserDefaults.standard.set(item.slot, forKey: "current")
   }
 
