@@ -118,6 +118,19 @@ class Localization(unittest.TestCase):
             source = (ROOT / "ios" / (name + ".swift")).read_text(encoding="utf-8")
             body = source.split("var errorDescription", 1)[1]
             wanted.update(re.findall(TEXT, re.split(r"\n {4,6}\}\n {2,4}\}", body)[0]))
+        engine = (ROOT / "ios/Platform/Engine/Models.swift").read_text(encoding="utf-8")
+        errors = re.findall(r"case \w+ = " + TEXT, engine.split("enum ImportError", 1)[1].split("}", 1)[0])
+        session = (ROOT / "ios/Platform/Engine/Session.swift").read_text(encoding="utf-8")
+        notices = re.findall(r"notice =\s+" + TEXT, session)
+        self.assertEqual(len(notices), 2)
+        # The main button of the library looks up a label it chose earlier.
+        shelf = (ROOT / "ios/Console/Library/HoloShelf.swift").read_text(encoding="utf-8")
+        actions = [
+            text for line in re.findall(r"\bkey = \(\"[\w.]+\", (.*)\)", shelf)
+            for text in re.findall(TEXT, line)]
+        self.assertEqual(
+            (len(errors), sorted(actions)), (6, ["Choose game", "Eject", "Insert", "Play", "Resume"]))
+        wanted.update(errors + notices + actions)
         self.assertGreater(len(wanted), 150)
         for code, pack in self.packs.items():
             self.assertEqual(wanted - pack["ui"].keys(), set(), code)

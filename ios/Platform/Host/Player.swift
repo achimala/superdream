@@ -671,7 +671,7 @@ struct Player: View {
     ) {
       Button(I18n.ui("OK")) {}
     } message: {
-      Text(errorText ?? "")
+      Text(errorText.map(I18n.ui) ?? "")
     }
   }
 
