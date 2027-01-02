@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "PairedBattle.h"
 #include "RecordedBattle.h"
@@ -38,7 +39,7 @@ static bool menu(PairedBattleFrame *p) {
     if (f->menu == BattleNoCursor) return true;
     int id = f->owner;
     if (f->menu == BattleYesNoCursor) return id == -1 || (p->controlled & bit(id));
-    if (!(p->controlled & p->alive & bit(id)) || f->mainFunction != choose)
+    if (!(p->controlled & p->alive & bit(id)) || f->mainFunction != emeraldAddress(choose))
         return false;
     if (f->menu == BattleActionCursor) return true;
     if (f->moveSlot < 0 || f->moveSlot >= BattleMoves) return false;
@@ -59,8 +60,8 @@ static bool menu(PairedBattleFrame *p) {
 
 static bool orders(const GameReadPort *c, PairedBattleFrame *p) {
     const BattleFrame *f = &p->battle;
-    if (f->mainFunction != choose && f->mainFunction != orderTurn &&
-        f->mainFunction != beginTurn) return true;
+    if (f->mainFunction != emeraldAddress(choose) && f->mainFunction != emeraldAddress(orderTurn) &&
+        f->mainFunction != emeraldAddress(beginTurn)) return true;
     unsigned work = c->word(battleStruct);
     if ((work & 3) || work < 0x02000000 || work > 0x02040000 - moveSlots - 4) return false;
     for (int i = 0; i < 4; ++i) {
@@ -131,7 +132,7 @@ static bool decode(const GameReadPort *c, PairedBattleFrame *p) {
         unsigned sprite = byte(c, spriteIDs+i);
         if (sprite < 64) {
             unsigned s = sprites+68*sprite;
-            if ((byte(c, s+62) & 5) == 1 && c->word(s+28) != 0x080a6f99)
+            if ((byte(c, s+62) & 5) == 1 && c->word(s+28) != emeraldAddress(0x080a6f99))
                 p->sprites |= bit(i); // exclude departing trainers
         }
         bool announce = f->printerOwner == i && b->stringID == usedMove;
@@ -149,14 +150,14 @@ static bool decode(const GameReadPort *c, PairedBattleFrame *p) {
     // stay hidden through the send-out message and start of the toss.
     p->vacantReturn = !p->alive && !p->sprites && !p->entering &&
                       f->outcome == BattleOngoing &&
-                      f->mainFunction == 0x0803e019 &&
-                      f->script == 0x082da81c && f->battlers[0].mon.hp == 0 &&
+                      f->mainFunction == emeraldAddress(0x0803e019) &&
+                      f->script == emeraldAddress(0x082da81c) && f->battlers[0].mon.hp == 0 &&
                       battlePlayerControls(f, 0);
     // Build coverage after all four positions have contributed to alive.
     if (p->source >= 0)
-        p->aim = footprint(p->alive, p->source, p->target, byte(c, moveData+12*p->move+6));
+        p->aim = footprint(p->alive, p->source, p->target, byte(c, emeraldAddress(moveData)+12*p->move+6));
     // Until each trainer throws, spriteIDs can still refer to trainers.
-    switch (f->mainFunction) {
+    switch (emeraldKey(f->mainFunction)) {
         case 0x0803af81: case 0x0803b121: case 0x0803b159:
         case 0x0803b181: case 0x0803b25d: case 0x0803b1dd:
             p->trainerIntro = true;
@@ -169,16 +170,16 @@ static bool decode(const GameReadPort *c, PairedBattleFrame *p) {
             p->trainerIntro = true;
             // Before the player's balls launch, the partner ID can still
             // alias a visible enemy sprite from earlier in the intro.
-            if (f->battlers[0].controller == 0x08057459 ||
-                f->battlers[0].controller == recordIdle)
+            if (f->battlers[0].controller == emeraldAddress(0x08057459) ||
+                f->battlers[0].controller == emeraldAddress(recordIdle))
               p->sprites &= 10;
             break;
     }
-    if (f->menu == BattleYesNoCursor && f->script == 0x082dabf4)
+    if (f->menu == BattleYesNoCursor && f->script == emeraldAddress(0x082dabf4))
       p->proposed = c->half(0x020244e2);
     // During defeat speeches Emerald reuses enemy sprite IDs for trainers.
     if (f->outcome == BattleWon &&
-        (f->opponentB.partySize || f->mainFunction == 0x0803dcd9))
+        (f->opponentB.partySize || f->mainFunction == emeraldAddress(0x0803dcd9)))
       p->sprites &= 5;
     if (f->flags & BattleRecorded)
       return f->menu == BattleNoCursor;
@@ -192,39 +193,39 @@ unsigned pairedBattleTransfer(const PairedBattleFrame *previous) {
   if (!previous || !previous->battle.valid || !(previous->alive & 5))
     return 0;
   const BattleFrame *f = &previous->battle;
-  if (!previous->proposed && f->mainFunction != 0x0803df71)
+  if (!previous->proposed && f->mainFunction != emeraldAddress(0x0803df71))
     return 0;
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb ||
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() ||
       c->word(battleType) != f->flags || c->word(0x02024068) ||
       c->word(0x03005d04) != f->mainFunction)
     return 0;
   unsigned ticks = c->frame - f->frame;
   unsigned cb = c->word(0x030022c4), script = c->word(0x02024214);
-  if (f->mainFunction == 0x0803df71) {
-    unsigned leave = f->flags == BattleStevenTeam ? 0x081639ad : 0x080b1919;
+  if (f->mainFunction == emeraldAddress(0x0803df71)) {
+    unsigned leave = f->flags == BattleStevenTeam ? emeraldAddress(0x081639ad) : emeraldAddress(0x080b1919);
     if (ticks > 16 || f->outcome != BattleWon ||
-        byte(c, 0x0202433a) != BattleWon || script != 0x082da96c ||
-        (cb != 0x080861cd && cb != 0x080860f5) ||
-        c->word(0x030022c0) != 0x08085e05 || c->word(0x030022c8) != leave ||
+        byte(c, 0x0202433a) != BattleWon || script != emeraldAddress(0x082da96c) ||
+        (cb != emeraldAddress(0x080861cd) && cb != emeraldAddress(0x080860f5)) ||
+        c->word(0x030022c0) != emeraldAddress(0x08085e05) || c->word(0x030022c8) != leave ||
         !byte(c, 0x03000f2c) || byte(c, 0x030026f8) > 3)
       return 0;
     return ticks;
   }
   // The paired prompt belongs to the battle, so LearnMove doesn't
   // have an earlier panel to keep while Summary builds its fifth row.
-  if (ticks > 48 || f->mainFunction != 0x0803e019 || f->script != 0x082dabf4 ||
+  if (ticks > 48 || f->mainFunction != emeraldAddress(0x0803e019) || f->script != emeraldAddress(0x082dabf4) ||
       f->menu != BattleYesNoCursor || f->cursor != 0 || script != f->script ||
       c->half(0x020244e2) != (unsigned)previous->proposed)
     return 0;
   unsigned step = byte(c, 0x02024493);
-  if (cb == 0x08038421 && step == 2 && c->half(0x02037fd8) >> 11 == 16)
+  if (cb == emeraldAddress(0x08038421) && step == 2 && c->half(0x02037fd8) >> 11 == 16)
     return ticks;
-  if (cb != 0x081bfae5 || step != 3)
+  if (cb != emeraldAddress(0x081bfae5) || step != 3)
     return 0;
   unsigned p = c->word(0x0203cf1c);
   if (p < 0x02000000 || p > 0x0203be00 || (p & 3) || c->word(p) != 0x020244ec ||
-      c->word(p + 4) != 0x080a92f9 || byte(c, p + 0x40bc) != 3 ||
+      c->word(p + 4) != emeraldAddress(0x080a92f9) || byte(c, p + 0x40bc) != 3 ||
       c->half(p + 0x40c4) != (unsigned)previous->proposed)
     return 0;
   return ticks;
@@ -259,13 +260,13 @@ bool pairedReplacementRead(PairedReplacement *out) {
         (c->word(battleType) == BattleHillPair &&
          !battleHillMenu(c, BattleHillPair)) ||
         (c->word(battleType) == PikePair && !pikePairRequest(c)) ||
-        c->word(0x030022c4) != 0x081b01b1 || byte(c, 0x0202406c) != 4 ||
-        c->word(menuState + 4) != 0x08059d41 ||
+        c->word(0x030022c4) != emeraldAddress(0x081b01b1) || byte(c, 0x0202406c) != 4 ||
+        c->word(menuState + 4) != emeraldAddress(0x08059d41) ||
         byte(c, menuState + 12) != 0x11 || !byte(c, task + 4) ||
-        c->word(task) != 0x081b3731 || (byte(c, 0x02037fdb) & 128))
+        c->word(task) != emeraldAddress(0x081b3731) || (byte(c, 0x02037fdb) & 128))
       return false;
     uint32_t crc = c->crc32;
-    if (crc != 0x1f1c08fb || c->word(0x080000ac) != 0x45455042 ||
+    if (crc != emeraldCRC() || c->word(0x080000ac) != emeraldCode() ||
         byte(c, 0x080000bc)) return false;
     unsigned flags = c->word(battleType);
     if (challengeDouble(flags)) {
@@ -279,7 +280,7 @@ bool pairedReplacementRead(PairedReplacement *out) {
     if (mask != 1 && mask != 4) return false;
     int id = mask == 1 ? 0 : 2;
     unsigned packet = bufferA + 512*id;
-    if (c->word(controller+4*id) != 0x08059829 ||
+    if (c->word(controller+4*id) != emeraldAddress(0x08059829) ||
         byte(c, packet) != BattleChooseParty || byte(c, packet+1) != 1) return false;
     unsigned p = c->word(menuState);
     unsigned row = byte(c, menuState+13), count = byte(c, 0x020244e9);

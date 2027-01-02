@@ -331,6 +331,86 @@ struct BattleBeat {
     case memento
     case teeterDance = "teeter dance"
 
+    // Emerald move IDs are one-based. Keep this order independent of the
+    // grouping of performances above and of cartridge label spelling.
+    static func cartridge(_ id: Int32) -> Move? {
+      guard id > 0, id <= byID.count else { return nil }
+      return byID[Int(id) - 1]
+    }
+    private static let byID: [Move] = [
+      .pound, .karateChop, .doubleSlap, .cometPunch, .megaPunch,  // 1
+      .payDay, .firePunch, .icePunch, .thunderPunch, .scratch,  // 6
+      .viceGrip, .guillotine, .razorWind, .swordsDance, .cut,  // 11
+      .gust, .wingAttack, .whirlwind, .fly, .bind,  // 16
+      .slam, .vineWhip, .stomp, .doubleKick, .megaKick,  // 21
+      .jumpKick, .rollingKick, .sandAttack, .headbutt, .hornAttack,  // 26
+      .furyAttack, .hornDrill, .tackle, .bodySlam, .wrap,  // 31
+      .takeDown, .thrash, .doubleEdge, .tailWhip, .poisonSting,  // 36
+      .twineedle, .pinMissile, .leer, .bite, .growl,  // 41
+      .roar, .sing, .supersonic, .sonicBoom, .disable,  // 46
+      .acid, .ember, .flamethrower, .mist, .waterGun,  // 51
+      .hydroPump, .surf, .iceBeam, .blizzard, .psybeam,  // 56
+      .bubbleBeam, .auroraBeam, .hyperBeam, .peck, .drillPeck,  // 61
+      .submission, .lowKick, .counter, .seismicToss, .strength,  // 66
+      .absorb, .megaDrain, .leechSeed, .growth, .razorLeaf,  // 71
+      .solarBeam, .poisonPowder, .stunSpore, .sleepPowder, .petalDance,  // 76
+      .stringShot, .dragonRage, .fireSpin, .thunderShock, .thunderbolt,  // 81
+      .thunderWave, .thunder, .rockThrow, .earthquake, .fissure,  // 86
+      .dig, .toxic, .confusion, .psychic, .hypnosis,  // 91
+      .meditate, .agility, .quickAttack, .rage, .teleport,  // 96
+      .nightShade, .mimic, .screech, .doubleTeam, .recover,  // 101
+      .harden, .minimize, .smokescreen, .confuseRay, .withdraw,  // 106
+      .defenseCurl, .barrier, .lightScreen, .haze, .reflect,  // 111
+      .focusEnergy, .bide, .metronome, .mirrorMove, .selfDestruct,  // 116
+      .eggBomb, .lick, .smog, .sludge, .boneClub,  // 121
+      .fireBlast, .waterfall, .clamp, .swift, .skullBash,  // 126
+      .spikeCannon, .constrict, .amnesia, .kinesis, .softboiled,  // 131
+      .hiJumpKick, .glare, .dreamEater, .poisonGas, .barrage,  // 136
+      .leechLife, .lovelyKiss, .skyAttack, .transform, .bubble,  // 141
+      .dizzyPunch, .spore, .flash, .psywave, .splash,  // 146
+      .acidArmor, .crabhammer, .explosion, .furySwipes, .bonemerang,  // 151
+      .rest, .rockSlide, .hyperFang, .sharpen, .conversion,  // 156
+      .triAttack, .superFang, .slash, .substitute, .struggle,  // 161
+      .sketch, .tripleKick, .thief, .spiderWeb, .mindReader,  // 166
+      .nightmare, .flameWheel, .snore, .curse, .flail,  // 171
+      .conversion2, .aeroblast, .cottonSpore, .reversal, .spite,  // 176
+      .powderSnow, .protect, .machPunch, .scaryFace, .faintAttack,  // 181
+      .sweetKiss, .bellyDrum, .sludgeBomb, .mudSlap, .octazooka,  // 186
+      .spikes, .zapCannon, .foresight, .destinyBond, .perishSong,  // 191
+      .icyWind, .detect, .boneRush, .lockOn, .outrage,  // 196
+      .sandstorm, .gigaDrain, .endure, .charm, .rollout,  // 201
+      .falseSwipe, .swagger, .milkDrink, .spark, .furyCutter,  // 206
+      .steelWing, .meanLook, .attract, .sleepTalk, .healBell,  // 211
+      .returnHit, .present, .frustration, .safeguard, .painSplit,  // 216
+      .sacredFire, .magnitude, .dynamicPunch, .megahorn, .dragonBreath,  // 221
+      .batonPass, .encore, .pursuit, .rapidSpin, .sweetScent,  // 226
+      .ironTail, .metalClaw, .vitalThrow, .morningSun, .synthesis,  // 231
+      .moonlight, .hiddenPower, .crossChop, .twister, .rainDance,  // 236
+      .sunnyDay, .crunch, .mirrorCoat, .psychUp, .extremeSpeed,  // 241
+      .ancientPower, .shadowBall, .futureSight, .rockSmash, .whirlpool,  // 246
+      .beatUp, .fakeOut, .uproar, .stockpile, .spitUp,  // 251
+      .swallow, .heatWave, .hail, .torment, .flatter,  // 256
+      .willOWisp, .memento, .facade, .focusPunch, .smellingSalt,  // 261
+      .followMe, .naturePower, .charge, .taunt, .helpingHand,  // 266
+      .trick, .rolePlay, .wish, .assist, .ingrain,  // 271
+      .superpower, .magicCoat, .recycle, .revenge, .brickBreak,  // 276
+      .yawn, .knockOff, .endeavor, .eruption, .skillSwap,  // 281
+      .imprison, .refresh, .grudge, .snatch, .secretPower,  // 286
+      .dive, .armThrust, .camouflage, .tailGlow, .lusterPurge,  // 291
+      .mistBall, .featherDance, .teeterDance, .blazeKick, .mudSport,  // 296
+      .iceBall, .needleArm, .slackOff, .hyperVoice, .poisonFang,  // 301
+      .crushClaw, .blastBurn, .hydroCannon, .meteorMash, .astonish,  // 306
+      .weatherBall, .aromatherapy, .fakeTears, .airCutter, .overheat,  // 311
+      .odorSleuth, .rockTomb, .silverWind, .metalSound, .grassWhistle,  // 316
+      .tickle, .cosmicPower, .waterSpout, .signalBeam, .shadowPunch,  // 321
+      .extrasensory, .skyUppercut, .sandTomb, .sheerCold, .muddyWater,  // 326
+      .bulletSeed, .aerialAce, .icicleSpear, .ironDefense, .block,  // 331
+      .howl, .dragonClaw, .frenzyPlant, .bulkUp, .bounce,  // 336
+      .mudShot, .poisonTail, .covet, .voltTackle, .magicalLeaf,  // 341
+      .waterSport, .calmMind, .leafBlade, .dragonDance, .rockBlast,  // 346
+      .shockWave, .waterPulse, .doomDesire, .psychoBoost,  // 351
+    ]
+
     // BPEE compresses long labels into a 12-character field. For example
     // Thunder Shock is printed as THUNDERSHOCK. Preserve caption spelling.
     private static let names: [String: Move] = Dictionary(
@@ -704,8 +784,11 @@ struct BattleBeat {
         let move = Move.printed(text[i.upperBound...])
       else { return nil }
     let foe = text.hasPrefix("Wild ") || text.hasPrefix("Foe ")
-    var beat = BattleBeat(move: move, side: side ?? (foe ? -1 : 1))
-    beat.printed = side != nil
+    return announcement(move, side: side ?? (foe ? -1 : 1), timed: side != nil)
+  }
+  static func announcement(_ move: Move, side: Float, timed: Bool = true) -> BattleBeat {
+    var beat = BattleBeat(move: move, side: side)
+    beat.printed = timed
     return beat
   }
   #endif

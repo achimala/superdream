@@ -45,7 +45,7 @@ final class GameCorner {
         // The short HUD question repeats the unit from the preceding price line.
         let unit = cartridgeText(0x0821_050c, until: 0xad)
         prompt = cartridgeText(0x0821_0514, until: 0xac) + unit + "?"
-        let rows: [(UInt32, UInt32)] = [(0x085e_b004, 0x085e_b011), (0x085e_b017, 0x085e_b023)]
+        let rows: [(UInt32, UInt32)] = [(0x085e_b004, 0x085e_b011), (emeraldAddress(0x085e_b017), 0x085e_b023)]
         options =
           rows.map { quantity, price in
             let label = cartridgeText(quantity, until: 0xb7).trimmingCharacters(in: .whitespaces)
@@ -53,9 +53,9 @@ final class GameCorner {
           } + ["Exit"]
         break
       }
-      prompt = cartridgeText(0x0821_060d)
+      prompt = cartridgeText(emeraldAddress(0x0821_060d))
       if state.mode == CornerDolls {
-        let rows: [UInt32] = [0x085e_afb6, 0x085e_afcf, 0x085e_afe8]
+        let rows: [UInt32] = [emeraldAddress(0x085e_afb6), emeraldAddress(0x085e_afcf), emeraldAddress(0x085e_afe8)]
         options =
           rows.map { address in
             let parts = cartridgeText(address).split(separator: " ")
@@ -64,7 +64,7 @@ final class GameCorner {
           } + ["Exit"]
       } else {
         // Replace the cartridge's three-byte horizontal tab with the HUD gap.
-        let rows: [UInt32] = [0x085e_b089, 0x085e_b09c, 0x085e_b0af, 0x085e_b0c2, 0x085e_b0d5]
+        let rows: [UInt32] = [emeraldAddress(0x085e_b089), emeraldAddress(0x085e_b09c), emeraldAddress(0x085e_b0af), emeraldAddress(0x085e_b0c2), emeraldAddress(0x085e_b0d5)]
         options =
           rows.map { address in
             cartridgeText(address, until: 0xfc) + "     " + cartridgeText(address + 7)

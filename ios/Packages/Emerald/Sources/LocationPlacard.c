@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "LocationPlacard.h"
 #include "BagText.h"
 #include "PartyName.h"
@@ -15,7 +16,7 @@ static bool baseName(const GameReadPort *c, char *name, size_t capacity) {
   if (!readPartyName(c, owner, 7, name))
     return false;
   size_t used = strlen(name);
-  return menuText(c, 0x085ea72f, 16, name + used, capacity - used);
+  return menuText(c, emeraldAddress(0x085ea72f), 16, name + used, capacity - used);
 }
 
 // Follow the popup printer (080d49b0) and its region lookup (0812456c).
@@ -33,25 +34,25 @@ static bool printedName(const GameReadPort *c, char *name, size_t capacity) {
       if (floor >= 7)
         return false;
     }
-    text = c->word(0x0857f544 + 4 * floor);
+    text = c->word(emeraldAddress(0x0857f544) + 4 * floor);
   } else {
     if (section == 0x56)
       return baseName(c, name, capacity);
     if (section > 0xd4)
       return false;
-    text = c->word(0x085a147c + 8 * section + 4);
+    text = c->word(emeraldAddress(0x085a147c) + 8 * section + 4);
   }
   return text >= 0x08000000 && text <= 0x08ffffe0 &&
          menuText(c, text, 32, name, capacity);
 }
 
 static bool sample(const GameReadPort *c, LocationPlacard *p) {
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      c->word(0x030022c4) != 0x08085e5d)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() ||
+      c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return false;
   unsigned slot = c->byte(0x02039dd4);
   unsigned task = 0x03005e00 + 40 * slot;
-  if (slot >= 16 || !c->byte(task + 4) || c->word(task) != 0x080d487d)
+  if (slot >= 16 || !c->byte(task + 4) || c->word(task) != emeraldAddress(0x080d487d))
     return false;
 
   // 080d487c writes data[2] to BG0VOFS. Exclude startup, the hidden
@@ -82,8 +83,8 @@ static bool sample(const GameReadPort *c, LocationPlacard *p) {
 
 bool locationOnResume(LocationPlacard *p) {
   const GameReadPort *c = gameReadFrame();
-  if (!p || !c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      c->word(0x030022c4) != 0x08085e5d)
+  if (!p || !c || !c->advanced || c->crc32 != emeraldCRC() ||
+      c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return false;
   *p = (LocationPlacard){.frame = c->frame};
   return printedName(c, p->name, sizeof p->name);

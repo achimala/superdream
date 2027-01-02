@@ -14,6 +14,25 @@ private func lookAt(_ eye: V3, _ focus: V3) -> Mat {
   let y = cross(z, x)
   return Mat(rows: [V4(x, -dot(x, eye)), V4(y, -dot(y, eye)), V4(z, -dot(z, eye)), V4(0, 0, 0, 1)])
 }
+// Keep the shadow texel grid and depth range fixed while the camera walks
+// across a room. Include the walls and the same vertical band as fitShadow.
+// Larger interiors still need the moving field projection.
+private func roomLight(width: Int, height: Int) -> Mat? {
+  let size = V3(Float(width), 0, Float(height))
+  let center = (size - V3(1, 0, 1)) * 0.5 + V3(0, 2, 0)
+  let view = lookAt(center + V3(32.4, 20, 8.6), center)
+  let bounds = size + V3(3, 6, 3)
+  let axes = view.transpose.columns
+  func span(_ axis: V4) -> Float {
+    dot(abs(V3(axis.x, axis.y, axis.z)), bounds)
+  }
+  let x = span(axes.0), y = span(axes.1)
+  guard x <= 38, y <= 33, span(axes.2) <= 64 else { return nil }
+  return Mat(rows: [
+    V4(2 / x, 0, 0, 0), V4(0, 2 / y, 0, 0), V4(0, 0, -1 / 72, 0), V4(0, 0, 0, 1),
+  ]) * view
+}
+
 private let sun: Mat = {
   let center = V3(10, 0, 9)
   let ortho = Mat(rows: [
@@ -117,9 +136,8 @@ private struct Frame: FrameUniforms {
     // Ease the horizontal bias to zero at connected east/west edges.
     var offset = min(0.78, max(-0.78, (centerX - pos.x) * 0.11)) * min(1, aspect)
     if let map = region {
-      if map.links.contains(where: { $0.x < 0 && $0.z == 0 }) { offset *= smoothstep(0, 5, pos.x) }
-      if map.links.contains(where: { $0.x > 0 && $0.z == 0 }) {
-        offset *= smoothstep(0, 5, Float(map.width - 1) - pos.x)
+      if let edge = RegionStream.approach(map, at: pos) {
+        offset *= smoothstep(0, 6, edge.distance)
       }
       // The ferry channels meet off-centre. Aiming at the new map's
       // midpoint at the border would jerk the camera sideways by a tile.
@@ -578,14 +596,50 @@ final class Renderer {
   // small reserve outside the visible dictionary so hidden actors never draw.
   private var spareModels: [(url: URL, pack: TownAssets, bytes: Int)] = []
 
-  private func person(_ url: URL, town: TownAssets) -> TownAssets? {
+  // Pending outfits have no authority over the cast. Keep drawing the
+  // map's own actor until its exact replacement is ready.
+  private var pendingPeople = [URL: PreparedModel]()
+  private var edgePeople = [URL: PreparedModel]()
+  private var nextEdge: Int32?
+
+  private func person(_ url: URL, town: TownAssets, streaming: Bool = false) -> TownAssets? {
     if let i = spareModels.firstIndex(where: { $0.url == url }) {
       return spareModels.remove(at: i).pack
+    }
+    if streaming {
+      let task = pendingPeople[url] ?? edgePeople.removeValue(forKey: url) ?? arriving[url]
+        ?? (approaching?.url == url ? approaching : nil)
+        ?? PreparedModel(url, device: gpu.queue.device, lighting: town)
+      if approaching === task { approaching = nil }
+      if task.finished.wait(timeout: .now()) != .success {
+        pendingPeople[url] = task
+        return nil
+      }
+      pendingPeople[url] = nil
+      return task.model
     }
     if let task = arriving[url], task.finished.wait(timeout: .now()) == .success, let pack = task.model {
       return pack
     }
     return try? TownAssets(gpu.queue.device, root: url, lighting: town)
+  }
+
+  // Choose a complete performance before staging the ball. A missing or
+  // unloadable optional costume leaves the embedded throw and grip together.
+  private func playerPitch(_ town: TownAssets) -> TownAssets? {
+    guard let url = HumanCatalog.playerPitch(gameReadFrame()?.pointee),
+      !unavailable.contains(url) else { return nil }
+    if let cached = people[url] { return cached }
+    guard let pack = person(url, town: town),
+      let grip = pack.scene.grip, grip.count == 13, grip.allSatisfy({ $0.count == 3 }),
+      !pack.scene.chunks.isEmpty,
+      pack.scene.chunks.allSatisfy({ $0.actor == 410 && $0.poses == 13 })
+    else {
+      unavailable.insert(url)
+      return nil
+    }
+    people[url] = pack
+    return pack
   }
 
   private func keep(_ pack: TownAssets, at url: URL) {
@@ -656,15 +710,32 @@ final class Renderer {
     }
   }
 
-  private func expectPeople(_ map: Int32, _ player: V2, _ town: TownAssets) {
+  private func expectEdge(_ map: Region, at player: V2, town: TownAssets) {
+    let edge = RegionStream.approach(map, at: player)
+    let link = edge.flatMap { $0.distance <= 6 ? $0.link : nil }
+    guard link?.id != nextEdge else { return }
+    nextEdge = link?.id
+    edgePeople.removeAll()
+    guard let link else { return }
+    for url in HumanCatalog.arrivals(across: link, from: player) {
+      guard people[url] == nil, !unavailable.contains(url), pendingPeople[url] == nil,
+        approaching?.url != url, arriving[url] == nil,
+        !spareModels.contains(where: { $0.url == url }) else { continue }
+      edgePeople[url] = PreparedModel(url, device: gpu.queue.device, lighting: town)
+      if edgePeople.count == 4 { break }
+    }
+  }
+
+  private func expectPeople(_ region: Region, _ player: V2, _ town: TownAssets) {
+    let map = region.id
     guard let x = Int16(exactly: player.x.rounded()), let z = Int16(exactly: player.y.rounded())
     else {
       return
     }
     let tile = SIMD3(Int32(x), Int32(z), map)
+    if tile != lastTile { expectEdge(region, at: player, town: town) }
     guard let previous = lastTile, previous.z == map else {
       approaching = nil
-      spareModels.removeAll()
       lastTile = tile
       return
     }
@@ -685,7 +756,8 @@ final class Renderer {
       let url = HumanCatalog.approaching(
         map, at: SIMD2(tile.x, tile.y), heading: heading,
         skip: { url in
-          people[url] != nil || unavailable.contains(url) || spareModels.contains { $0.url == url }
+          people[url] != nil || pendingPeople[url] != nil || edgePeople[url] != nil
+            || unavailable.contains(url) || spareModels.contains { $0.url == url }
         })
     else { return }
     approaching = PreparedModel(url, device: gpu.queue.device, lighting: town)
@@ -706,6 +778,7 @@ final class Renderer {
   private var backdrop: MTLTexture?
   private var ink = BattleInk()
   private var furniture = BattleInk()
+  private var roomInk = RoomInk()
   private var battleMotion = BattleMotion()
 
   /// Continuous single-battle shots and the two send-outs share a lens.
@@ -938,6 +1011,9 @@ final class Renderer {
       self?.regions.trim()
       self?.horizon.trim()
       self?.approaching = nil
+      self?.nextEdge = nil
+      self?.edgePeople.removeAll()
+      self?.pendingPeople.removeAll()
       self?.doorway = nil
       self?.arriving.removeAll()
       self?.expectedCourt = nil
@@ -966,6 +1042,9 @@ final class Renderer {
     arriving.removeAll()
     approaching = nil
     lastTile = nil
+    nextEdge = nil
+    edgePeople.removeAll()
+    pendingPeople.removeAll()
     spareModels.removeAll()
     humanPoses.removeAll()
     unavailable.removeAll()
@@ -1168,9 +1247,14 @@ final class Renderer {
       enc.setFragmentTexture(town.maps.count > 1 ? town.maps[1] : bake, index: 4)
       enc.setFragmentTexture(rescue?.probes ?? town.probes, index: 3)
     }
-    var identity = matrix_identity_float4x4
-    enc.setVertexBytes(&identity, length: 64, index: 5)
-    enc.setVertexBuffer(town.vertices, offset: 0, index: 4)
+    // Grove.draw reuses slots 4 and 5 for leaf centers and UInt16 tree IDs.
+    // Switching pipelines leaves those bindings in place, even for unskinned terrain.
+    func bindFieldSkinDefaults() {
+      var identity = matrix_identity_float4x4
+      enc.setVertexBuffer(town.vertices, offset: 0, index: 4)
+      enc.setVertexBytes(&identity, length: MemoryLayout<simd_float4x4>.stride, index: 5)
+    }
+    bindFieldSkinDefaults()
     let c = (casting ? frame.common.light : frame.common.clip).transpose
     let planes = [c[3] + c[0], c[3] - c[0], c[3] + c[1], c[3] - c[1]] + (casting ? [] : [c[2]])
     if useRegions {
@@ -1277,6 +1361,7 @@ final class Renderer {
           grove.draw(enc, part.veil == 0 || casting ? strokes : veiled!, offset: offset, veil: part.veil, flip: turning ? transform : nil, eye: V3(frame.common.eye.x, frame.common.eye.y, frame.common.eye.z), player: V2(frame.common.player.x, frame.common.player.y),
             planes: planes, sun: sunMap, casting: casting, clipZ: offset.y - 0.5...offset.y + height + 0.2)
           enc.setRenderPipelineState(cutting)
+          bindFieldSkinDefaults()
           whole = false
           afloat = false
         }
@@ -1289,6 +1374,7 @@ final class Renderer {
       meadow.draw(enc, strokes, offset: o, veil: 0, flip: turning ? transform : nil, eye: V3(frame.common.eye.x, frame.common.eye.y, frame.common.eye.z), player: V2(frame.common.player.x, frame.common.player.y),
         planes: planes, sun: sunMap, casting: casting, clipZ: o.y - 1...o.y + 60)
       enc.setRenderPipelineState(cutting)
+      bindFieldSkinDefaults()
       whole = false
       afloat = false
     }
@@ -1691,7 +1777,11 @@ final class Renderer {
       let destination = regionDestination()
       expectWarp(destination, town)
       let profile = game.profile as? EmeraldProfile
-      if let grip = rescue?.scene.grip {
+      let event = profile?.encounter
+      let doubles = game.pairCamera
+      let stage = doubles != nil || (event?.mode ?? 0) > 0 || event?.departing == true
+      let pitcher = stage ? playerPitch(town) : nil
+      if let grip = pitcher?.scene.grip ?? rescue?.scene.grip {
         if game.pair.rendersBattle { game.pair.stageThrow(grip, &poses) }
         else { profile?.encounter.stageThrow(grip, &poses) }
       }
@@ -1704,12 +1794,9 @@ final class Renderer {
           max(-1.95, min(1.95, (midpoint.x - position.x) * 0.46)) * reach
           * min(1, Float(width / height) * 1.3)
       }
-      let event = profile?.encounter
       let screen = V2(Float(w), Float(h))
       let repeatShot = strike.flatMap { battleMotion.sameTick($0, screen) }
-      let doubles = game.pairCamera
       let repeatedPair = animatePair ? pairMotion.sameTick(game) : nil
-      let stage = doubles != nil || (event?.mode ?? 0) > 0 || event?.departing == true
       // Paired battles own a different reader and outlive either trainer’s
       // first fighter. Use the saved origin for the entire match.
       let arena = arena(event, doubles == nil ? nil : game.pair)
@@ -1783,6 +1870,14 @@ final class Renderer {
       humanPoses.removeAll(keepingCapacity: true)
       replaced.removeAll(keepingCapacity: true)
       expressions.removeAll(keepingCapacity: true)
+      if let pitcher {
+        // Keep the same mesh through the battle, including the gap between
+        // sending out a partner and reaching for the next ball.
+        humanPoses[ObjectIdentifier(pitcher)] = [410]
+        replaced.insert(410)
+      }
+      let connectedField = map.map { !$0.indoor || !$0.links.isEmpty } ?? false
+      var wantedPeople = Set<URL>()
       if !stage || poses[8135] != nil || poses[8136] != nil, let profile {
         var props = map.map { PropCatalog.instances(in: $0, poses: &poses) } ?? [:]
         falls?.stage(&poses)
@@ -1814,7 +1909,15 @@ final class Renderer {
           guard let url = (pitching ? WallyThrow.directory : props[id]) ?? HumanCatalog.url(for: id, map: profile.mapID, live: poses[id]?.graphic),
                 !unavailable.contains(url) else { continue }
           if people[url] == nil {
-            people[url] = person(url, town: town)
+            // The player, scripted props and actors without a baked
+            // substitute must be present on their first frame.
+            let stream = connectedField && props[id] == nil && (1001...1064).contains(id)
+              && (map?.actors[String(id - 1000)] ?? 0) > 0
+            people[url] = person(url, town: town, streaming: stream)
+            if stream && pendingPeople[url] != nil {
+              wantedPeople.insert(url)
+              continue
+            }
           }
           if let pack = people[url] {
             if let pose = poses[id], pose.graphic == 95 || pose.graphic == 96,
@@ -1831,10 +1934,17 @@ final class Renderer {
           }
         }
       }
+      if pendingPeople.count != wantedPeople.count {
+        pendingPeople = pendingPeople.filter { wantedPeople.contains($0.key) }
+      }
       retirePeople()
       if !arriving.isEmpty && profile?.mapID == destination { arriving.removeAll() }
-      if let map, !map.indoor, let profile, profile.mapID == map.id {
-        expectPeople(map.id, profile.follow.position, town)
+      if connectedField, let map, let profile, profile.mapID == map.id {
+        expectPeople(map, profile.follow.position, town)
+      } else if nextEdge != nil {
+        edgePeople.removeAll()
+        nextEdge = nil
+        lastTile = nil
       }
       fighterPoses.removeAll(keepingCapacity: true)
       shines.removeAll(keepingCapacity: true)
@@ -2249,6 +2359,9 @@ final class Renderer {
         profile.surf.current.draw(&ink, quiet: quiet)
       }
       furniture.vertices.removeAll(keepingCapacity: true)
+      if !stage, let map, let profile, map.indoor, profile.follow.fixtures.map == map.id {
+        roomInk.draw(profile.follow.fixtures, into: &furniture, regions: regions)
+      }
       if !stage, let profile, map?.id == profile.decorations.room.map {
         profile.decorations.draw(&furniture, quiet: quiet)
       }
@@ -2381,7 +2494,11 @@ final class Renderer {
             (1 - u) * (1 - u) * projection)
         }
       }
-      if useRegions {
+      if useRegions, interior, let map, map.links.isEmpty,
+        let light = roomLight(width: map.width, height: map.height)
+      {
+        frame.common.light = light
+      } else if useRegions {
         var view = transform.active ? level : frame
         fitShadow(&view)
         frame.common.light = view.common.light

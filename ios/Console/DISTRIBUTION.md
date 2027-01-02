@@ -22,6 +22,18 @@ for device pairing or Developer Mode.
 For an arm64 iPhone simulator, run `./setup simulator` in place of `./setup`
 and pick an installed simulator in Xcode. You can skip device signing.
 
+### Build for iPad
+
+Run `./setup phone --ipad` for a physical iPad running iPadOS 18 or later.
+Here `phone` selects the physical device SDK. For an iPad simulator, run
+`./setup simulator --ipad`. Open the generated project, choose the iPad
+as the destination and follow the signing steps above for a physical device.
+
+This generates an iPad-only project with all four orientations and a single
+app window. Run `./setup` again to return to the default iPhone project.
+Regenerating the project can reset local signing settings. Each device has
+its own library and saves.
+
 ### Keep your saves
 
 Before deleting the app or switching builds, save in-game and return to

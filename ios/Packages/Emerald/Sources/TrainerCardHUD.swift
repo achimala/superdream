@@ -17,9 +17,9 @@ private struct CardPrint: Equatable {
       }.joined(separator: " ")
     }
     return [
-      label(0x085e_cfb8, capitals: [0, 2]), label(0x085e_cfcd), label(0x085e_d010),
-      label(0x085e_d085).replacingOccurrences(of: " w/", with: " with "),
-      "Contest wins with friends", label(0x085e_d0b6),
+      label(emeraldAddress(0x085e_cfb8), capitals: [0, 2]), label(emeraldAddress(0x085e_cfcd)), label(emeraldAddress(0x085e_d010)),
+      label(emeraldAddress(0x085e_d085)).replacingOccurrences(of: " w/", with: " with "),
+      "Contest wins with friends", label(emeraldAddress(0x085e_d0b6)),
     ]
   }
   let name, serial, money, time: String
@@ -702,7 +702,11 @@ private struct CardLayout {
       let distance: CGFloat = 1640
       transform.m34 = -1 / distance
       transform = CATransform3DRotate(transform, motion.pitch, 1, 0, 0)
-      mount.layer.transform = CATransform3DRotate(transform, motion.yaw, 0, 1, 0)
+      transform = CATransform3DRotate(transform, motion.yaw, 0, 1, 0)
+      // Keep the perspective, but don't tilt either half behind the backdrop.
+      transform.m13 = 0
+      transform.m23 = 0
+      mount.layer.transform = transform
       let rim = layout.plate.width * motion.zoom / (1 - CardPress.size.height / (2 * distance))
       edge.bounds = CGRect(x: 0, y: 0, width: rim, height: 7 * scale)
       edge.position = center

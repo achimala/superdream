@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev 0. The list and search result tasks share the same
 // entry child. Area delegates its input to a further, short-lived map task.
 #include "DexViewer.h"
@@ -32,7 +33,7 @@ static bool area(const GameReadPort *c, unsigned p, unsigned result,
     if (c->byte(t + 4) != 1)
       continue;
     unsigned fn = c->word(t);
-    if (fn == mapBuild || fn == mapInput) {
+    if (fn == emeraldAddress(mapBuild) || fn == emeraldAddress(mapInput)) {
       if (map)
         return false;
       map = t;
@@ -48,7 +49,7 @@ static bool area(const GameReadPort *c, unsigned p, unsigned result,
       c->half(m + 14) != (unsigned)s->species)
     return false;
 
-  if (c->word(map) == mapBuild)
+  if (c->word(map) == emeraldAddress(mapBuild))
     return phase <= 11;
   if (phase > 3)
     return false;
@@ -67,7 +68,7 @@ static bool area(const GameReadPort *c, unsigned p, unsigned result,
     unsigned id = c->half(m + 0x620 + 2 * i);
     if (id >= 213)
       return false;
-    unsigned r = 0x085a147c + 8 * id;
+    unsigned r = emeraldAddress(0x085a147c) + 8 * id;
     unsigned x = c->byte(r), y = c->byte(r + 1), w = c->byte(r + 2),
              h = c->byte(r + 3);
     if (!w || !h || x + w > 28 || y + h > 15)
@@ -108,11 +109,11 @@ bool dexViewerRead(DexViewerState *out) {
     return false;
   *out = (DexViewerState){0};
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      c->word(0x030022c4) != 0x080bb775 || c->byte(tasks + 4) != 1)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() ||
+      c->word(0x030022c4) != emeraldAddress(0x080bb775) || c->byte(tasks + 4) != 1)
     return false;
   unsigned parent = c->word(tasks), id = c->half(tasks + 8), p = c->word(view);
-  if ((parent != 0x080bbc75 && parent != 0x080bc361) || !id || id >= 16 ||
+  if ((parent != emeraldAddress(0x080bbc75) && parent != emeraldAddress(0x080bc361)) || !id || id >= 16 ||
       !heap(p, 0x664))
     return false;
   unsigned t = tasks + 40 * id, fn = c->word(t);
@@ -191,21 +192,21 @@ bool dexViewerRead(DexViewerState *out) {
   for (unsigned i = 1; i <= 411; ++i) {
     if (i > 251 && i < 277)
       continue;
-    if (c->half(0x0831dc82 + 2 * (i - 1)) == n) {
+    if (c->half(emeraldAddress(0x0831dc82) + 2 * (i - 1)) == n) {
       s.species = i;
       break;
     }
   }
   if (!s.species ||
-      !menuText(c, 0x083185c8 + s.species * 11, 11, s.name, sizeof(s.name)))
+      !menuText(c, emeraldAddress(0x083185c8) + s.species * 11, 11, s.name, sizeof(s.name)))
     return false;
   s.caught = (c->byte(row + 2) & 2) != 0;
   if (s.size &&
       (!s.caught || (s.loaded && !dexSizeFigures(c, t, n, &s.comparison))))
     return false;
-  if (fn == waitArea && !area(c, p, result, &s))
+  if (fn == emeraldAddress(waitArea) && !area(c, p, result, &s))
     return false;
-  if (fn == playCry && !scope(c, &s))
+  if (fn == emeraldAddress(playCry) && !scope(c, &s))
     return false;
   s.dim = (c->half(0x02037fd8) >> 6) & 31;
   if (c->half(0x030022ec) || (c->byte(0x02037fdb) & 128))

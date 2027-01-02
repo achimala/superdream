@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "BerryUpdate.h"
 #include "BagText.h"
 #include "MailText.h"
@@ -5,7 +6,7 @@
 // BPEE rev 0. 081bf7e8 prints window 1 instantly from this page's
 // ROM pointer. Keep line breaks and consume the foreground/shadow pair.
 static bool body(const GameReadPort *g, unsigned page, BerryUpdateState *s) {
-  unsigned p = g->word(0x08618160 + 4 * page);
+  unsigned p = g->word(emeraldAddress(0x08618160) + 4 * page);
   if (p < 0x08000000 || p > 0x08ffff00)
     return false;
   size_t used = 0;
@@ -31,8 +32,8 @@ static bool body(const GameReadPort *g, unsigned page, BerryUpdateState *s) {
 
 bool berryUpdateRead(BerryUpdateState *out) {
   const GameReadPort *g = gameReadFrame();
-  if (!out || !g || !g->advanced || g->crc32 != 0x1f1c08fb ||
-      g->word(0x030022c4) != 0x081bf3dd)
+  if (!out || !g || !g->advanced || g->crc32 != emeraldCRC() ||
+      g->word(0x030022c4) != emeraldAddress(0x081bf3dd))
     return false;
   // 081bf384 allocates 0x50 bytes. Check all four window templates
   // installed at 081bf654 before interpreting either state byte.
@@ -40,7 +41,7 @@ bool berryUpdateRead(BerryUpdateState *out) {
   if (p < 0x02000000 || p > 0x0203ffb0 || (p & 3))
     return false;
   for (unsigned i = 0; i < 4; ++i) {
-    unsigned w = 0x02020004 + i * 12, t = 0x08618110 + i * 8;
+    unsigned w = 0x02020004 + i * 12, t = emeraldAddress(0x08618110) + i * 8;
     unsigned data = g->word(w + 8);
     if (g->word(w) != g->word(t) || g->word(w + 4) != g->word(t + 4) ||
         data < 0x02000000 || (data & 3) ||
@@ -65,12 +66,12 @@ bool berryUpdateRead(BerryUpdateState *out) {
   if (picture == 5 && (action == 1 || action == 2)) {
     s.page = BerryUpdateIntro;
     s.ready = action == 1;
-    if (!menuText(g, 0x08617e78, 21, s.heading, sizeof s.heading))
+    if (!menuText(g, emeraldAddress(0x08617e78), 21, s.heading, sizeof s.heading))
       return false;
   } else if (picture == 0 && (action == 2 || action == 3)) {
     s.page = BerryUpdateCable;
     s.ready = action == 2;
-    if (!menuText(g, 0x08617e9b, 8, s.heading, sizeof s.heading))
+    if (!menuText(g, emeraldAddress(0x08617e9b), 8, s.heading, sizeof s.heading))
       return false;
   } else if (picture == 1 && (action == 3 || action == 4)) {
     // 081bf4bc polls the peer. Without one the consecutive-ready
@@ -82,7 +83,7 @@ bool berryUpdateRead(BerryUpdateState *out) {
   } else {
     return false;
   }
-  if (picture != 5 && !menuText(g, 0x08617e8d, 14, s.partner, sizeof s.partner))
+  if (picture != 5 && !menuText(g, emeraldAddress(0x08617e8d), 14, s.partner, sizeof s.partner))
     return false;
   if (!body(g, picture, &s))
     return false;

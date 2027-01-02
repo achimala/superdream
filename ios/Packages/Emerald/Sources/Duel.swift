@@ -332,10 +332,11 @@ struct Duel {
       in: .whitespaces)
     // Returning from the nickname keyboard, Emerald retains the old prompt
     // in the print buffer for a few ticks after it has closed the cursor.
-    if battleWildSingle(f.flags) || safari != nil, f.menu == BattleNoCursor, !f.printing,
-      [0x082d_bdc2, 0x082d_bdc3, 0x082d_bdc9].contains(f.script)
+    let wild = battleWildSingle(f.flags) || safari != nil
+    if wild, f.menu == BattleNoCursor, !f.printing,
+      [emeraldAddress(0x082d_bdc2), emeraldAddress(0x082d_bdc3), emeraldAddress(0x082d_bdc9)].contains(f.script)
     {
-      let prefix = cartridgeText(0x085c_bfdb, until: 0xfe)
+      let prefix = cartridgeText(emeraldAddress(0x085c_bfdb), until: 0xfe)
       if !prefix.isEmpty && page.hasPrefix(prefix) { page = "" }
     }
     cursor = f.cursor
@@ -343,6 +344,7 @@ struct Duel {
     growth = Growth(f)
     arena = f.flags & ~UInt32(BattleRecorded) == BattleArenaSingle ? (f.judgment, f.outcome) : nil
     cards = (BattleStage.card(a, name: allyName, ally: true), BattleStage.card(b, name: foeName, ally: false))
+    cards?.1.caught = lesson == nil && !f.trainer && wild && indexBookCaught(b.national)
     allyStatus = a.status
     foeStatus = b.status
     palace = f.flags == BattlePalaceSingle

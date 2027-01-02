@@ -244,37 +244,48 @@ private final class RegionPrefetch: @unchecked Sendable {
   private let queue = DispatchQueue(label: "region.prefetch", qos: .utility)
   private let lock = NSLock()
   private var pending: [Region] = []
-  private var ready: [Int32: RegionMapping] = [:]
+  private let device: MTLDevice
+  private var ready: [Int32: MTLBuffer] = [:]
   private var running = false
-  private var kept: Set<Int32> = []
+  private var kept: [Int32: MTLBuffer] = [:]
+
+  init(_ device: MTLDevice) { self.device = device }
 
   /// Writes an unpacked map out. After that it can be mapped instead.
   func keep(_ map: Region, _ mapping: RegionMapping) {
     mapping.keep(map) { [weak self] in
       guard let self, let light = RegionMapping(map), !light.unpacked else { return }
       light.readAhead()
+      guard let buffer = light.buffer(device) else { return }
       lock.withLock {
-        if self.ready[map.id] != nil { self.ready[map.id] = light }
-        self.kept.insert(map.id)
+        if self.ready[map.id] != nil { self.ready[map.id] = buffer }
+        else { self.kept[map.id] = buffer }
       }
     }
   }
-  func takeKept() -> Set<Int32> {
+  func takeKept() -> [Int32: MTLBuffer] {
     lock.withLock {
-      defer { kept = [] }
+      defer { kept = [:] }
       return kept
     }
   }
 
   #if REGION_STREAM_TEST
-    func drain() -> Set<Int32> { queue.sync { Set(ready.keys) } }
+    func drain() -> Set<Int32> { queue.sync { lock.withLock { Set(ready.keys) } } }
   #endif
 
-  func retarget(_ maps: [Region]) -> [Int32: RegionMapping] {
+  // Visible neighbors outrank speculation. Reuse an in-flight read even
+  // if it just moved from the speculative list into the visible set.
+  func retarget(_ maps: [Region], required: [Region] = [], consuming: Bool = false) -> [Int32: MTLBuffer] {
     lock.lock()
     let previous = ready
-    ready = previous.filter { id, _ in maps.contains { $0.id == id } }
-    pending = maps.filter { ready[$0.id] == nil }
+    var seen = Set<Int32>()
+    let wanted = (required + maps).filter { seen.insert($0.id).inserted }
+    // Only a selection takes ownership of finished visible neighbors.
+    // A trim or warp hint must leave them for the next frame.
+    if consuming { seen.subtract(required.map(\.id)) }
+    ready = previous.filter { seen.contains($0.key) }
+    pending = wanted.filter { previous[$0.id] == nil }
     let start = !running && !pending.isEmpty
     if start { running = true }
     lock.unlock()
@@ -286,6 +297,17 @@ private final class RegionPrefetch: @unchecked Sendable {
     return previous
   }
 
+  // Poll without joining the worker. A failed mapping leaves no buffer
+  // but must still finish its request so the other maps can be published.
+  func collect(_ links: [Region.Link]) -> [Int32: MTLBuffer]? {
+    lock.withLock {
+      guard !pending.contains(where: { map in links.contains { $0.id == map.id } }) else { return nil }
+      var result: [Int32: MTLBuffer] = [:]
+      for link in links { result[link.id] = ready.removeValue(forKey: link.id) }
+      return result
+    }
+  }
+
   private func step() -> Bool {
     lock.lock()
     guard let map = pending.first else {
@@ -295,16 +317,16 @@ private final class RegionPrefetch: @unchecked Sendable {
     }
     lock.unlock()
     let mapping = RegionMapping(map)
+    mapping?.readAhead()
+    let buffer = mapping?.buffer(device)
     lock.lock()
     guard let index = pending.firstIndex(where: { $0.id == map.id }) else {
       lock.unlock()
       return true
     }
     pending.remove(at: index)
-    ready[map.id] = mapping
+    ready[map.id] = buffer
     lock.unlock()
-    // Publish before read-ahead so an early crossing can use this mapping.
-    mapping?.readAhead()
     if let mapping { keep(map, mapping) }
     return true
   }
@@ -327,17 +349,19 @@ final class RegionStream {
   private(set) var townOffset: V2?
   private var device: MTLDevice?
   private var reverse: [Int32: MTLBuffer] = [:]
-  private let prefetch = RegionPrefetch()
+  private var prefetch: RegionPrefetch?
+  private var deferred: [Region.Link] = []
   /// For maps out of view. Unpacked ones are memory of the app, so phones with 4 GB keep less.
   private static let budget = (ProcessInfo.processInfo.physicalMemory > 5 << 30 ? 96 : 48) << 20
   /// When memory is short: what is out of view goes, and is read again if it is needed.
   func trim() {
     reverse = [:]
-    _ = prefetch.retarget([])
+    _ = prefetch?.retarget([], required: deferred.compactMap { Self.catalog[$0.id] })
+    _ = prefetch?.takeKept()
   }
 
   #if REGION_STREAM_TEST
-    func drainPrefetch() -> Set<Int32> { prefetch.drain() }
+    func drainPrefetch() -> Set<Int32> { prefetch?.drain() ?? [] }
   #endif
 
   static func links(_ id: Int32) -> [Region.Link] {
@@ -347,6 +371,22 @@ final class RegionStream {
     if id != Region.town { return read(id)?.links ?? [] }
     guard let route = read(Region.route) else { return [] }
     return [Region.Link(id: route.id, x: 0, z: -Float(route.height))]
+  }
+
+  // Measure from the closest playable tile on this side of a connection.
+  // A link's two offsets can both be nonzero, even for an east/west exit.
+  static func approach(_ map: Region, at point: V2) -> (link: Region.Link, distance: Float)? {
+    var nearest: (link: Region.Link, distance: Float)?
+    for link in map.links {
+      let size: V2
+      if link.id == Region.town { size = V2(20, 20) }
+      else if let other = catalog[link.id] { size = V2(Float(other.width), Float(other.height)) }
+      else { continue }
+      let local = point - V2(link.x, link.z)
+      let distance = max(0, -local.x - 1, -local.y - 1, local.x - size.x, local.y - size.y)
+      if distance < (nearest?.distance ?? .infinity) { nearest = (link, distance) }
+    }
+    return nearest
   }
 
   private var expected: Int32?
@@ -359,7 +399,8 @@ final class RegionStream {
     guard !first, id != current else { return false }
     let here = Set(loaded.map(\.map.id))
     let maps = ([id] + Self.links(id).map(\.id)).filter { !here.contains($0) && reverse[$0] == nil }
-    _ = prefetch.retarget(maps.compactMap { Self.catalog[$0] })
+    _ = prefetch?.retarget(maps.compactMap { Self.catalog[$0] },
+      required: deferred.compactMap { Self.catalog[$0.id] })
     return true
   }
 
@@ -367,39 +408,43 @@ final class RegionStream {
   /// memory is free as soon as the last frame that used it is done. Not during the flip to
   /// 3D, which knows the pieces of a map by their buffer.
   func lighten() {
-    guard let device else { return }
-    let kept = prefetch.takeKept()
-    guard !kept.isEmpty else { return }
-    func light(_ map: Region) -> MTLBuffer? {
-      guard kept.contains(map.id), let mapping = RegionMapping(map), !mapping.unpacked else { return nil }
-      return mapping.buffer(device)
-    }
+    guard let kept = prefetch?.takeKept(), !kept.isEmpty else { return }
     for i in loaded.indices {
-      if let buffer = light(loaded[i].map) {
+      if let buffer = kept[loaded[i].map.id] {
         loaded[i] = Loaded(map: loaded[i].map, vertices: buffer, offset: loaded[i].offset)
       }
     }
-    for id in reverse.keys {
-      if let map = Self.catalog[id], let buffer = light(map) { reverse[id] = buffer }
-    }
+    for (id, buffer) in kept where reverse[id] != nil { reverse[id] = buffer }
   }
 
   func select(_ id: Int32, device: MTLDevice) {
-    guard id != current || self.device !== device else { return }
     if self.device !== device {
       self.device = device
+      prefetch = RegionPrefetch(device)
+      current = nil
+      expected = nil
       loaded = []
       reverse = [:]
     }
+    guard let prefetch else { return }
+    if id == current {
+      guard !deferred.isEmpty, let buffers = prefetch.collect(deferred) else { return }
+      for link in deferred {
+        guard let map = Self.catalog[link.id], let vertices = buffers[link.id] else { continue }
+        loaded.append(Loaded(map: map, vertices: vertices, offset: V2(link.x, link.z)))
+      }
+      deferred.removeAll()
+      return
+    }
+    deferred.removeAll()
     let links = Self.links(id)
     let placements = [Region.Link(id: id, x: 0, z: 0)] + links
     let visible = Set(placements.map(\.id))
     var buffers = reverse.filter { visible.contains($0.key) }
     reverse = [:]
 
-    // The renderer needs every map in view on this frame. The previous edge
-    // is kept whole for a U-turn: at most three more maps, 130 MiB of clean
-    // file pages today. Only reading ahead has a budget, after what that took.
+    // The previous edge is kept whole for a U-turn, at most three more
+    // maps. Only reading ahead has a budget, after what that took.
     var seen = visible
     var slots = 5
     var bytes = Self.budget
@@ -427,7 +472,15 @@ final class RegionStream {
         if let map = Self.catalog[exit.id], reserve(map) { next.append(map) }
       }
     }
-    let mapped = prefetch.retarget(next)
+    // On a connected crossing the new center is already drawn in full.
+    // Keep using the distant versions of cold neighbors until the worker
+    // has mapped, decompressed and created their Metal buffers.
+    let connected = crossed && (buffers[id] != nil || id == Region.town)
+    let required = connected ? links.compactMap { link -> Region? in
+      guard link.id != Region.town, buffers[link.id] == nil else { return nil }
+      return Self.catalog[link.id]
+    } : []
+    let prepared = prefetch.retarget(next, required: required, consuming: true)
     current = id
     townOffset = nil
     loaded = placements.compactMap { link in
@@ -438,14 +491,16 @@ final class RegionStream {
         return nil
       }
       guard let map = Self.catalog[key] else { return nil }
-      if let buffer = buffers[key] {
+      if let buffer = buffers[key] ?? prepared[key] {
         return Loaded(map: map, vertices: buffer, offset: offset)
       }
-      guard let mapping = mapped[key] ?? RegionMapping(map),
-        let buffer = mapping.buffer(device)
-      else { return nil }
+      if connected && key != id {
+        deferred.append(link)
+        return nil
+      }
+      guard let mapping = RegionMapping(map), let buffer = mapping.buffer(device) else { return nil }
       buffers[key] = buffer
-      if mapped[key] == nil { prefetch.keep(map, mapping) }
+      prefetch.keep(map, mapping)
       return Loaded(map: map, vertices: buffer, offset: offset)
     }
   }

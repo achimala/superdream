@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 #include "OrbitGym.h"
@@ -17,17 +18,17 @@ static inline TrickFloor trickFloorRead(int map) {
   if (map != TrickWheels && map != TrickIce)
     return floor;
   const GameReadPort *c = gameReadFrame();
-  if (!c || c->crc32 != 0x1f1c08fb || c->word(0x030022c4) != 0x08085e5d)
+  if (!c || c->crc32 != emeraldCRC() || c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return floor;
   unsigned events = c->word(0x0203731c);
   if (map == TrickIce) {
-    if (events == 0x0853e98c && c->word(0x02037318) == 0x08448bc4) {
+    if (events == emeraldAddress(0x0853e98c) && c->word(0x02037318) == emeraldAddress(0x08448bc4)) {
       floor.map = map;
       floor.sliding = (c->byte(0x02037590) & 0x40) != 0;
     }
     return floor;
   }
-  if (events != 0x0853e8f4 || c->word(0x02037318) != 0x08448910)
+  if (events != emeraldAddress(0x0853e8f4) || c->word(0x02037318) != emeraldAddress(0x08448910))
     return floor;
   floor.map = map;
   if (!c->byte(0x03000f2c))

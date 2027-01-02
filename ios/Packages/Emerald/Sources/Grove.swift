@@ -150,6 +150,7 @@ final class Grove {
     init(_ device: MTLDevice, root: URL) { (self.device, self.root) = (device, root) }
 
     func remember(_ grove: Grove?, for key: String) {
+      if key == Grove.name(Region.route) { grove?.alignRouteGrass() }
       kept[key] = .some(grove)
       order.append(key)
       if order.count > 14 { kept[order.removeFirst()] = nil }
@@ -181,13 +182,21 @@ final class Grove {
       return known
     }
     // A worker can finish before its main-queue notification runs.
-    // Use the result only after completion. Removing the request also
-    // cancels work that has yet to start.
-    if let load = cache.asked.removeValue(forKey: key),
-      load.done.wait(timeout: .now()) == .success, let grove = load.result
-    {
-      cache.remember(grove, for: key)
-      return grove
+    // Leave neighboring foliage in flight instead of unpacking it twice
+    // on the crossing frame. The renderer tracks grove availability in
+    // its shadow key and picks it up when the worker publishes it.
+    if let load = cache.asked[key] {
+      if load.done.wait(timeout: .now()) == .success {
+        cache.asked[key] = nil
+        if let grove = load.result {
+          cache.remember(grove, for: key)
+          return grove
+        }
+      } else if let center = cache.around, key != (center == Region.town ? "town" : name(center)) {
+        return nil
+      } else {
+        cache.asked[key] = nil
+      }
     }
     let made = cache.plants.flatMap { Grove(key, device, root: cache.root, plants: $0) }
     if made == nil, FileManager.default.fileExists(atPath: cache.root.appendingPathComponent("grove/\(key).bin").path) {
@@ -213,7 +222,10 @@ final class Grove {
   }
   private static func request(_ maps: [Int32], _ cache: Cache, _ plants: Plants, visible: Int = 0) {
     let device = cache.device
-    for (index, map) in maps.prefix(8).enumerated() {
+    // A return link to the center is common. Count distinct places only.
+    var seen = Set<Int32>()
+    for (index, map) in maps.enumerated() where seen.insert(map).inserted {
+      if seen.count > 8 { break }
       let key = map == Region.town ? "town" : name(map)
       guard cache.available.contains(key), cache.kept[key] == nil, cache.asked[key] == nil else { continue }
       let load = Cache.Request()
@@ -300,6 +312,36 @@ final class Grove {
     }
     field = t
   }
+  // The first route's painted patches cut across some tile edges. Match both
+  // the ground and the blade roots once on the game thread, before drawing.
+  private func alignRouteGrass() {
+    var grass = [UInt8](repeating: 0, count: 400)
+    guard route101Grass(&grass) else { return }
+    func shade(_ x: Float, _ z: Float) -> UInt8? {
+      guard x >= -0.5, x < 19.5, z >= -0.5, z < 19.5 else { return nil }
+      return grass[Int(z + 0.5) * 20 + Int(x + 0.5)]
+    }
+    let soil = buffer.contents() + table["field0"]![0]
+    for j in 0..<size.1 {
+      let z = rect.y + (Float(j) + 0.5) / 8
+      for i in 0..<size.0 {
+        if let value = shade(rect.x + (Float(i) + 0.5) / 8, z) {
+          soil.storeBytes(of: value, toByteOffset: 4 * (j * size.0 + i) + 2, as: UInt8.self)
+        }
+      }
+    }
+    field.replace(region: MTLRegionMake2D(0, 0, size.0, size.1), mipmapLevel: 0, slice: 0,
+      withBytes: soil, bytesPerRow: size.0 * 4, bytesPerImage: size.0 * size.1 * 4)
+    // SlimTuft.at.xz is in 1/256 tiles and form.z selects the tall palette.
+    let span = table["tufts"]!
+    for i in 0..<span[1] {
+      let tuft = buffer.contents() + span[0] + i * 24
+      let x = rect.x + Float(tuft.load(as: UInt16.self)) / 256
+      let z = rect.y + Float(tuft.load(fromByteOffset: 4, as: UInt16.self)) / 256
+      if let value = shade(x, z) { tuft.storeBytes(of: value, toByteOffset: 10, as: UInt8.self) }
+    }
+  }
+
   /// Green blades of a map that has new ones. Ash, reeds and dry stalks stay.
   static func replacesGrass(_ chunk: RegionChunk, in mesh: MTLBuffer) -> Bool {
     let (material, start, vertex, count) = (chunk.material, chunk.start, chunk.vertex, chunk.count)

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #ifndef GAME_H
 #define GAME_H
 #include "Factory.h"
@@ -97,6 +98,7 @@ void townCells(uint16_t *out);   // 20 rows of 20
 int townDoors(int32_t *out);     // pairs, at most 16 doors
 int regionMap(void);
 int regionPlace(void);
+uint32_t regionEventTable(int id);
 int linerPassenger(int localID, FieldActor *out);
 int regionPresentationID(int map); // Select alternate scenery without changing the functional ID
 int truckFrame(void);
@@ -136,6 +138,7 @@ int regionDestination(void);
 bool journeyAt(int area,int x,int z,int callback);
 void journeyClock(bool fixed);
 void regionCells(uint16_t *out, int count);
+bool route101Grass(uint8_t *out);  // 20 by 20, including the tree edges
 
 // Decoded from Emerald's live field printer and script task. No game state is written.
 typedef struct {

@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev 0. All inventory changes, including reordering and
 // debiting the source on receipt dismissal, belong to the cartridge.
 #include "GameRead.h"
@@ -29,21 +30,21 @@ enum {
 
 static unsigned owner(const GameReadPort *c) {
     if (!c || !c->advanced || !byte(c, 0x03000f2c)) return 0;
-    if (word(c, callback) == bagScreen)
-        return word(c, bag+4) == returnToPC && byte(c, bag+8) == 6 &&
+    if (word(c, callback) == emeraldAddress(bagScreen))
+        return word(c, bag+4) == emeraldAddress(returnToPC) && byte(c, bag+8) == 6 &&
                byte(c, tasks+4) == 1 ? tasks : 0;
-    if (word(c, callback) != field || word(c, windows) != 0x1b0f0200) return 0;
+    if (word(c, callback) != emeraldAddress(field) || word(c, windows) != 0x1b0f0200) return 0;
     for (unsigned t = tasks; t < tasks+40*16; t += 40) {
         if (byte(c, t+4) != 1) continue;
         switch (word(c, t)) {
             case pcSelect: case pcMove: case pcAmount: case pcResult:
             case pcDenied: case pcClose: return t;
             case pcYesNo:
-                if (word(c, 0x0203a138) == 0x0816ca95 && word(c, 0x0203a13c) == 0x0816cac9)
+                if (word(c, 0x0203a138) == emeraldAddress(0x0816ca95) && word(c, 0x0203a13c) == emeraldAddress(0x0816cac9))
                     return t;
                 break;
             case printTask:
-                if (word(c, 0x0300117c) == emptyReturn) return t;
+                if (word(c, 0x0300117c) == emeraldAddress(emptyReturn)) return t;
                 break;
         }
     }
@@ -63,7 +64,7 @@ static bool emptyPC(const GameReadPort *c, PCItemsState *s) {
     if (byte(c, printer+4) || !byte(c, printer+27) || end < text || end > text+22 ||
         (byte(c, menu+2) != 0 && byte(c, menu+2) != 2)) return false;
     for (int i = 0; i < 22; i++)
-        if (byte(c, text+i) != byte(c, 0x085eabd1+i)) return false;
+        if (byte(c, text+i) != byte(c, emeraldAddress(0x085eabd1)+i)) return false;
     s->operation = byte(c, menu+2) ? PCToss : PCWithdraw;
     s->mode = PCEmpty;
     s->ready &= byte(c, printer+28) == 1;
@@ -78,7 +79,7 @@ static bool readList(const GameReadPort *c, unsigned t, unsigned save, unsigned 
     unsigned id = half(c, t + (deposit ? 8 : 18));
     if (id >= 16) return false;
     unsigned list = tasks + 40*id;
-    if (!byte(c, list+4) || word(c, list) != listTask) return false;
+    if (!byte(c, list+4) || word(c, list) != emeraldAddress(listTask)) return false;
     unsigned count = half(c, list+20), visible = half(c, list+22);
     unsigned first = half(c, list+32), cursor = half(c, list+34);
     unsigned items = word(c, list+8), names, base, capacity;
@@ -88,8 +89,8 @@ static bool readList(const GameReadPort *c, unsigned t, unsigned save, unsigned 
         capacity = capacities[s->pocket];
         names = word(c, bag+36);
         if (word(c, windows) != 0x0f020e00 || !ram(word(c, bag), 0x834) ||
-            items != word(c, bag+32) || word(c, list+12) != 0x081ab451 ||
-            word(c, list+16) != 0x081ab521 || byte(c, slot+4) != capacity) return false;
+            items != word(c, bag+32) || word(c, list+12) != emeraldAddress(0x081ab451) ||
+            word(c, list+16) != emeraldAddress(0x081ab521) || byte(c, slot+4) != capacity) return false;
     } else {
         base = save+0x498;
         capacity = PCSlots;
@@ -97,7 +98,7 @@ static bool readList(const GameReadPort *c, unsigned t, unsigned save, unsigned 
         mask = 0;
         if (word(c, windows+12) != 0x0d011000 || word(c, windows+24) != 0x0d0d0100 ||
             !ram(items, 0x670) || items != word(c, pc+12) ||
-            word(c, list+12) != 0x0816bddd || word(c, list+16) != 0x0816be45 ||
+            word(c, list+12) != emeraldAddress(0x0816bddd) || word(c, list+16) != emeraldAddress(0x0816be45) ||
             byte(c, pc+5) != count || byte(c, pc+4) != visible ||
             (s->ready && (half(c, pc) != cursor || half(c, pc+2) != first))) return false;
     }
@@ -116,8 +117,8 @@ static bool readList(const GameReadPort *c, unsigned t, unsigned save, unsigned 
         row->id = row->stock = 0;
         if (!close) {
             int item = half(c, base+4*i);
-            if (!item || item > 376 || half(c, products+44*item+14) != (unsigned)item ||
-                (deposit && byte(c, products+44*item+26) != (unsigned)s->pocket+1)) return false;
+            if (!item || item > 376 || half(c, emeraldAddress(products)+44*item+14) != (unsigned)item ||
+                (deposit && byte(c, emeraldAddress(products)+44*item+26) != (unsigned)s->pocket+1)) return false;
             row->id = item;
             row->stock = half(c, base+4*i+2) ^ mask;
             if (!row->stock || row->stock > (deposit && s->pocket != 3 ? 99 : PCStackLimit))
@@ -150,7 +151,7 @@ static bool inventory(const GameReadPort *c, unsigned save, unsigned mask, int i
     }
     if (s->operation != PCDeposit && s->count != s->used+1) return false;
     if (id) {
-        unsigned product = products + 44*id, desc = word(c, product+20);
+        unsigned product = emeraldAddress(products) + 44*id, desc = word(c, product+20);
         s->important = byte(c, product+24) != 0;
         s->pocket = (int)byte(c, product+26)-1;
         if (desc < 0x08000000 || desc > 0x08ffff80 ||
@@ -193,7 +194,7 @@ static bool itemPrompt(const GameReadPort *c, unsigned p, int id, PCItemsState *
     if (prefix == 32 || byte(c, p+prefix+1) != 2 ||
         !menuTextUntil(c, p, 32, s->message, sizeof(s->message), 0xfd)) return false;
     size_t n = strlen(s->message);
-    if (!menuText(c, products+44*id, 14, s->message+n, sizeof(s->message)-n)) return false;
+    if (!menuText(c, emeraldAddress(products)+44*id, 14, s->message+n, sizeof(s->message)-n)) return false;
     n = strlen(s->message);
     return menuText(c, p+prefix+2, 32, s->message+n, sizeof(s->message)-n);
 }
@@ -214,16 +215,16 @@ static bool transaction(const GameReadPort *c, unsigned t, unsigned fn, PCItemsS
             s->quantity = 0;
             // Dismissal redraws the description into gStringVar4 before
             // leaving the refusal task. Both tasks use fixed ROM prompts.
-            if (fn == bagDenied) message = s->important ? 0x085e8e8e : 0x085e8e6e;
-            else message = s->operation == PCToss ? 0x085e8eb9 : 0x085eabe7;
+            if (fn == emeraldAddress(bagDenied)) message = s->important ? emeraldAddress(0x085e8e8e) : emeraldAddress(0x085e8e6e);
+            else message = s->operation == PCToss ? emeraldAddress(0x085e8eb9) : emeraldAddress(0x085eabe7);
             break;
         case pcAmount: case bagAmount:
-            if (row->stock < 2 || (fn == pcAmount && word(c, windows+60) != 0x06090800))
+            if (row->stock < 2 || (fn == emeraldAddress(pcAmount) && word(c, windows+60) != 0x06090800))
                 return false;
             s->mode = PCQuantity;
             // The quantity redraw uses the message scratch buffer for digits.
-            message = s->operation == PCDeposit ? 0x085e8e42 :
-                      s->operation == PCToss ? 0x085e8ee0 : 0x085eac09;
+            message = s->operation == PCDeposit ? emeraldAddress(0x085e8e42) :
+                      s->operation == PCToss ? emeraldAddress(0x085e8ee0) : emeraldAddress(0x085eac09);
             return s->quantity >= 1 && s->quantity <= row->stock &&
                    itemPrompt(c, message, row->id, s);
         case pcYesNo:
@@ -243,7 +244,7 @@ static bool transaction(const GameReadPort *c, unsigned t, unsigned fn, PCItemsS
       // the same stack and amount before offering a destructive action.
       // The ROM inserts STR_VAR_2, a wrap and STR_VAR_1 in that order.
       char prefix[40], suffix[12], expected[144];
-      if (!menuTextUntil(c, 0x085e8f0e, 26, prefix, sizeof(prefix), 0xfd) ||
+      if (!menuTextUntil(c, emeraldAddress(0x085e8f0e), 26, prefix, sizeof(prefix), 0xfd) ||
           byte(c, 0x085e8f28) != 3 || byte(c, 0x085e8f29) != 0xfe ||
           byte(c, 0x085e8f2a) != 0xfd || byte(c, 0x085e8f2b) != 2 ||
           !menuText(c, 0x085e8f2c, 5, suffix, sizeof(suffix)))
@@ -262,28 +263,28 @@ bool pcItemsRead(PCItemsState *s, PCItemStack rows[PCRows]) {
     unsigned t = owner(c);
     if (!t || !s || !rows) return false;
     uint32_t crc = c->crc32;
-    if (crc != 0x1f1c08fb) return false;
+    if (crc != emeraldCRC()) return false;
     *s = (PCItemsState){.moving = -1, .choice = -1, .pocket = -1};
     bool neutral = !half(c, 0x030022ec);
     s->ready = neutral && !(byte(c, 0x02037fdb) & 128);
     unsigned fn = word(c, t), save = word(c, 0x03005d8c), player = word(c, 0x03005d90);
     if (!ram(save, 0x848) || !ram(player, 0xb0)) return false;
     unsigned mask = half(c, player+0xac);
-    if (fn == printTask) return !half(c, save+0x498) && emptyPC(c, s);
-    if (word(c, callback) == bagScreen) {
+    if (fn == emeraldAddress(printTask)) return !half(c, save+0x498) && emptyPC(c, s);
+    if (word(c, callback) == emeraldAddress(bagScreen)) {
         s->operation = PCDeposit;
         s->pocket = byte(c, bag+9);
         if (s->pocket >= 5) return false;
-        if (fn == bagClose || fn == bagFade) return busy(s);
-        if (fn == bagFlip) {
+        if (fn == emeraldAddress(bagClose) || fn == emeraldAddress(bagFade)) return busy(s);
+        if (fn == emeraldAddress(bagFlip)) {
             s->mode = PCFlip;
             s->ready = false;
             return true;
         }
-        if (fn != bagSelect && fn != bagAmount && fn != bagResult && fn != bagDenied)
+        if (fn != emeraldAddress(bagSelect) && fn != emeraldAddress(bagAmount) && fn != emeraldAddress(bagResult) && fn != emeraldAddress(bagDenied))
             return false;
         unsigned id = half(c, t+8);
-        if (fn == bagSelect && id < 16 && !byte(c, tasks+40*id+4)) {
+        if (fn == emeraldAddress(bagSelect) && id < 16 && !byte(c, tasks+40*id+4)) {
             s->mode = PCFlip;
             s->ready = false;
             return true;
@@ -291,19 +292,19 @@ bool pcItemsRead(PCItemsState *s, PCItemStack rows[PCRows]) {
     } else {
         if (half(c, t+14) > 1) return false;
         s->operation = half(c, t+14) ? PCToss : PCWithdraw;
-        if (fn == pcClose) return busy(s);
+        if (fn == emeraldAddress(pcClose)) return busy(s);
     }
     if (!readList(c, t, save, mask, s, rows)) return !neutral && busy(s);
     int index = s->cursor;
-    if (fn == pcMove) {
+    if (fn == emeraldAddress(pcMove)) {
         s->mode = PCMove;
         index = s->moving = byte(c, word(c, pc+12)+0x666);
-        if (index >= s->count-1 || !itemPrompt(c, 0x085e8dfe, rows[index].id, s))
+        if (index >= s->count-1 || !itemPrompt(c, emeraldAddress(0x085e8dfe), rows[index].id, s))
             return !neutral && busy(s);
     }
     if (!inventory(c, save, mask, rows[index].id, s)) return !neutral && busy(s);
-    if (fn == pcMove) return true;
-    if (fn == pcSelect || fn == bagSelect) {
+    if (fn == emeraldAddress(pcMove)) return true;
+    if (fn == emeraldAddress(pcSelect) || fn == emeraldAddress(bagSelect)) {
         s->mode = PCList;
         return true;
     }

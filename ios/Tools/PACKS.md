@@ -99,6 +99,14 @@ For multiple games, combine their entries in one JSON object keyed by revision. 
 
 Regenerate and rebuild the app to update a pin. Supply `--catalog` when generating the enhanced project, including after a source export. Only revisions registered by that build can use a pin. Tap **Download** to start a manual transfer. Each uses a fresh session with cookies, credential storage and caching disabled. A request can follow up to four HTTPS redirects, including signed CDN links. Serve the original bytes with HTTP 200 and no content encoding. The app rejects mismatched lengths, digests, revisions and overlay archives before activation. The server sees normal network metadata and the requested asset URL. No cartridge, personal art or save file is sent.
 
+## Emerald trainer actions
+
+The playable trainer's standard field appearance lives in `humans/0` or `humans/89`. A pack may also provide `humans/0Pitch` and `humans/89Pitch` independently. Each directory contains a complete throw, including `scene.json`, `scene.bin` and its numbered textures. Replace the whole directory when changing the mesh.
+
+Set `graphics` to the matching field ID and use actor 410 for every chunk. Each chunk contains 13 consecutive vertex poses with common indices. Supply `grip` as 13 local XYZ palm positions in the scene header, one per pose. The renderer interpolates those positions with the mesh and applies the same movement to both. The ball leaves the hand at zero-based pose 6. Omit `rigs` for these baked poses. If the selected player's throw is absent, the renderer uses the mesh and grip together from `rescue`.
+
+The tutorial uses `humans/wallyPitch` with actor 8135 and a separate `grip.json` travel and palm track. Its walking appearance is `humans/135`. For the two player appearances respectively, the field action directories are 1 and 90 for the Mach Bike, 63 and 91 for the Acro Bike, 2 and 92 for Surf, 3 and 93 for the field gesture, 111 and 112 for Dive, and 137 and 138 for fishing.
+
 ## Format and activation
 
 A plain `.prismpack` starts with `PRSMN001`, a little-endian 32-bit directory length, canonical UTF-8 JSON and uncompressed payloads in path order. The compact format starts with `SDREAM02` and uses the same directory. It adds a little-endian 32-bit stored length per entry before the payloads. Compressed `.bin` files start with the reserved marker `SDBLOCK1`, their expanded length and a sequence of blocks of up to 4 MiB each.

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "Berry.h"
 #include "BerryCaseReader.h"
@@ -25,16 +26,16 @@ static bool entryText(const GameReadPort *c, unsigned p, char *text) {
 
 bool berryRead(BerryState *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || word(c, callback)!=tag || !byte(c, task+4) ||
+    if (!out || !c || word(c, callback)!=emeraldAddress(tag) || !byte(c, task+4) ||
         byte(c, bag+9)!=3 || word(c, windows)!=0x08040b01 ||
         word(c, windows+24)!=0x190e0401) return false;
     *out=(BerryState){0};
     unsigned fn = word(c,task);
-    if (fn == turn || fn == closeTag) {
+    if (fn == emeraldAddress(turn) || fn == emeraldAddress(closeTag)) {
         out->moving = true;
         return true;
     }
-    if (fn != choose) return false;
+    if (fn != emeraldAddress(choose)) return false;
     // gSpecialVar_ItemId still points at the first tag after paging.
     // The two current Berries list offsets track the actual displayed card.
     unsigned list = word(c, inventory);
@@ -45,7 +46,7 @@ bool berryRead(BerryState *out) {
     if (cursor>7 || out->index>=out->count || out->count>43) return false;
     int id = (int)half(c,list+4*out->index)-132;
     if (id<1 || id>43) return false;
-    unsigned data = berries+(id-1)*28;
+    unsigned data = emeraldAddress(berries)+(id-1)*28;
     static const unsigned firmness[] = {
         0,0x085e923a,0x085e9244,0x085e9249,0x085e924e,0x085e9258
     };
@@ -54,7 +55,7 @@ bool berryRead(BerryState *out) {
         !entryText(c,word(c,data+12),out->first) ||
         !entryText(c,word(c,data+16),out->second)) return false;
     if (feel) {
-        if (!menuText(c,firmness[feel],16,out->firmness,sizeof(out->firmness))) return false;
+        if (!menuText(c,emeraldAddress(firmness[feel]),16,out->firmness,sizeof(out->firmness))) return false;
         // Reverse turns overwrite the shared text buffer with the header.
         // Convert the stored millimeters to the nearest tenth of an inch.
         unsigned tenths=(half(c,data+8)*100+127)/254;
@@ -80,8 +81,8 @@ bool berryRead(BerryState *out) {
 bool berryIcon(uint32_t pixels[4096]) {
     const GameReadPort *c=gameReadFrame();
     // The berry is the only square 64px sprite using this image table.
-    if (!c || !pixels || word(c,callback)!=tag || word(c,task)!=choose ||
-        word(c,sprites+12)!=0x0857fbe4 || (byte(c,sprites+62)&5)!=1 ||
+    if (!c || !pixels || word(c,callback)!=emeraldAddress(tag) || word(c,task)!=emeraldAddress(choose) ||
+        word(c,sprites+12)!=emeraldAddress(0x0857fbe4) || (byte(c,sprites+62)&5)!=1 ||
         !menuPortrait(c,sprites,3,pixels)) return false;
     for (int i=0;i<4096;i++) if (pixels[i]) return true;
     return false;
@@ -89,7 +90,7 @@ bool berryIcon(uint32_t pixels[4096]) {
 
 bool berryPlotRead(BerryPlot *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || word(c,callback)!=field || !byte(c,0x03000f2c)) return false;
+    if (!out || !c || word(c,callback)!=emeraldAddress(field) || !byte(c,0x03000f2c)) return false;
     unsigned id=half(c,lastTalked), save=word(c,0x03005d8c), events=word(c,0x0203731c);
     if (!id || id>64 || !ram(save,0x1a9c) || events<0x08000000 || events>0x08ffffe0 ||
         byte(c,events)>64) return false;
@@ -100,7 +101,7 @@ bool berryPlotRead(BerryPlot *out) {
     bool planting=false;
     for (unsigned n=0;n<=depth;n++) {
         unsigned pc=word(c,script+8+4*n);
-        if (pc>=0x08274320 && pc<0x082745a0) planting=true;
+        if (pc>=emeraldAddress(0x08274320) && pc<emeraldAddress(0x082745a0)) planting=true;
     }
     if (!planting) return false;
     for (unsigned i=0;i<byte(c,events);i++) {
@@ -113,7 +114,7 @@ bool berryPlotRead(BerryPlot *out) {
         if (stage>5 || kind>43 || (!stage != !kind)) return false;
         *out=(BerryPlot){.id=kind,.stage=stage,.minutes=half(c,tree+2),.fruit=byte(c,tree+4)};
         if (!stage) return true;
-        unsigned record=berries+(kind-1)*28;
+        unsigned record=emeraldAddress(berries)+(kind-1)*28;
         out->duration=byte(c,record+20)*60;
         out->watered=stage<5 && (byte(c,tree+5)&(1<<(stage+3)));
         return menuText(c,record,7,out->name,sizeof(out->name));
@@ -127,7 +128,7 @@ bool berryCaseRead(BerryCaseState *out, BerryCaseBlock blocks[40]) {
   if (!c || !out || !blocks)
     return false;
   unsigned cb = word(c, callback);
-  if (cb != 0x0813591d)
+  if (cb != emeraldAddress(0x0813591d))
     return safariCaseTransfer(c, cb, out, blocks);
   if (!byte(c, control + 4) || word(c, windows) != 0x09010200)
     return false;
@@ -136,7 +137,7 @@ bool berryCaseRead(BerryCaseState *out, BerryCaseBlock blocks[40]) {
   unsigned box = word(c, 0x0203ab50);
   if (!caseOwner(c, box, out))
     return false;
-  if (handler == 0x08136525) {
+  if (handler == emeraldAddress(0x08136525)) {
     out->closing = true;
     return true;
   }
@@ -144,8 +145,8 @@ bool berryCaseRead(BerryCaseState *out, BerryCaseBlock blocks[40]) {
   if (id >= 16)
     return false;
   unsigned list = task + 40 * id, save = word(c, 0x03005d8c);
-  if (!ram(save, 0x988) || !byte(c, list + 4) || word(c, list) != 0x081ae459 ||
-      word(c, list + 12) != 0x08135f71)
+  if (!ram(save, 0x988) || !byte(c, list + 4) || word(c, list) != emeraldAddress(0x081ae459) ||
+      word(c, list + 12) != emeraldAddress(0x08135f71))
     return false;
   int count = half(c, list + 20) - 1;
   unsigned entries = word(c, list + 8),
@@ -156,7 +157,7 @@ bool berryCaseRead(BerryCaseState *out, BerryCaseBlock blocks[40]) {
     return false;
   out->cursor = cursor;
   out->count = count;
-  switch (handler) {
+  switch (emeraldKey(handler)) {
   case 0x081365c9:
     break;
   case 0x0813671d:
@@ -176,7 +177,7 @@ bool berryCaseRead(BerryCaseState *out, BerryCaseBlock blocks[40]) {
     if (out->mode != 0 || out->cursor >= count ||
         !menuText(c, 0x02021fc4, 96, out->message, 128))
       return false;
-    if (handler == 0x08121fdd) {
+    if (handler == emeraldAddress(0x08121fdd)) {
       out->action = byte(c, 0x0203cd92);
       if (out->action > 1)
         return false;

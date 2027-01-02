@@ -2,6 +2,7 @@ import Foundation
 import simd
 #if EMERALD_PACKAGE
 import CartridgeUI
+import enum PlatformKit.QuickResume
 #endif
 
 typealias V2 = SIMD2<Float>
@@ -42,6 +43,15 @@ struct Pad {
 enum Presentation {
   case original
   case town(V2, [Int32: Pose])
+
+  // Actor IDs are local to each map. Only the player keeps the same
+  // identity across an edge. The renderer still checks distance and graphic.
+  func crossing(from map: Int32?, origin: (map: Int32, shift: V2)?) -> Presentation? {
+    guard let origin, origin.map == map, case .town(let point, let poses) = self,
+      var player = poses[255] else { return nil }
+    player.position -= origin.shift
+    return .town(point - origin.shift, [255: player])
+  }
 }
 protocol GameProfile: AnyObject {
   var presentation: Presentation { get }
@@ -103,11 +113,17 @@ enum Profiles {
   }
   #endif
   static let emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
-  static let registry: [String: Enhancement] = [
-    emerald: Enhancement(
+  static let registry: [String: Enhancement] = {
+    #if EMERALD_PACKAGE
+      let digests = EmeraldLayout.digests
+    #else
+      let digests = [emerald]
+    #endif
+    let entry = Enhancement(
       pack: .littleroot, manifest: "scene.json",
       label: "Enhanced", makeProfile: { EmeraldProfile() })
-  ]
+    return Dictionary(uniqueKeysWithValues: digests.map { ($0, entry) })
+  }()
 }
 final class Session {
   #if DEBUG
@@ -173,8 +189,13 @@ final class Session {
 
   // Recognized title art stays on the handheld through character creation.
   // Live play, including all in-game keyboards, keeps its own presentation.
+  private var reachedField = false
+
   var playingOpening: Bool {
-    !original && opening.originalArt && !field && !pair.active && !panels.visible
+    if cartridge.digest != Profiles.emerald && !reachedField && !original && !field && !hasEnhancedPage {
+      return true
+    }
+    return !original && opening.originalArt && !field && !pair.active && !panels.visible
   }
 
   var hasMenuPage: Bool {
@@ -191,7 +212,7 @@ final class Session {
 
   // Leave these frames unclaimed in the replay so the audit catches
   // missing handlers even if the player never sees an original pixel.
-  var awaitingPresentation: Bool { !usesClassicVideo && !hasEnhancedPage && !field }
+  var awaitingPresentation: Bool { !usesClassicVideo && !hasEnhancedPage && !field && !playingOpening }
   private var size = 0
   private var resume: URL!
   enum Failure: Error { case boot, checkpoint }
@@ -208,7 +229,13 @@ final class Session {
       if item.rescuePreview {
         try load(fixtureRoot.appendingPathComponent("rescue.state"))
       } else if fm.fileExists(atPath: resume.path) {
-        try load(resume)
+        do {
+          try load(resume)
+        } catch Failure.checkpoint {
+          guard !item.study, Int(gameBoot(item.url.path, save.path)) == size else {
+            throw Failure.checkpoint
+          }
+        }
       } else if item.study {
         var start = "spawn"
         #if DEBUG
@@ -254,6 +281,7 @@ final class Session {
       gameStep(0)
     #endif
     profile?.sample()
+    reachedField = field
     if profile is EmeraldProfile { opening.sample(); clock.sample() }
   }
   private func load(_ url: URL) throws {
@@ -273,7 +301,12 @@ final class Session {
     guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else {
       throw Failure.checkpoint
     }
-    try data.write(to: resume, options: .atomic)
+    #if EMERALD_PACKAGE
+      let save = Library.directory.appendingPathComponent(cartridge.slot + ".sav")
+      try QuickResume.write(data, to: resume, save: save)
+    #else
+      try data.write(to: resume, options: .atomic)
+    #endif
   }
   private func advance(_ profile: GameProfile) {
     if !original && pair.active {
@@ -319,6 +352,7 @@ final class Session {
     return true
   }
   private func sampleOverlays(_ profile: GameProfile) {
+    if !reachedField && field { reachedField = true }
     if samplePair(profile) {
       dialogue.reset()
       if panels.visible { panels.reset() }

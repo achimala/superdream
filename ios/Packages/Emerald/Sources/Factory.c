@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Factory.h"
 #include "BagText.h"
 #include "PartyRoster.h"
@@ -24,7 +25,7 @@ static bool member(const GameReadPort *c, unsigned mon, int order,
     return false;
   if (!id || id > 411 || (id > 251 && id < 277))
     return false;
-  unsigned types = 0x083203cc + 28 * id + 6;
+  unsigned types = emeraldAddress(0x083203cc) + 28 * id + 6;
   unsigned a = c->byte(types), b = c->byte(types + 1);
   *m = (FactoryMember){.identity = c->word(mon),
                        .species = id,
@@ -39,9 +40,9 @@ static bool member(const GameReadPort *c, unsigned mon, int order,
                        .specialDefense = c->half(mon + 98)};
   return m->level && m->level <= 100 && m->maxHP && m->hp <= m->maxHP &&
          a < 18 && b < 18 &&
-         menuText(c, 0x083185c8 + 11 * id, 11, m->name, 32) &&
-         menuText(c, 0x0831ae38 + 7 * a, 7, m->primary, 16) &&
-         menuText(c, 0x0831ae38 + 7 * b, 7, m->secondary, 16);
+         menuText(c, emeraldAddress(0x083185c8) + 11 * id, 11, m->name, 32) &&
+         menuText(c, emeraldAddress(0x0831ae38) + 7 * a, 7, m->primary, 16) &&
+         menuText(c, emeraldAddress(0x0831ae38) + 7 * b, 7, m->secondary, 16);
 }
 
 bool factoryBoardExit(bool rental) {
@@ -51,12 +52,12 @@ bool factoryBoardExit(bool rental) {
   unsigned cb = c->word(0x030022c4);
   // Summary takes over across two callbacks. Inspect only the live
   // task and phase, never the freed list of six boxed records.
-  if (cb == (rental ? rentalMain : swapMain) || cb == 0x081bfae5)
-    return c->word(0x03005e28) == (rental ? 0x0819ae09 : 0x0819c90d) &&
+  if (cb == (rental ? emeraldAddress(rentalMain) : emeraldAddress(swapMain)) || cb == emeraldAddress(0x081bfae5))
+    return c->word(0x03005e28) == (rental ? emeraldAddress(0x0819ae09) : emeraldAddress(0x0819c90d)) &&
            c->byte(0x030026f8) <= 23;
-  if (cb == 0x080861b1)
-    return c->word(0x030022cc) == (rental ? 0x0819a4e5 : 0x0819c7fd);
-  return cb == 0x080860f5 && !c->word(0x030022cc) && c->byte(0x030026f8) <= 3;
+  if (cb == emeraldAddress(0x080861b1))
+    return c->word(0x030022cc) == (rental ? emeraldAddress(0x0819a4e5) : emeraldAddress(0x0819c7fd));
+  return cb == emeraldAddress(0x080860f5) && !c->word(0x030022cc) && c->byte(0x030026f8) <= 3;
 }
 
 bool factoryRead(FactoryState *s, FactoryMember *members) {
@@ -64,29 +65,29 @@ bool factoryRead(FactoryState *s, FactoryMember *members) {
   if (!c || !s || !members)
     return false;
   unsigned cb = c->word(0x030022c4);
-  if ((cb != rentalMain && cb != swapMain) ||
-      !factoryLocalChallenge(c, cb == rentalMain))
+  if ((cb != emeraldAddress(rentalMain) && cb != emeraldAddress(swapMain)) ||
+      !factoryLocalChallenge(c, cb == emeraldAddress(rentalMain)))
     return false;
-  bool rent = cb == rentalMain;
+  bool rent = cb == emeraldAddress(rentalMain);
   unsigned p = c->word(rent ? 0x0300127c : 0x03001284);
   unsigned task = 0x03005e28, fn = c->word(task), phase = c->half(task + 8);
   unsigned animation = c->word(task - 40);
-  bool crossing = !rent && fn == 0x0819d9ed && animation == 0x0819d065;
+  bool crossing = !rent && fn == emeraldAddress(0x0819d9ed) && animation == emeraldAddress(0x0819d065);
   if (p < 0x02000000 || p > 0x02040000 - (rent ? 0x2b0 : 52) || (p & 3) ||
       !c->byte(task + 4) || !c->byte(task - 36) ||
-      (!crossing && animation != (rent ? 0x0819c69d : 0x0819cf55)))
+      (!crossing && animation != (rent ? emeraldAddress(0x0819c69d) : emeraldAddress(0x0819cf55))))
     return false;
 
-  bool pick = fn == (rent ? rentPick : swapPick);
-  bool actions = fn == (rent ? rentMenu : swapMenu);
-  bool confirm = fn == (rent ? rentConfirm : swapConfirm);
+  bool pick = fn == (rent ? emeraldAddress(rentPick) : emeraldAddress(swapPick));
+  bool actions = fn == (rent ? emeraldAddress(rentMenu) : emeraldAddress(swapMenu));
+  bool confirm = fn == (rent ? emeraldAddress(rentConfirm) : emeraldAddress(swapConfirm));
   // The swap task closes the shutters before opening a menu or changing sides.
   // Never route touches while these tasks, the portrait or the fade are active.
   bool moving =
-      rent ? fn == 0x0819af69 || fn == 0x0819ae09
-           : fn == 0x0819d589 || fn == 0x0819d9ed || fn == 0x0819d771 ||
-                 fn == 0x0819cc25 || fn == 0x0819ccd5 || fn == 0x0819c90d ||
-                 fn == 0x0819cbdd || fn == 0x0819cc75 || fn == 0x0819ca09;
+      rent ? fn == emeraldAddress(0x0819af69) || fn == emeraldAddress(0x0819ae09)
+           : fn == emeraldAddress(0x0819d589) || fn == emeraldAddress(0x0819d9ed) || fn == emeraldAddress(0x0819d771) ||
+                 fn == emeraldAddress(0x0819cc25) || fn == emeraldAddress(0x0819ccd5) || fn == emeraldAddress(0x0819c90d) ||
+                 fn == emeraldAddress(0x0819cbdd) || fn == emeraldAddress(0x0819cc75) || fn == emeraldAddress(0x0819ca09);
   if (!pick && !actions && !confirm && !moving)
     return false;
   unsigned side = rent ? 0 : c->byte(p + 20), slot = c->byte(p + 3);
@@ -121,7 +122,7 @@ bool factoryRead(FactoryState *s, FactoryMember *members) {
   // The side change runs across both tasks. During the name refresh in
   // phase 7, GetMonData can straddle a frame with the record unpacked.
   // Keep the last checked page inert until the new records are complete.
-  if (crossing || (!rent && fn == 0x0819d771 && phase == 7)) {
+  if (crossing || (!rent && fn == emeraldAddress(0x0819d771) && phase == 7)) {
     s->changing = true;
     return true;
   }

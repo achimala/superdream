@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "MuseumDesk.h"
 #include "BagText.h"
@@ -25,11 +26,11 @@ enum {
 };
 
 static bool field(const GameReadPort *c) {
-    if (!c || !c->advanced || word(c, 0x030022c4) != 0x08085e5d ||
+    if (!c || !c->advanced || word(c, 0x030022c4) != emeraldAddress(0x08085e5d) ||
         !byte(c, 0x03000f2c) || (half(c, 0x04000000) & 0x187) != 0x100 ||
         half(c, 0x04000008) != 0x1f08 || word(c, bg) != 0xe215e214) return false;
     uint32_t crc = c->crc32;
-    return crc == 0x1f1c08fb;
+    return crc == emeraldCRC();
 }
 
 static bool window(const GameReadPort *c, unsigned id, unsigned shape, unsigned tiles) {
@@ -71,7 +72,7 @@ static bool money(const GameReadPort *c, bool closing, FieldMoneyState *out) {
     if (!n || byte(c, digits+n) != 255 || (n > 1 && byte(c, digits) == 0xa1) ||
         amount != (word(c, save+0x490) ^ word(c, player+0xac))) return false;
     out->amount = (int)amount;
-    return menuText(c, 0x085ecf7e, 6, out->title, sizeof out->title);
+    return menuText(c, emeraldAddress(0x085ecf7e), 6, out->title, sizeof out->title);
 }
 
 bool fieldMoneyRead(FieldMoneyState *out) {
@@ -112,7 +113,7 @@ static bool readPage(const GameReadPort *c, unsigned caller, MuseumDeskState *s)
     unsigned src = operand(c, caller-6);
     unsigned cursor = word(c, printer), step = byte(c, printer+28);
     bool active = byte(c, printer+27) == 1;
-    if (src < 0x0820afd5 || src > 0x0820b075 || half(c, printer+4) != 0x0100 ||
+    if (src < emeraldAddress(0x0820afd5) || src > emeraldAddress(0x0820b075) || half(c, printer+4) != 0x0100 ||
         cursor < string4 || cursor > string4+128 || (step && step != 2)) return false;
     unsigned start = 0, end = 0, n = 0, printed = cursor - string4;
     for (; n < 128; n++) {
@@ -158,30 +159,30 @@ static bool readPage(const GameReadPort *c, unsigned caller, MuseumDeskState *s)
 
 bool museumDeskRead(MuseumDeskState *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !field(c) || word(c, 0x02037318) != 0x084297c4) return false;
+    if (!out || !field(c) || word(c, 0x02037318) != emeraldAddress(0x084297c4)) return false;
     unsigned pc = word(c, script+8), caller = word(c, script+12);
-    bool leaving = pc == declineWalk || pc == refusalWalk;
-    if (pc == ask || pc == choose || pc == declineWalk) {
-        if (caller != offer) return false;
-    } else if (pc == reply || pc == dismiss) {
-        if (caller != paid && caller != shortFunds && caller != group) return false;
-    } else if (pc != refusalWalk || caller != shortFunds) return false;
+    bool leaving = pc == emeraldAddress(declineWalk) || pc == emeraldAddress(refusalWalk);
+    if (pc == emeraldAddress(ask) || pc == emeraldAddress(choose) || pc == emeraldAddress(declineWalk)) {
+        if (caller != emeraldAddress(offer)) return false;
+    } else if (pc == emeraldAddress(reply) || pc == emeraldAddress(dismiss)) {
+        if (caller != emeraldAddress(paid) && caller != emeraldAddress(shortFunds) && caller != emeraldAddress(group)) return false;
+    } else if (pc != emeraldAddress(refusalWalk) || caller != emeraldAddress(shortFunds)) return false;
 
     MuseumDeskState s = {.choice = -1, .held = half(c, 0x030022ec)};
     if (byte(c, script) != (leaving ? 0 : 1) || !money(c, leaving, &s.money) ||
         half(c, word(c, 0x03005d8c)+4) != 0x0709 || !window(c, 0, 0x1b0f0200, 0x01940f04) ||
-        !readPage(c, caller, &s) || !menuText(c, 0x085ee491, 7, s.answers, sizeof s.answers))
+        !readPage(c, caller, &s) || !menuText(c, emeraldAddress(0x085ee491), 7, s.answers, sizeof s.answers))
         return false;
     // checkmoney and removemoney have the same immediate in BPEE.
-    unsigned fee = operand(c, 0x0820ade9);
-    if (!fee || fee > 999999 || operand(c, 0x0820adfd) != fee) return false;
+    unsigned fee = operand(c, emeraldAddress(0x0820ade9));
+    if (!fee || fee > 999999 || operand(c, emeraldAddress(0x0820adfd)) != fee) return false;
     s.fee = (int)fee;
 
     unsigned message = 0, yesNo = 0;
     for (unsigned t = tasks; t < tasks+16*40; t += 40) {
         if (!byte(c, t+4)) continue;
         if (byte(c, t+4) != 1) return false;
-        switch (word(c, t)) {
+        switch (emeraldKey(word(c, t))) {
             case 0x080ab1b1: case 0x0809d88d: case 0x0809e639: case 0x0809d909:
             case 0x080d3661: break; // field and player movement
             case 0x08098155:
@@ -196,7 +197,7 @@ bool museumDeskRead(MuseumDeskState *out) {
         }
     }
     if (byte(c, printer+27) != (message != 0) ||
-        (message && pc != ask && pc != reply) || (yesNo && pc != choose)) return false;
+        (message && pc != emeraldAddress(ask) && pc != emeraldAddress(reply)) || (yesNo && pc != emeraldAddress(choose))) return false;
     bool hasBorder = false;
     if (yesNo) {
         unsigned age = half(c, yesNo+12);
@@ -207,16 +208,16 @@ bool museumDeskRead(MuseumDeskState *out) {
         hasBorder = age > 1;
         s.choice = byte(c, menu+2);
         s.ready = age == 5;
-    } else if (pc == choose) {
+    } else if (pc == emeraldAddress(choose)) {
         // The task has delivered a result. For one VBlank its border is
         // still visible but no longer accepts a selection.
         if (half(c, 0x020375f0) > 1 || byte(c, windows+24) != 255) return false;
         hasBorder = true;
     }
-    bool opening = pc == ask && word(c, printer) == string4 && message && half(c, message+8) == 2;
+    bool opening = pc == emeraldAddress(ask) && word(c, printer) == string4 && message && half(c, message+8) == 2;
     if (!overlay(c, hasBorder, opening)) return false;
-    s.waiting |= pc == dismiss && byte(c, script+1) == 2;
-    s.speaking = message || s.waiting || pc == reply;
+    s.waiting |= pc == emeraldAddress(dismiss) && byte(c, script+1) == 2;
+    s.speaking = message || s.waiting || pc == emeraldAddress(reply);
     *out = s;
     return true;
 }

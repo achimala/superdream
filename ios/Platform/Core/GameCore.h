@@ -14,6 +14,7 @@ bool gameRecognizes(const char *path);
 int gameBoot(const char *rom, const char *save);
 bool gameRestore(const void *data, size_t length);
 bool gameSave(void *data);
+size_t gameAutosaveSize(const char *save);
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #if TARGET_OS_MACCATALYST || defined(STUDIO_CHECKPOINT_TEST)

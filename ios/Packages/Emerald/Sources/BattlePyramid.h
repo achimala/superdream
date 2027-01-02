@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "PyramidGrid.h"
 
@@ -41,7 +42,7 @@ static inline bool pyramidBattle(unsigned flags) {
 // layout ID and the cartridge's challenge state on either side of the pan.
 static inline bool pyramidRoster(const GameReadPort *c, unsigned flags, int map,
                                  unsigned pc) {
-  if (!pyramidBattle(flags) || c->crc32 != 0x1f1c08fb ||
+  if (!pyramidBattle(flags) || c->crc32 != emeraldCRC() ||
       c->byte(0x020244e9) != 3)
     return false;
   unsigned save = c->word(0x03005d8c), progress = c->word(0x03005d90);
@@ -51,13 +52,13 @@ static inline bool pyramidRoster(const GameReadPort *c, unsigned flags, int map,
     return false;
   unsigned id = c->half(0x02038bca), floor = c->half(progress + 0xcb2);
   if (map == PyramidSummit)
-    return flags == PyramidSingle && id == PyramidKing && pc == 0x082553fc &&
+    return flags == PyramidSingle && id == PyramidKing && pc == emeraldAddress(0x082553fc) &&
            floor == 7 && c->half(save + 0x32) == 378;
   if (map != PyramidFloorMap || floor >= 7 || c->half(save + 0x32) != 361)
     return false;
   if (flags == PyramidWild)
     return !pc;
-  if (pc != 0x08271455 || id >= 300 || c->word(0x0203bc88) != 0x085d5acc)
+  if (pc != emeraldAddress(0x08271455) || id >= 300 || c->word(0x0203bc88) != emeraldAddress(0x085d5acc))
     return false;
   for (unsigned i = 0; i < 8; ++i)
     if (c->half(progress + 0xcb4 + 2 * i) == id)

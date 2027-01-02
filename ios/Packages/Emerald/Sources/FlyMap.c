@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "FlyMap.h"
 #include "PartyRoster.h"
@@ -23,31 +24,31 @@ static unsigned task(const GameReadPort *c,unsigned fn) {
 }
 
 static unsigned mapObject(const GameReadPort *c) {
-    if (!c || word(c,callback)!=map) return 0;
+    if (!c || word(c,callback)!=emeraldAddress(map)) return 0;
     unsigned p=word(c,data);
     if ((p&3) || p<0x02000000 || p>0x02040000-0xa74 || word(c,data-4)!=p+8 ||
         word(c,p+36)!=sprites || word(c,p+40)!=sprites+68 ||
-        word(c,sprites+28)!=0x08124089 || word(c,sprites+68+28)!=0x081244ed) return 0;
+        word(c,sprites+28)!=emeraldAddress(0x08124089) || word(c,sprites+68+28)!=emeraldAddress(0x081244ed)) return 0;
     return p;
 }
 
 bool flyChart(FlightPin pins[17],uint8_t sections[420]) {
     const GameReadPort *c=gameReadFrame();
     if (!pins || !sections || !c ||
-        (!mapObject(c) && (word(c,callback)!=field ||
-                           (!task(c,liftTask) && !task(c,landTask))))) return false;
+        (!mapObject(c) && (word(c,callback)!=emeraldAddress(field) ||
+                           (!task(c,emeraldAddress(liftTask)) && !task(c,emeraldAddress(landTask)))))) return false;
     return regionChart(pins, sections);
 }
 
 bool regionChart(FlightPin pins[17], uint8_t sections[420]) {
   const GameReadPort *c = gameReadFrame();
-  if (!pins || !sections || !c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!pins || !sections || !c || !c->advanced || c->crc32 != emeraldCRC())
     return false;
   for (unsigned i = 0; i < 420; i++)
-    sections[i] = byte(c, grid + i);
+    sections[i] = byte(c, emeraldAddress(grid) + i);
   for (unsigned i = 0; i < 17; i++) {
     unsigned id = i == 16 ? 58 : i; // Battle Frontier
-    unsigned p = records + 8 * id;
+    unsigned p = emeraldAddress(records) + 8 * id;
     unsigned x = byte(c, p), y = byte(c, p + 1), w = byte(c, p + 2),
              h = byte(c, p + 3);
     unsigned text = word(c, p + 4);
@@ -66,14 +67,14 @@ static bool readMap(const GameReadPort *c,FlightState *state) {
     unsigned p=mapObject(c);
     if(!p)return false;
     unsigned fn=word(c,p),move=word(c,p+32);
-    if((fn!=mapIn && fn!=mapIdle && fn!=mapOut) ||
-       (move!=0x081230c5 && move!=0x08123191))return false;
+    if((fn!=emeraldAddress(mapIn) && fn!=emeraldAddress(mapIdle) && fn!=emeraldAddress(mapOut)) ||
+       (move!=emeraldAddress(0x081230c5) && move!=emeraldAddress(0x08123191)))return false;
     *state=(FlightState){
         .tick=word(c,0x030022e0),
-        .phase=fn!=mapOut ? FlyPicking : byte(c,p+0xa72) ? FlyAccept : FlyCancel,
+        .phase=fn!=emeraldAddress(mapOut) ? FlyPicking : byte(c,p+0xa72) ? FlyAccept : FlyCancel,
         .section=half(c,p+8),.kind=byte(c,p+10),.part=byte(c,p+11),
-        .moving=move==0x08123191,
-        .ready=fn==mapIdle && !(byte(c,0x02037fdb)&128),
+        .moving=move==emeraldAddress(0x08123191),
+        .ready=fn==emeraldAddress(mapIdle) && !(byte(c,0x02037fdb)&128),
         .x=half(c,sprites+32),.y=half(c,sprites+34),
         .homeX=half(c,sprites+68+32),.homeY=half(c,sprites+68+34)
     };
@@ -85,7 +86,7 @@ static bool readMap(const GameReadPort *c,FlightState *state) {
     // the selected town blinks while it is still a valid destination.
     for(unsigned i=2;i<20;i++) {
         unsigned obj=sprites+68*i;
-        if(!(byte(c,obj+62)&1) || word(c,obj+28)!=0x08124cbd) continue;
+        if(!(byte(c,obj+62)&1) || word(c,obj+28)!=emeraldAddress(0x08124cbd)) continue;
         unsigned id=half(c,obj+46);
         if(id<16) state->destinations |= 1u<<id;
         else if(id==58) state->destinations |= 1u<<16;
@@ -99,7 +100,7 @@ static bool readMap(const GameReadPort *c,FlightState *state) {
 static void readCarrier(const GameReadPort *c, FlightState *state) {
   unsigned slot = byte(c, 0x0203cec4 + 13), count = byte(c, 0x020244e9);
   unsigned save = word(c, 0x03005d90);
-  if (!c->advanced || c->crc32 != 0x1f1c08fb || count > 6 || slot >= count ||
+  if (!c->advanced || c->crc32 != emeraldCRC() || count > 6 || slot >= count ||
       save < 0x02000000 || save > 0x0203fff4 || byte(c, save + 8) > 1)
     return;
   unsigned mon = 0x020244ec + 100 * slot, id;
@@ -122,7 +123,7 @@ bool flyRead(FlightState *state) {
     const GameReadPort *c=gameReadFrame();
     if(!c || !state) return false;
     unsigned cb=word(c,callback);
-    if (cb == map) {
+    if (cb == emeraldAddress(map)) {
       if (!readMap(c, state))
         return false;
       if (state->phase != FlyCancel)
@@ -132,14 +133,14 @@ bool flyRead(FlightState *state) {
     *state=(FlightState){.section=-1};
     // Both loaders are shared. The Swift session can retain them only
     // between a positive selection and the corresponding Fly task.
-    if(cb==0x080860c9 || cb==0x080860f5) state->phase=FlyReturn;
-    else if(cb==0x08085fcd || cb==0x08137201 || cb==0x08085ffd) state->phase=FlyCross;
-    else if(cb==field && task(c,liftTask)) {
-        unsigned depart=task(c,departTask);
+    if(cb==emeraldAddress(0x080860c9) || cb==emeraldAddress(0x080860f5)) state->phase=FlyReturn;
+    else if(cb==emeraldAddress(0x08085fcd) || cb==emeraldAddress(0x08137201) || cb==emeraldAddress(0x08085ffd)) state->phase=FlyCross;
+    else if(cb==emeraldAddress(field) && task(c,emeraldAddress(liftTask))) {
+        unsigned depart=task(c,emeraldAddress(departTask));
         state->phase=FlyLift;
         state->stage=depart ? half(c,depart+8):0;
-    } else if(cb==field && task(c,landTask)) {
-        unsigned drop=task(c,dropTask);
+    } else if(cb==emeraldAddress(field) && task(c,emeraldAddress(landTask))) {
+        unsigned drop=task(c,emeraldAddress(dropTask));
         state->phase=FlyLand;
         state->stage=drop ? half(c,drop+8):0;
         // The first half counts down 17..0, the second counts back up
@@ -165,7 +166,7 @@ bool flyRead(FlightState *state) {
             state->destinations |= 1u << i;
         }
       }
-        unsigned record=records+8*byte(c,0x0203732c);
+        unsigned record=emeraldAddress(records)+8*byte(c,0x0203732c);
         state->homeX=12+8*byte(c,record);
         state->homeY=20+8*byte(c,record+1);
     }
@@ -174,9 +175,9 @@ bool flyRead(FlightState *state) {
 
 bool flyPortrait(uint32_t pixels[4096]) {
     const GameReadPort *c=gameReadFrame();
-    if(!c || !pixels || word(c,callback)!=field || !task(c,liftTask))return false;
+    if(!c || !pixels || word(c,callback)!=emeraldAddress(field) || !task(c,emeraldAddress(liftTask)))return false;
     for(unsigned p=sprites;p<sprites+64*68;p+=68) {
-        if((byte(c,p+62)&5)==1 && word(c,p+28)==0x080b8d05)
+        if((byte(c,p+62)&5)==1 && word(c,p+28)==emeraldAddress(0x080b8d05))
             return menuPortrait(c,p,3,pixels);
     }
     return false;

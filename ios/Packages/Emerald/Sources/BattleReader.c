@@ -1,3 +1,5 @@
+#include "Latin.h"
+#include "Edition.h"
 #include "BattleReader.h"
 #include "RecordedBattle.h"
 #include "GameRead.h"
@@ -53,6 +55,7 @@ static bool glyph(unsigned code, char *out, size_t capacity, size_t *used) {
     if (code >= 0xd5 && code <= 0xee) ascii[0] = 'a' + code - 0xd5;
     if (code >= 0xa1 && code <= 0xaa) ascii[0] = '0' + code - 0xa1;
     const char *s = ascii[0] ? ascii : symbols[code];
+    if (!s) s = latinGlyph(code);
     if (!s) return false;
     size_t n = strlen(s);
     if (*used + n >= capacity) return false;
@@ -79,15 +82,15 @@ static bool label(Core *c, unsigned p, int length, char *out, size_t capacity) {
 static bool species(Core *c, BattleMon *m) {
     int id = m->species;
     if (id < 1 || id > 411 || (id > 251 && id < 277)) return false;
-    m->national = half(c, nationalDex + 2*(id-1));
+    m->national = half(c, emeraldAddress(nationalDex) + 2*(id-1));
     return m->national && m->national <= 386 &&
-           label(c, speciesNames + 11*id, 11, m->name, sizeof(m->name));
+           label(c, emeraldAddress(speciesNames) + 11*id, 11, m->name, sizeof(m->name));
 }
 
 static bool moveInfo(Core *c, BattleMove *move, int id, int pp, int ups) {
     if (!id) return pp == 0;
     if (id > 354) return false;
-    unsigned p = moveData + 12*id;
+    unsigned p = emeraldAddress(moveData) + 12*id;
     int base = byte(c, p+4);
     move->id = id;
     move->pp = pp;
@@ -97,7 +100,7 @@ static bool moveInfo(Core *c, BattleMove *move, int id, int pp, int ups) {
     move->type = byte(c, p+2);
     move->accuracy = byte(c, p+3);
     move->target = byte(c, p+6);
-    return pp <= move->maxPP && label(c, moveNames + 13*id, 13, move->name, sizeof(move->name));
+    return pp <= move->maxPP && label(c, emeraldAddress(moveNames) + 13*id, 13, move->name, sizeof(move->name));
 }
 
 bool battleReadMove(int id, BattleMove *out) {
@@ -105,8 +108,8 @@ bool battleReadMove(int id, BattleMove *out) {
     return false;
   *out = (BattleMove){0};
   Core *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || id < 1 || id > 354 ||
-      word(c, callback2) != 0x08038421)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() || id < 1 || id > 354 ||
+      word(c, callback2) != emeraldAddress(0x08038421))
     return false;
   BattleMove move = {0};
   if (!moveInfo(c, &move, id, 0, 0))
@@ -150,13 +153,13 @@ static bool interruptedRecord(Core *c, unsigned p, uint32_t data[12], uint32_t k
         return false;
       pc = lr - 2;
     }
-    bool packing = pc >= 0x0806a234 && pc <= 0x0806a246;
-    if (!packing && !(pc >= 0x0806a258 && pc <= 0x0806a26a)) return false;
+    bool packing = pc >= emeraldAddress(0x0806a234) && pc <= emeraldAddress(0x0806a246);
+    if (!packing && !(pc >= emeraldAddress(0x0806a258) && pc <= emeraldAddress(0x0806a26a))) return false;
     unsigned split = (next - p - 32) / 4;
     for (unsigned i = 0; i < 12; ++i)
         if ((i < split) != packing) data[i] ^= key;
     // The two halves of the per-word update have separate stores.
-    unsigned firstStore = packing ? 0x0806a238 : 0x0806a25c;
+    unsigned firstStore = packing ? emeraldAddress(0x0806a238) : emeraldAddress(0x0806a25c);
     if (split < 12 && pc >= firstStore+4 && pc <= firstStore+8)
         data[split] ^= packing ? word(c, p) : word(c, p+4);
     return recordSum(data) == half(c, p+28);
@@ -170,22 +173,22 @@ static bool awardingEV(Core *c, unsigned p, unsigned evs, uint16_t sum) {
     // A single-trainer battle can hit the same VBlank during the
     // experience script. Require its live script and controller as well.
     bool solo = word(c, battleType) == 0x0c &&
-                word(c, battleMain) == 0x0803e019 &&
-                word(c, scriptPC) == 0x082da7ca && word(c, execution) == 1 &&
-                word(c, controllers) == 0x08057505;
+                word(c, battleMain) == emeraldAddress(0x0803e019) &&
+                word(c, scriptPC) == emeraldAddress(0x082da7ca) && word(c, execution) == 1 &&
+                word(c, controllers) == emeraldAddress(0x08057505);
     if (p >= enemyParty ||
         (!solo && !battleSplitSide(word(c, battleType), 1)) ||
         !c->reg("pc", &pc) || !c->reg("sp", &sp) || (sp & 3) ||
         sp < 0x03000000 || sp > 0x03008000 - 112)
       return false;
     // Locate GetBoxMonChecksum's frame, including its two nested helpers.
-    if (pc >= 0x082e7bf0 && pc <= 0x082e7c94) sp += 20; // personality % 24
-    else if (pc >= 0x0806a274 && pc <= 0x0806a514) sp += 16; // GetSubstruct
-    else if (pc < 0x08068c80 || pc > 0x08068d02) return false;
+    if (pc >= emeraldAddress(0x082e7bf0) && pc <= emeraldAddress(0x082e7c94)) sp += 20; // personality % 24
+    else if (pc >= emeraldAddress(0x0806a274) && pc <= emeraldAddress(0x0806a514)) sp += 16; // GetSubstruct
+    else if (pc < emeraldAddress(0x08068c80) || pc > emeraldAddress(0x08068d02)) return false;
     // Check saved r7 (record) and the returns through SetBoxMonData,
     // SetMonData, MonGainEVs and the experience script command.
     if (word(c, sp+16) != p || word(c, sp+20) != 0x0806b3e5 ||
-        word(c, sp+52) != 0x0806ad97 || word(c, sp+56) != 0x0806dc6d ||
+        word(c, sp+52) != emeraldAddress(0x0806ad97) || word(c, sp+56) != emeraldAddress(0x0806dc6d) ||
         word(c, sp+88) != 0x0804a825) return false;
     unsigned gain = word(c, sp+36), stat = word(c, sp+44); // saved r4, r6
     if (stat >= 6 || !gain || gain > 12 || word(c, sp+4) != sp+60+stat ||
@@ -243,7 +246,7 @@ bool slateportMemberSpecies(const GameReadPort *c, unsigned mon, unsigned *id) {
 }
 
 static bool partySlot(Core *c, unsigned base, unsigned slot, BattleMon *out) {
-  if (!out || !c || c->crc32 != 0x1f1c08fb || slot >= BattleSlots)
+  if (!out || !c || c->crc32 != emeraldCRC() || slot >= BattleSlots)
     return false;
   unsigned p = base + 100 * slot;
   *out = (BattleMon){0};
@@ -253,7 +256,7 @@ static bool partySlot(Core *c, unsigned base, unsigned slot, BattleMon *out) {
 // The route and the moving encounter are still colocated until the
 // battle returns to the field. Its species is chosen by the live save.
 unsigned roamingOpponent(const GameReadPort *c) {
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC())
     return 0;
   unsigned save = c->word(0x03005d8c);
   if (save < 0x02000000 || save > 0x02040000 - 0x31f0 || (save & 3))
@@ -284,15 +287,15 @@ bool battleReadPartySlot(unsigned slot, BattleMon *out) {
 // A hint for warming assets, never an input to presentation or battleRead.
 bool battleLeadHint(unsigned side, BattleMon *out) {
   Core *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || side >= 2 ||
-      word(c, callback2) != 0x08038421 || byte(c, battlerCount) != 2)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() || side >= 2 ||
+      word(c, callback2) != emeraldAddress(0x08038421) || byte(c, battlerCount) != 2)
     return false;
   unsigned slot = half(c, partyIndexes + 2 * side);
   return partySlot(c, side ? enemyParty : playerParty, slot, out) && out->hp > 0;
 }
 
 unsigned battleCaughtSpecies(Core *c) {
-  if (!c || c->crc32 != 0x1f1c08fb || byte(c, battlerCount) != 2)
+  if (!c || c->crc32 != emeraldCRC() || byte(c, battlerCount) != 2)
     return 0;
   unsigned foe = battleMons + 88;
   if (!(word(c, foe + 80) & (1u << 21)))
@@ -308,14 +311,14 @@ unsigned battleCaughtSpecies(Core *c) {
 static bool trainer(Core *c, int id, BattleTrainer *t) {
     t->id = id;
     if (t->id <= 0 || t->id >= 855) return false;
-    unsigned p = trainers + 40*t->id;
+    unsigned p = emeraldAddress(trainers) + 40*t->id;
     t->trainerClass = byte(c, p+1);
     t->female = (byte(c, p+2) & 0x80) != 0;
     t->portrait = byte(c, p+3);
     t->partySize = byte(c, p+32);
     return t->trainerClass <= 65 && t->partySize >= 1 && t->partySize <= BattleSlots &&
            label(c, p+4, 12, t->name, sizeof(t->name)) &&
-           label(c, classNames + 13*t->trainerClass, 13, t->className, sizeof(t->className));
+           label(c, emeraldAddress(classNames) + 13*t->trainerClass, 13, t->className, sizeof(t->className));
 }
 
 // BPEE Frontier IDs index a separate array of 52-byte facility records.
@@ -337,7 +340,7 @@ static bool facilityLeader(Core *c, BattleFrame *f, unsigned record,
 
 static bool facilityOpponent(Core *c, BattleFrame *f, unsigned count) {
   unsigned id = half(c, trainerA);
-  unsigned table = frontierTrainers;
+  unsigned table = emeraldAddress(frontierTrainers);
   if (f->flags == PyramidSingle) {
     if (!pyramidRoster(c, f->flags, f->origin, word(c, 0x03000e48)))
       return false;
@@ -361,7 +364,7 @@ static bool facilityOpponent(Core *c, BattleFrame *f, unsigned count) {
   } else if (f->flags == SlateportTentSingle) {
     if (!slateportBattle(c, f->flags, f->origin, id, count))
       return false;
-    table = SlateportTentTrainers;
+    table = emeraldAddress(SlateportTentTrainers);
   } else if (f->flags == BattleArenaSingle) {
     if (!battleArenaRoster(f->flags, f->origin, id, count))
       return false;
@@ -392,11 +395,11 @@ static bool facilityOpponent(Core *c, BattleFrame *f, unsigned count) {
     // The facility selector publishes both pointers. Never interpret a
     // stale Frontier opponent as a local challenger.
     table = word(c, 0x0203bc88);
-    if (table != FallarborTrainers || word(c, 0x0203bc8c) != FallarborPool)
+    if (table != emeraldAddress(FallarborTrainers) || word(c, 0x0203bc8c) != emeraldAddress(FallarborPool))
       return false;
   }
   if (f->origin == VerdanturfCourt)
-    table = VerdanturfTrainers;
+    table = emeraldAddress(VerdanturfTrainers);
   return facilityTrainer(c, table, id, 3, &f->opponent);
 }
 
@@ -408,16 +411,16 @@ static bool facilityTrainer(Core *c, unsigned table, unsigned id, int size,
     return false;
   t->id = id;
   t->partySize = size;
-  t->portrait = byte(c, facilityPortraits + facility);
-  t->trainerClass = byte(c, facilityClasses + facility);
+  t->portrait = byte(c, emeraldAddress(facilityPortraits) + facility);
+  t->trainerClass = byte(c, emeraldAddress(facilityClasses) + facility);
   for (int i = 0; i < 20; ++i)
-    if (byte(c, femaleFacilities + i) == facility) {
+    if (byte(c, emeraldAddress(femaleFacilities) + i) == facility) {
       t->female = true;
       break;
     }
   return t->trainerClass <= 65 && t->portrait <= 92 &&
          label(c, record + 4, 8, t->name, sizeof(t->name)) &&
-         label(c, classNames + 13 * t->trainerClass, 13, t->className,
+         label(c, emeraldAddress(classNames) + 13 * t->trainerClass, 13, t->className,
                sizeof(t->className));
 }
 
@@ -432,9 +435,9 @@ static bool parties(Core *c, BattleFrame *f) {
   bool multi = (f->flags & ~BattleRecorded) == BattleTowerMulti;
   if (f->flags & BattleRecorded) {
     unsigned id = half(c, trainerA);
-    if (multi && (!facilityTrainer(c, frontierTrainers, half(c, trainerB), size,
+    if (multi && (!facilityTrainer(c, emeraldAddress(frontierTrainers), half(c, trainerB), size,
                                    &f->opponentB) ||
-                  !facilityTrainer(c, frontierTrainers, half(c, partnerID),
+                  !facilityTrainer(c, emeraldAddress(frontierTrainers), half(c, partnerID),
                                    size, &f->partner)))
       return false;
     if (id == 1022) {
@@ -443,7 +446,7 @@ static bool parties(Core *c, BattleFrame *f) {
         return false;
       f->opponent.id = id;
       f->opponent.partySize = size;
-    } else if (!facilityTrainer(c, frontierTrainers, id, size, &f->opponent))
+    } else if (!facilityTrainer(c, emeraldAddress(frontierTrainers), id, size, &f->opponent))
       return false;
   } else if (f->flags == BattleHillSingle || f->flags == BattleHillPair) {
     unsigned save = word(c, 0x03005d8c);
@@ -512,7 +515,7 @@ static bool parties(Core *c, BattleFrame *f) {
             BattleMon *m = &party->slots[i];
             if (flags != 2 || !partyMon(c, p, m)) return false;
             if (!side && f->flags == BattleStevenTeam && i >= BattleSlots / 2) {
-              unsigned entry = stevenParty + 20 * (i - BattleSlots / 2);
+              unsigned entry = emeraldAddress(stevenParty) + 20 * (i - BattleSlots / 2);
               if (half(c, entry) != (unsigned)m->species ||
                   byte(c, entry + 3) != (unsigned)m->level)
                 return false;
@@ -524,7 +527,7 @@ static bool parties(Core *c, BattleFrame *f) {
             } else if (owner && f->flags != PikePair && !multi) {
               // Match each half to its own ROM roster. Custom moves add
               // four halfwords after the common level/species fields.
-              unsigned tr = trainers + 40 * owner->id;
+              unsigned tr = emeraldAddress(trainers) + 40 * owner->id;
               unsigned stride = (byte(c, tr) & 1) ? 16 : 8;
               unsigned entry = word(c, tr + 36) + stride * slot;
               if (half(c, entry + 2) != (unsigned)m->level ||
@@ -553,8 +556,8 @@ static bool copiedBody(Core *c, const BattleFrame *f, int id,
   unsigned data = word(c, spriteData);
   unsigned body = b->mon.species, graphic;
   if (!data && f->outcome && !f->executing &&
-      (f->mainFunction == 0x0803de41 || f->mainFunction == 0x0803deb5 ||
-       f->mainFunction == 0x0803df71)) {
+      (f->mainFunction == emeraldAddress(0x0803de41) || f->mainFunction == emeraldAddress(0x0803deb5) ||
+       f->mainFunction == emeraldAddress(0x0803df71))) {
     // During the exit fade the cartridge has freed the sprite table.
     // Still require the copied body to match a member of either roster.
     graphic = 0;
@@ -724,7 +727,7 @@ static bool script(Core *c, BattleFrame *f) {
     f->levelBox.slot = -1;
     // The instruction pointer survives the script. Only these main loops
     // run battle scripts. In particular it is stale during action selection.
-    switch (f->mainFunction) {
+    switch (emeraldKey(f->mainFunction)) {
         case 0x0803e08d:
           if (recordMessage(f->flags, word(c, scriptPC)) ||
               fallarborNested(f->flags, f->origin, word(c, scriptPC)))
@@ -733,7 +736,7 @@ static bool script(Core *c, BattleFrame *f) {
           // entry points in single, double and partner battles. Match
           // the script itself. Other nested ability/item paths still
           // fall through to cartridge video.
-          switch (word(c, scriptPC)) {
+          switch (emeraldKey(word(c, scriptPC))) {
           case 0x082db430: // Drizzle: pause, print, wait, animation, end.
           case 0x082db433:
           case 0x082db436:
@@ -869,7 +872,7 @@ static bool script(Core *c, BattleFrame *f) {
             // After Yes the cursor is gone. The battle callback still owns
             // the fade and the single return frame around the keyboard.
             if ((battleWildSingle(f->flags) || f->flags == BattleSafari) &&
-                f->script == 0x082dbdaf &&
+                f->script == emeraldAddress(0x082dbdaf) &&
                 (byte(c, communication) == 2 || byte(c, communication) == 3))
               return true;
             // fall through
@@ -881,8 +884,8 @@ static bool script(Core *c, BattleFrame *f) {
         case 0x5a: case 0x5b: {
             // The two in-battle questions use the learn step, not the
             // regular yes/no state. Leave the actual move picker to LearnMove.
-            if (!battleSplitSide(f->flags, 1) || f->mainFunction != 0x0803e019 ||
-                (f->script != 0x082dabf4 && f->script != 0x082dac03) || f->executing)
+            if (!battleSplitSide(f->flags, 1) || f->mainFunction != emeraldAddress(0x0803e019) ||
+                (f->script != emeraldAddress(0x082dabf4) && f->script != emeraldAddress(0x082dac03)) || f->executing)
                 return false;
             unsigned step = byte(c, learnStep), move = half(c, pendingMove);
             if (!move || move > 354) return false;
@@ -892,7 +895,7 @@ static bool script(Core *c, BattleFrame *f) {
         }
         case 0xf2: // Registration takes over at phase 2.
           return (battleWildSingle(f->flags) || f->flags == BattleSafari) &&
-                 f->script == 0x082dbda4 && byte(c, communication) < 2;
+                 f->script == emeraldAddress(0x082dbda4) && byte(c, communication) < 2;
         }
     return f->opcode <= 0xf8;
 }
@@ -905,11 +908,11 @@ static bool controller(Core *c, BattleFrame *f, int id) {
     unsigned fn = b->controller = word(c, controllers+4*id);
     bool partner = id == 2 && battleSplitSide(f->flags, 0);
     bool recorded = (f->flags & BattleRecorded) && !b->side && !partner;
-    unsigned dispatch = partner ? 0x081bae11 : b->side ? 0x0805f181 : 0x08057505;
-    unsigned noop = partner ? 0x081badf1 : b->side ? 0x0805f161 : 0x08057459;
+    unsigned dispatch = partner ? emeraldAddress(0x081bae11) : b->side ? emeraldAddress(0x0805f181) : emeraldAddress(0x08057505);
+    unsigned noop = partner ? emeraldAddress(0x081badf1) : b->side ? emeraldAddress(0x0805f161) : emeraldAddress(0x08057459);
     if (recorded) {
-      dispatch = recordDispatch;
-      noop = recordIdle;
+      dispatch = emeraldAddress(recordDispatch);
+      noop = emeraldAddress(recordIdle);
     }
     b->command = BattleIdle;
     b->stringID = b->animation = -1;
@@ -922,16 +925,16 @@ static bool controller(Core *c, BattleFrame *f, int id) {
     // One trainer can own *both* slots, too. The return command goes to
     // position 1 even when its monster fainted before the other position.
     bool trainerSpeech =
-        b->side && f->outcome == BattleWon && f->mainFunction == 0x0803dcd9 &&
+        b->side && f->outcome == BattleWon && f->mainFunction == emeraldAddress(0x0803dcd9) &&
         ((battleSplitSide(f->flags, 1) &&
           (cmd == BattleTrainerIn || cmd == BattleTrainerOut)) ||
          (f->flags == BattleTrainerDouble && id == 1 &&
-          f->script == 0x082da948 && cmd == BattleTrainerIn));
+          f->script == emeraldAddress(0x082da948) && cmd == BattleTrainerIn));
     // The local four-trainer loop can still dispatch standby to an
     // exhausted AI position while the player's action cursor is live.
     if (b->absent && battleSplitSide(f->flags, 0) && id != 0 &&
         cmd == BattleStandby)
-      return fn == dispatch && f->mainFunction == 0x0803be75 &&
+      return fn == dispatch && f->mainFunction == emeraldAddress(0x0803be75) &&
              byte(c, communication + id) == 5;
     if (cmd > 56 || (b->absent && !trainerSpeech && !recordSpeech(f, id, cmd)))
       return false;
@@ -939,7 +942,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
         // Keep the formation during the fades on either side of the team
         // list. The list itself has a different callback and owns all input.
         return battleSplitSide(f->flags, 0) && cmd == BattleChooseParty &&
-               (fn == 0x080597cd || fn == 0x08059829) && byte(c, p + 1) <= 1;
+               (fn == emeraldAddress(0x080597cd) || fn == emeraldAddress(0x08059829)) && byte(c, p + 1) <= 1;
     }
     switch (cmd) {
         case BattlePrint: case BattlePrintSelection:
@@ -948,7 +951,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
             if (fn != (recorded  ? recordPrint
                        : partner ? 0x081bb899
                        : b->side ? 0x0805fb7d
-                                 : 0x080597b5) ||
+                                 : emeraldAddress(0x080597b5)) ||
                 f->printerOwner >= 0)
               return false;
             f->printerOwner = id;
@@ -971,7 +974,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
                 // A restore or a dropped display frame needs no replay.
                 for (unsigned i = 0; i < 16; i++) {
                     unsigned task = 0x03005e00 + 40*i;
-                    if (!byte(c, task+4) || word(c, task) != 0x0815b7d1) continue;
+                    if (!byte(c, task+4) || word(c, task) != emeraldAddress(0x0815b7d1)) continue;
                     unsigned step = half(c, task+8), ramp = half(c, task+10), sub = half(c, task+12);
                     if (step == 1 && ramp < 15 && sub < 3) b->forecastTick = 3*ramp + sub;
                     if (step == 2) b->forecastTick = 45;
@@ -993,7 +996,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
     if (partner) {
       if (fn == 0x081bae61)
         return cmd == BattleTrainerIntro;
-      switch (fn) {
+      switch (emeraldKey(fn)) {
       case 0x081badf1:
       case 0x081bb02d:
       case 0x081baf49:
@@ -1025,7 +1028,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
       }
     }
     if (b->side) {
-        switch (fn) {
+        switch (emeraldKey(fn)) {
             case 0x0805f161: case 0x0805f2a9: case 0x0805f2f1:
             case 0x0805f561: return cmd == BattleThrowMon;
             case 0x0805f1d1: return cmd == BattleTrainerIntro;
@@ -1050,7 +1053,7 @@ static bool controller(Core *c, BattleFrame *f, int id) {
       // Fight defers to the Palace AI. No move cursor or target window.
       return palaceDecision(fn, f->mainFunction, byte(c, communication + id));
     }
-    switch (fn) {
+    switch (emeraldKey(fn)) {
         case 0x08057589:
             return cmd == BattleChooseAction && cursor(f, BattleActionCursor, id, byte(c, actions+id), 4);
         case 0x08057bfd:
@@ -1072,10 +1075,10 @@ static bool controller(Core *c, BattleFrame *f, int id) {
             if (m->pp > m->maxPP || m->maxPP > 64)
               return false;
           }
-          if (fn == 0x08057bfd)
+          if (fn == emeraldAddress(0x08057bfd))
             return cursor(f, BattleMoveCursor, id, slot, 4);
           unsigned to = byte(c, selection);
-          if (fn == 0x08058139) {
+          if (fn == emeraldAddress(0x08058139)) {
             // The Select callback keeps the original move index while
             // the shared target byte becomes a second move cursor.
             if (to >= BattleMoves || !b->mon.moves[to].id ||
@@ -1129,14 +1132,14 @@ static bool controller(Core *c, BattleFrame *f, int id) {
 // has traded places in the controller packet. Never use a partial roster.
 uint32_t battleReorderWrite(const BattleReorder *old) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !old || !old->active || c->crc32 != 0x1f1c08fb ||
-      word(c, callback2) != 0x08038421 || word(c, battleMain) != 0x0803be75 ||
+  if (!c || !old || !old->active || c->crc32 != emeraldCRC() ||
+      word(c, callback2) != emeraldAddress(0x08038421) || word(c, battleMain) != emeraldAddress(0x0803be75) ||
       word(c, battleType) != old->flags || c->frame - old->frame > 2)
     return 0;
   int id = old->owner, from = old->from, to = old->to;
   if ((id != 0 && id != 2) || from == to || (unsigned)from >= BattleMoves ||
       (unsigned)to >= BattleMoves ||
-      word(c, controllers + 4 * id) != 0x08058139 ||
+      word(c, controllers + 4 * id) != emeraldAddress(0x08058139) ||
       !(word(c, execution) & (1u << id)) || byte(c, moves + id) != from ||
       byte(c, selection) != to)
     return 0;
@@ -1174,7 +1177,7 @@ static bool windowCaption(Core *c, BattleFrame *f, unsigned window) {
   // label renderer reuses the message buffer for the move type. Its old
   // write cursor can coincide exactly with the new terminator. Only the
   // live printer owns dialogue during this controller handoff.
-  if (!owned && f->mainFunction == 0x0803be75) {
+  if (!owned && f->mainFunction == emeraldAddress(0x0803be75)) {
     for (int id = 0; id < f->count; id += 2) {
       unsigned cmd = byte(c, bufferA + 512 * id);
       if (battlePlayerControls(f, id) &&
@@ -1195,7 +1198,7 @@ static bool windowCaption(Core *c, BattleFrame *f, unsigned window) {
   // the longer text. Never cross into the battle flags or accept an
   // unterminated string, even when its first page parses successfully.
   bool speech = window == 0 && f->trainer && f->outcome == BattleWon &&
-                f->mainFunction == 0x0803dcd9 && f->script == 0x082da94c &&
+                f->mainFunction == emeraldAddress(0x0803dcd9) && f->script == emeraldAddress(0x082da94c) &&
                 f->printerOwner == 0 && f->battlers[0].command == BattlePrint &&
                 f->battlers[0].stringID == 12;
   const int limit = speech ? battleType - displayed : 300;
@@ -1298,11 +1301,11 @@ static bool windowCaption(Core *c, BattleFrame *f, unsigned window) {
 // Verify the effect on its actual fighter. Trace has already replaced
 // its ability by the time the controller prints the copied ability.
 static bool abilityMessage(Core *c, const BattleFrame *f) {
-  if (f->script >= 0x082db452 && f->script <= 0x082db45b) {
+  if (f->script >= emeraldAddress(0x082db452) && f->script <= emeraldAddress(0x082db45b)) {
     if (!f->executing)
       return true;
     int actor = byte(c, bufferA + 11);
-    if (f->executing != 1 || f->script != 0x082db458 ||
+    if (f->executing != 1 || f->script != emeraldAddress(0x082db458) ||
         f->battlers[0].command != BattlePrint ||
         f->battlers[0].stringID != 208 || actor >= f->count ||
         f->battlers[actor].absent)
@@ -1319,10 +1322,10 @@ static bool abilityMessage(Core *c, const BattleFrame *f) {
   if (id >= f->count || f->battlers[id].absent)
     return false;
   const BattleBattler *actor = &f->battlers[id];
-  if (f->script <= 0x082db451) {
+  if (f->script <= emeraldAddress(0x082db451)) {
     if (actor->ability != 3)
       return false;
-  } else if (f->script <= 0x082db46f) {
+  } else if (f->script <= emeraldAddress(0x082db46f)) {
     if (actor->ability != 44 || !(half(c, fieldWeather) & 7))
       return false;
   } else if (actor->ability != 61 || actor->mon.status) {
@@ -1333,7 +1336,7 @@ static bool abilityMessage(Core *c, const BattleFrame *f) {
     return true;
   if (f->executing != 1u << id)
     return false;
-  switch (f->script) {
+  switch (emeraldKey(f->script)) {
   case 0x082db44b:
     return actor->command == BattleAnimation && actor->animation == 1 &&
            actor->argument == 17;
@@ -1357,18 +1360,18 @@ static bool openingWeather(Core *c, BattleFrame *f) {
     return true;
   BattleBattler *lead = &f->battlers[0];
   unsigned kind = half(c, fieldWeather);
-  if (f->script == 0x082dacec) {
+  if (f->script == emeraldAddress(0x082dacec)) {
     int labelID = kind == sand ? 273 : kind == sun ? 241 : 272;
     return lead->command == BattlePrint && lead->stringID == labelID;
   }
-  if (f->script == 0x082db436 || f->script == 0x082db530 ||
-      f->script == 0x082db476) {
+  if (f->script == emeraldAddress(0x082db436) || f->script == emeraldAddress(0x082db530) ||
+      f->script == emeraldAddress(0x082db476)) {
     int labelID = kind == sand ? 308 : kind == sun ? 331 : 193;
     return lead->command == BattlePrint && lead->stringID == labelID;
   }
   int animation = kind == sand ? 12 : kind == sun ? 11 : 10;
-  if ((f->script != 0x082dacf9 && f->script != 0x082db43e &&
-       f->script != 0x082db538 && f->script != 0x082db47e) ||
+  if ((f->script != emeraldAddress(0x082dacf9) && f->script != emeraldAddress(0x082db43e) &&
+       f->script != emeraldAddress(0x082db538) && f->script != emeraldAddress(0x082db47e)) ||
       lead->command != BattleAnimation || lead->animation != animation ||
       lead->argument != 0xc002)
     return false;
@@ -1378,7 +1381,7 @@ static bool openingWeather(Core *c, BattleFrame *f) {
     // 101 ticks, then releases it. Ignore the trailing cleanup states.
     for (unsigned i = 0; i < 16; ++i) {
       unsigned task = 0x03005e00 + 40 * i;
-      if (!byte(c, task + 4) || word(c, task) != 0x08110cb1)
+      if (!byte(c, task + 4) || word(c, task) != emeraldAddress(0x08110cb1))
         continue;
       unsigned step = half(c, task + 32), count = half(c, task + 30);
       unsigned sub = half(c, task + 28);
@@ -1399,7 +1402,7 @@ static bool openingWeather(Core *c, BattleFrame *f) {
     // Treat setup and teardown outside this task as a quiet stage.
     for (unsigned i = 0; i < 16; ++i) {
       unsigned task = 0x03005e00 + 40 * i;
-      if (!byte(c, task + 4) || word(c, task) != 0x080a5479)
+      if (!byte(c, task + 4) || word(c, task) != emeraldAddress(0x080a5479))
         continue;
       int x = (int16_t)half(c, task + 16);
       if (half(c, task + 8) != 0xffc0 || half(c, task + 10) != 63 ||
@@ -1415,7 +1418,7 @@ static bool openingWeather(Core *c, BattleFrame *f) {
   // restore instead of advancing a renderer-local clock.
   for (unsigned i = 0; i < 16; ++i) {
     unsigned task = 0x03005e00 + 40 * i;
-    if (!byte(c, task + 4) || word(c, task) != 0x08107189)
+    if (!byte(c, task + 4) || word(c, task) != emeraldAddress(0x08107189))
       continue;
     unsigned elapsed = half(c, task + 8);
     if (elapsed >= 60 || half(c, task + 14) != 60)
@@ -1499,16 +1502,16 @@ static bool snapshot(Core *c, BattleFrame *f) {
         if (i >= 2 && !f->battlers[i].absent && !f->battlers[i-2].absent &&
             f->battlers[i].slot == f->battlers[i-2].slot) return false;
     }
-    if (f->mainFunction == 0x0803e08d &&
-        ((f->script >= 0x082db444 && f->script <= 0x082db46f) ||
-         (f->script >= 0x082db484 && f->script <= 0x082db48c)) &&
+    if (f->mainFunction == emeraldAddress(0x0803e08d) &&
+        ((f->script >= emeraldAddress(0x082db444) && f->script <= emeraldAddress(0x082db46f)) ||
+         (f->script >= emeraldAddress(0x082db484) && f->script <= emeraldAddress(0x082db48c))) &&
         !abilityMessage(c, f))
       return false;
-    if (f->mainFunction == 0x0803e08d &&
-        ((f->script >= 0x082dace7 && f->script <= 0x082dacf9) ||
-         (f->script >= 0x082db430 && f->script <= 0x082db443) ||
-         (f->script >= 0x082db470 && f->script <= 0x082db483) ||
-         (f->script >= 0x082db52a && f->script <= 0x082db53d)) &&
+    if (f->mainFunction == emeraldAddress(0x0803e08d) &&
+        ((f->script >= emeraldAddress(0x082dace7) && f->script <= emeraldAddress(0x082dacf9)) ||
+         (f->script >= emeraldAddress(0x082db430) && f->script <= emeraldAddress(0x082db443)) ||
+         (f->script >= emeraldAddress(0x082db470) && f->script <= emeraldAddress(0x082db483)) ||
+         (f->script >= emeraldAddress(0x082db52a) && f->script <= emeraldAddress(0x082db53d))) &&
         !openingWeather(c, f))
       return false;
     if (f->flags == BattleGolemWild || f->flags == BattleStormWild ||
@@ -1545,11 +1548,11 @@ static bool snapshot(Core *c, BattleFrame *f) {
       if (f->menu == BattleActionCursor && !safariMenu(c, f))
         return false;
       // The previous printer survives menu construction and case fades.
-      if (f->mainFunction == 0x0803be75 && !f->menu && f->printerOwner < 0)
+      if (f->mainFunction == emeraldAddress(0x0803be75) && !f->menu && f->printerOwner < 0)
         return true;
     }
     if ((f->flags & ~BattleRecorded) == BattleArenaSingle &&
-        f->mainFunction == 0x0803e019)
+        f->mainFunction == emeraldAddress(0x0803e019))
       return arenaCaption(c, f);
     f->captureReturn = captureReturn(c, f);
     if (f->captureReturn)
@@ -1559,8 +1562,8 @@ static bool snapshot(Core *c, BattleFrame *f) {
 
 bool rescueResultActive(void) {
     GameReadPort p;
-    return gameReadPort(&p) && p.advanced && p.crc32 == 0x1f1c08fb &&
-           word(&p, callback2) == 0x08038421 && word(&p, battleType) == 20;
+    return gameReadPort(&p) && p.advanced && p.crc32 == emeraldCRC() &&
+           word(&p, callback2) == emeraldAddress(0x08038421) && word(&p, battleType) == 20;
 }
 
 bool battleRead(BattleFrame *out) {
@@ -1568,8 +1571,8 @@ bool battleRead(BattleFrame *out) {
     *out = (BattleFrame){0};
     GameReadPort port;
     Core *c = &port;
-    if (!gameReadPort(&port) || !c->advanced || word(c, callback2) != 0x08038421) return false;
-    if (c->crc32 != 0x1f1c08fb || word(c, 0x080000ac) != 0x45455042 || byte(c, 0x080000bc)) return false;
+    if (!gameReadPort(&port) || !c->advanced || word(c, callback2) != emeraldAddress(0x08038421)) return false;
+    if (c->crc32 != emeraldCRC() || word(c, 0x080000ac) != emeraldCode() || byte(c, 0x080000bc)) return false;
     if (!snapshot(c, out)) {
         *out = (BattleFrame){0};
         return false;

@@ -84,7 +84,7 @@ struct Enhancements: View {
   @AppStorage("updateGraphicsOnWiFi") private var autoUpdates = true
   @AppStorage("autoCheckGraphicsPacks") private var autoCheck = false
 
-  private var revision: String { item.digest }
+  private var revision: String { package?.revision ?? item.digest }
   private var active: Bool { mounted != nil }
   private var supported: Bool { package != nil }
   private var canImportModels: Bool { package?.canImportModels == true }
@@ -690,8 +690,12 @@ struct Enhancements: View {
     catalogMessage = nil
     transferred = 0
     action = next
+    // Locking the phone suspends the app and its transfer.
+    let awake = next.transfer != nil && !UIApplication.shared.isIdleTimerDisabled
+    if awake { UIApplication.shared.isIdleTimerDisabled = true }
     operation = Task {
       defer {
+        if awake { UIApplication.shared.isIdleTimerDisabled = false }
         action = nil
         operation = nil
         stopping = false

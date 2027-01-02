@@ -116,7 +116,7 @@ final class Encounter {
       }
       consider(map)
       for neighbor in connections { consider(neighbor) }
-      guard let port = gameReadFrame()?.pointee, port.advanced, port.crc32 == 0x1f1c08fb,
+      guard let port = gameReadFrame()?.pointee, port.advanced, port.crc32 == emeraldCRC(),
         regionMap() == map else { return hints }
       let events = port.word(0x0203731c)
       guard events & 3 == 0, (0x08000000...0x08fffff4).contains(events) else { return hints }
@@ -175,6 +175,7 @@ final class Encounter {
   var stage = BattleStage()
 
   var beat: BattleBeat?
+  private var announcement = MoveAnnouncement()
   private var recovery: BattleBeat?
   // The cartridge's own frames to its hit, for the announced attack.
   private var clock: StrikeClock?
@@ -336,6 +337,7 @@ final class Encounter {
       intent = nil
     }
     if next >= 3 && mode < 3 {
+      announcement = MoveAnnouncement()
       entrance = 0
       releaseFrame = 0
       battleLens = nil
@@ -468,41 +470,51 @@ final class Encounter {
     wallyIntro?.prepare(self)
     if let age = foeThrow, age >= 0 { foeThrow = age < 112 ? age + 1 : nil }
     if mode >= 4 { foeThrow = nil }
-    if text != caption {
-      if duel.active {
-        if text.hasSuffix("!"), text.contains(" sent out ") { foeThrow = 0 }
-        // Printers emit the move a glyph at a time. Start only on the
-        // completed announcement and retain its age while the page clears.
-        if take == nil, text.hasSuffix("!"),
-          var move = BattleBeat.announcement(text, side: duel.attacker),
-          beat?.move != move.move || beat?.side != move.side || beat?.planned != true
-        {
-          // The core sets MOVE_RESULT_MISSED before the used-move line.
-          // Read it once here, never during a later move's script.
-          var frame = BattleFrame()
-          if battleRead(&frame) {
-            move.missed = frame.resultFlags & 1 != 0
-            if move.move == .trick {
-              let a = frame.battlers.0.mon.item
-              let b = frame.battlers.1.mon.item
-              move.pocketTrick(move.side > 0 ? a : b, move.side > 0 ? b : a)
-            }
+    let changed = text != caption
+    if mode != 3 {
+      announcement = MoveAnnouncement()
+    } else if duel.active {
+      let cue = duel.cue
+      let event = announcement.sample(cue)
+      if changed, text.hasSuffix("!"), text.contains(" sent out ") { foeThrow = 0 }
+      // Keep caption-only events such as delayed hits and tutorial moves.
+      let fallback = changed && text.hasSuffix("!") && cue.move == 0
+        ? BattleBeat.announcement(text, side: duel.attacker) : nil
+      if take == nil, pending == nil,
+        var move = event.map({ BattleBeat.announcement($0, side: cue.side) }) ?? fallback,
+        beat?.move != move.move || beat?.side != move.side || beat?.planned != true
+      {
+        // The core sets MOVE_RESULT_MISSED before the used-move line.
+        // Read it once here, never during a later move's script.
+        var frame = BattleFrame()
+        if battleRead(&frame) {
+          move.missed = frame.resultFlags & 1 != 0
+          if move.move == .trick {
+            let a = frame.battlers.0.mon.item
+            let b = frame.battlers.1.mon.item
+            move.pocketTrick(move.side > 0 ? a : b, move.side > 0 ? b : a)
           }
-          move.scriptMove = duel.damagingMove
-          move.channelCurse(move.side > 0 ? ally.species : foe.species)
-          let plan = move.status || duel.lesson != nil ? nil : StrikeClock(move.move)
-          if let plan, StrikeClock.preface[move.move] != nil {
-            beat = nil
-            pending = (move, plan)
-          } else {
-            beat = move
-            pending = nil
-          }
-          clock = plan
-          landed = nil
         }
-      } else {
-        beat = BattleBeat.announcement(text)
+        move.scriptMove = duel.damagingMove
+        move.channelCurse(move.side > 0 ? ally.species : foe.species)
+        let plan = move.status || duel.lesson != nil ? nil : StrikeClock(move.move)
+        if let plan, StrikeClock.preface[move.move] != nil {
+          beat = nil
+          pending = (move, plan)
+        } else {
+          beat = move
+          pending = nil
+        }
+        clock = plan
+        landed = nil
+      }
+    } else {
+      // The starter rescue bypasses Duel. Its controller still supplies a
+      // move ID and attacker, but impact follows the observed HP change.
+      var frame = BattleFrame()
+      let rescue = battleRead(&frame) && frame.rescue ? frame : nil
+      if let move = announcement.rescue(rescue, changedCaption: changed ? text : nil) {
+        beat = move
       }
     }
     #if DEBUG
@@ -544,9 +556,7 @@ final class Encounter {
     guard cue.move > 0, cue.side != 0 else { return }
     let again = cue.swinging && landed.map { $0.move == cue.move && $0.side == cue.side } == true
     guard beat == nil, take == nil, recovery == nil || again, cue.saying || again else { return }
-    let options = cue.side > 0 ? duel.attacks.0 : duel.attacks.1
-    guard let name = options.first(where: { $0.id == cue.move })?.name ?? Duel.calledMove(cue.move),
-      let move = BattleBeat.Move.printed(name[...]),
+    guard let move = BattleBeat.Move.cartridge(cue.move),
       StrikeClock.lengths[move] != nil
     else { return }
     guard duel.damagingMove == cue.move else { return }
@@ -562,7 +572,7 @@ final class Encounter {
       return
     }
     guard due <= BattleBeat.patience else { return }
-    guard var next = BattleBeat.announcement(" used " + name + "!", side: cue.side) else { return }
+    var next = BattleBeat.announcement(move, side: cue.side)
     if again, let landed { next.precedingHits = landed.hits }
     next.scriptMove = cue.move
     next.channelCurse(cue.side > 0 ? ally.species : foe.species)
@@ -729,25 +739,35 @@ final class Encounter {
     return blink < 6 ? shut : .zero
   }
 
-  // Singles and doubles share the baked trainer mesh and palm socket.
+  // The grip is in the mesh's local space. Match actor 410 in Field.metal
+  // after blending frames, including the stride when the hand drops low.
+  static func palm(_ grip: [[Float]], base: V2, angle: Float, phase: Float, drive: Float)
+    -> (hand: V2, height: Float)
+  {
+    let a = min(grip.count - 2, Int(phase))
+    let joint = SIMD3<Float>(grip[a])
+    var p = joint + (SIMD3<Float>(grip[a + 1]) - joint) * (phase - Float(a))
+    let stride = smooth(abs(p.x), 0.07, 0.19) * (1 - smooth(p.y, 0.2, 0.81))
+    p.z += stride * (p.x < 0 ? -1 : 1) * (0.09 + 0.11 * drive)
+    p.y -= smooth(p.y, 0.04, 0.78) * 0.045 * drive
+    p.z += smooth(p.y, 0.13, 1.34) * 0.13 * drive
+    let c = cos(angle), s = sin(angle)
+    return (base + V2(p.x * c + p.z * s, p.z * c - p.x * s), p.y)
+  }
+
+  // Singles and doubles share the mounted trainer mesh and palm socket.
   // At pose six the arm carries through while the ball leaves the hand.
   static func pitch(_ grip: [[Float]], base: V2, angle: Float, t: Float, clock: Float,
-                    poses: inout [Int32: Pose]) -> (hand: V2, height: Float, drive: Float) {
+                    poses: inout [Int32: Pose]) -> (hand: V2, height: Float) {
     let waiting: Float = 0.42 * (1 + sin(clock * 0.046)) * (1 - smooth(t, 0, 12))
     let phase = waiting + min(12, t < 18 ? t / 6 : t < 30 ? 3 + (t - 18) / 4 : 6 + (t - 30) / 4)
     let drive = smooth(t, 14, 32) * (1 - smooth(t, 36, 58))
     poses[410] = Pose(
       position: base, action: SIMD4<Float>(drive, 0, 0, 0), yaw: angle, phase: phase)
-    let a = min(5, Int(phase))
-    let joint = SIMD3<Float>(grip[a])
-    let local = joint + (SIMD3<Float>(grip[a + 1]) - joint) * min(1, phase - Float(a))
-    let hipShift = 0.13 * drive * smooth(local.y, 0.13, 1.34)
-    let hand =
-      base
-      + V2(
-        local.x * cos(angle) + (local.z + hipShift) * sin(angle),
-        (local.z + hipShift) * cos(angle) - local.x * sin(angle))
-    return (hand, local.y, drive)
+    // Once released, the flight starts at the same point even if a draw
+    // skips frame 30 or the trainer is already recovering from the throw.
+    return palm(grip, base: base, angle: angle, phase: min(phase, 6),
+                drive: t > 30 ? smooth(30, 14, 32) : drive)
   }
 
   func stageThrow(_ grip: [[Float]], _ poses: inout [Int32: Pose]) {
@@ -761,11 +781,7 @@ final class Encounter {
       let base = Capture.stand
       let clock = Float(tick)
       let live = Self.pitch(grip, base: base, angle: 1.32, t: swing, clock: clock, poses: &poses)
-      var spare = [Int32: Pose]()
-      let free =
-        swing <= 30
-        ? live : Self.pitch(grip, base: base, angle: 1.32, t: 30, clock: clock, poses: &spare)
-      duel.capture?.hand = SIMD3(free.hand.x, free.height, free.hand.y)
+      duel.capture?.hand = SIMD3(live.hand.x, live.height, live.hand.y)
       if swing <= 30 {
         var ball =
           poses[401]
@@ -783,13 +799,13 @@ final class Encounter {
       return
     }
     let t = throwTime
-    let (hand, palm, drive) = Self.pitch(grip, base: V2(7.24, 15.52), angle: 1.32, t: t,
-                                        clock: Float(tick), poses: &poses)
+    let (hand, palm) = Self.pitch(grip, base: V2(7.24, 15.52), angle: 1.32, t: t,
+                                 clock: Float(tick), poses: &poses)
     guard departing || inBattle, t < 61 else { return }
     let id = Int32(401 + starter)
     let u = max(0, min(1, (t - 30) / 22))
     let pos = hand + (V2(8.96, 15.78) - hand) * u
-    let height = palm - drive * 0.045 * (1 - u) + (0.78 - palm) * u + 4 * u * (1 - u) * 0.52
+    let height = palm + (0.78 - palm) * u + 4 * u * (1 - u) * 0.52
     let pickup = inBattle ? 1 : smooth(Float(departure), 30, 106)
     let from = V2(10 + Float(starter - 1) * 1.61, 16.33)
     let place = from + (pos - from) * pickup
@@ -878,5 +894,20 @@ final class Encounter {
     shot?.run(&result, ally: allySlot, foe: foeSlot)
     finish?.stage(&result, ally: allySlot)
     return result
+  }
+}
+
+extension MoveAnnouncement {
+  mutating func rescue(_ frame: BattleFrame?, changedCaption: String?) -> BattleBeat? {
+    // A missing ID can still have a readable caption. A repeated valid
+    // controller sample, on the other hand, must never restart the beat.
+    guard let frame, frame.move != 0 else {
+      return changedCaption.flatMap { BattleBeat.announcement($0) }
+    }
+    let cue = StrikeCue(frame)
+    guard let move = sample(cue) else { return nil }
+    var beat = BattleBeat(move: move, side: cue.side)
+    beat.missed = frame.resultFlags & 1 != 0
+    return beat
   }
 }

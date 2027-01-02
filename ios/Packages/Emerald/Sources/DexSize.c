@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "DexSize.h"
 
 // 080bf982 and 080bfa34 build two separate affine objects. Measure their
@@ -42,7 +43,7 @@ bool dexSizeFigures(const GameReadPort *c, unsigned task, unsigned number,
   if (number == 201)
     out->personality = c->word(save + 0x1c);
   out->female = c->byte(save + 8);
-  unsigned entry = 0x0856b5b0 + 32 * number;
+  unsigned entry = emeraldAddress(0x0856b5b0) + 32 * number;
   out->inches = (c->half(entry + 12) * 10000 / 254 + 5) / 10;
   return measure(c, c->half(task + 16), entry + 22, 88, &out->subject) &&
          measure(c, c->half(task + 18), entry + 26, 152, &out->trainer);

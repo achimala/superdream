@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "AirGate.h"
 #include <string.h>
@@ -14,8 +15,8 @@ enum {
 // as the camera moves, so bind by data[0] every time, never by slot order.
 static void readMotion(const GameReadPort *c, AirGateRotor *rotors) {
     for (unsigned s = sprites; s < sprites + 64 * 68; s += 68) {
-        if (c->word(s + 28) != gateCallback || !(c->byte(s + 62) & 1) ||
-            c->word(s + 16) != affineTable || !(c->byte(s + 1) & 1)) continue;
+        if (c->word(s + 28) != emeraldAddress(gateCallback) || !(c->byte(s + 62) & 1) ||
+            c->word(s + 16) != emeraldAddress(affineTable) || !(c->byte(s + 1) & 1)) continue;
         unsigned index = c->half(s + 46);
         if (index >= AirGateCount) continue;
         unsigned matrix = (c->half(s + 2) >> 9) & 31;
@@ -39,15 +40,15 @@ static void readMotion(const GameReadPort *c, AirGateRotor *rotors) {
 
 bool airGateRead(AirGateRotor out[AirGateCount]) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || c->word(0x080000ac) != 0x45455042 ||
-        c->byte(0x080000bc) != 0 || c->word(0x030022c4) != 0x08085e5d)
+    if (!out || !c || c->word(0x080000ac) != emeraldCode() ||
+        c->byte(0x080000bc) != 0 || c->word(0x030022c4) != emeraldAddress(0x08085e5d))
         return false;
     unsigned save = c->word(0x03005d8c);
     // TEMP is shared by unrelated maps. The saved location can lead the
     // installed layout during a warp. Require both before touching TEMP.
     if ((save & 3) || save < 0x02000000 || save > 0x02040000 - (0x139c + AirGateCount) ||
         c->half(save + 4) != AirGateMap || c->half(save + 0x32) != 100 ||
-        c->word(0x02037318) != gymLayout || c->word(0x0203731c) != gymEvents)
+        c->word(0x02037318) != emeraldAddress(gymLayout) || c->word(0x0203731c) != emeraldAddress(gymEvents))
         return false;
     AirGateRotor sample[AirGateCount] = {0};
     for (unsigned i = 0; i < AirGateCount; ++i) {

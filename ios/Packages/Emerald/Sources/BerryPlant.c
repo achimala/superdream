@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "Props.h"
 
@@ -15,7 +16,7 @@ BerryMotion berryMotion(int mapID, FieldProp plot) {
   BerryMotion motion = {.stage = plot.stage};
   const GameReadPort *c = gameReadFrame();
   if (!c || plot.graphic != 60 || plot.stage < 1 || plot.stage > 5 ||
-      c->word(0x030022c4) != 0x08085e5d)
+      c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return motion;
 
   unsigned tree = 0, player = 0, hero = 0;
@@ -34,7 +35,7 @@ BerryMotion berryMotion(int mapID, FieldProp plot) {
       tree = sprite(c, event, i);
     }
   }
-  if (!tree || c->word(tree + 28) != 0x0808fe2d)
+  if (!tree || c->word(tree + 28) != emeraldAddress(0x0808fe2d))
     return motion;
 
   // The save advances before the sprite finishes its current animation.
@@ -61,7 +62,7 @@ BerryMotion berryMotion(int mapID, FieldProp plot) {
     return motion;
   for (unsigned i = 0; i < 16; ++i) {
     unsigned task = 0x03005e00 + 40 * i;
-    if (!c->byte(task + 4) || c->word(task) != 0x080faf65)
+    if (!c->byte(task + 4) || c->word(task) != emeraldAddress(0x080faf65))
       continue;
     unsigned cycle = c->half(task + 10), left = c->half(player + 52);
     if (cycle <= 10 && left < 16) {

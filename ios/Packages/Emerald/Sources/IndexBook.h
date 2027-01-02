@@ -27,6 +27,7 @@ typedef struct {
 int indexBookTab(void);
 bool indexBookVisible(void);
 bool indexBookRead(IndexBookState *out);
+bool indexBookCaught(int nationalNumber);
 int indexBookSurvey(uint8_t marks[386], uint32_t *frame);
 bool indexBookList(IndexBookRow *rows, int count);
 bool indexBookEntry(int row, int species, IndexBookEntry *out);

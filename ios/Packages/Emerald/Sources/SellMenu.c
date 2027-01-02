@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "SellMenu.h"
 #include "BagIcon.h"
@@ -23,11 +24,11 @@ enum {
 
 static bool selling(const GameReadPort *c) {
     // Bag callback alone also matches field, battle, tutorial and PC Bags.
-    if (!c || !c->advanced || word(c, 0x030022c4) != 0x081aad5d ||
-        word(c, bag + 4) != 0x080dfc49 || byte(c, bag + 8) != 3 ||
+    if (!c || !c->advanced || word(c, 0x030022c4) != emeraldAddress(0x081aad5d) ||
+        word(c, bag + 4) != emeraldAddress(0x080dfc49) || byte(c, bag + 8) != 3 ||
         !byte(c, 0x03000f2c) || byte(c, task + 4) != 1) return false;
     uint32_t crc = c->crc32;
-    return crc == 0x1f1c08fb;
+    return crc == emeraldCRC();
 }
 
 // A printer prefix is bounded by its current glyph pointer. Once the
@@ -67,11 +68,11 @@ static bool decode(const GameReadPort *c, unsigned p, unsigned length, char *out
             s = " ";
         } else if (b == 0xfd && i + 1 < length) {
             unsigned arg = byte(c, p + ++i);
-            if (p == 0x085e91c0 && arg == 2) {
-                if (!decode(c, 0x085e916f, 16, buffer, sizeof(buffer), NULL)) return false;
+            if (p == emeraldAddress(0x085e91c0) && arg == 2) {
+                if (!decode(c, emeraldAddress(0x085e916f), 16, buffer, sizeof(buffer), NULL)) return false;
             } else if (!sale) return false;
             else if (arg == 2) snprintf(buffer, sizeof(buffer), "%d", sale->total);
-            else if (arg != 3 || !decode(c, products + 44*sale->item.id, 14,
+            else if (arg != 3 || !decode(c, emeraldAddress(products) + 44*sale->item.id, 14,
                                          buffer, sizeof(buffer), NULL)) return false;
         } else s = glyphs[b];
         if (!s) return false;
@@ -88,18 +89,18 @@ bool sellLabelsRead(char labels[256]) {
     const GameReadPort *c = gameReadFrame();
     if (!labels || !selling(c)) return false;
     for (int i = 0; i < 5; i++) {
-        unsigned p = word(c, 0x085e91fc + 4*i);
+        unsigned p = word(c, emeraldAddress(0x085e91fc) + 4*i);
         if (p < 0x08000000 || p > 0x08ffffe0 ||
             !decode(c, p, 32, labels + 32*i, 32, NULL)) return false;
     }
-    return decode(c, 0x085e93cb, 16, labels + 160, 32, NULL) &&
-           decode(c, 0x085eae62, 16, labels + 192, 32, NULL) &&
-           decode(c, 0x085eae66, 16, labels + 224, 32, NULL);
+    return decode(c, emeraldAddress(0x085e93cb), 16, labels + 160, 32, NULL) &&
+           decode(c, emeraldAddress(0x085eae62), 16, labels + 192, 32, NULL) &&
+           decode(c, emeraldAddress(0x085eae66), 16, labels + 224, 32, NULL);
 }
 
 bool sellPortraitRead(bool backpack, uint32_t pixels[4096]) {
     const GameReadPort *c = gameReadFrame();
-    if (!pixels || !selling(c) || word(c, task) != choose) return false;
+    if (!pixels || !selling(c) || word(c, task) != emeraldAddress(choose)) return false;
     unsigned info = word(c, bag);
     if (!ram(info, 0x834)) return false;
     // Only the active one of two alternating item slots is visible.
@@ -119,7 +120,7 @@ bool sellItemRead(int index, int id, char label[72], char detail[256]) {
     const GameReadPort *c = gameReadFrame();
     if (!label || !detail || !selling(c) || index < -1 || index >= SellCapacity ||
         id < 0 || id >= 377) return false;
-    unsigned item = products + 44*id;
+    unsigned item = emeraldAddress(products) + 44*id;
     if (index >= 0) {
         unsigned names = word(c, bag + 36);
         if (!ram(names, (index+1)*24) ||
@@ -127,7 +128,7 @@ bool sellItemRead(int index, int id, char label[72], char detail[256]) {
     } else if (!id || !decode(c, item, 14, label, 72, NULL)) return false;
     if (!id) {
         // The last entry uses the "return to" template with location 3.
-        return decode(c, 0x085e91c0, 32, detail, 256, NULL);
+        return decode(c, emeraldAddress(0x085e91c0), 32, detail, 256, NULL);
     }
     unsigned desc = word(c, item + 20);
     return desc >= 0x08000000 && desc <= 0x08ffff80 &&
@@ -136,7 +137,7 @@ bool sellItemRead(int index, int id, char label[72], char detail[256]) {
 
 static bool stack(const GameReadPort *c, int pocket, unsigned id, unsigned count, SellItem *out) {
     if (!id || id >= 377 || !count || count > (pocket == 3 ? 999 : 99)) return false;
-    unsigned item = products + 44*id;
+    unsigned item = emeraldAddress(products) + 44*id;
     if (half(c, item + 14) != id || byte(c, item + 26) != (unsigned)pocket + 1) return false;
     *out = (SellItem){id, count, half(c, item + 16) / 2};
     return true;
@@ -151,7 +152,7 @@ static bool browse(const GameReadPort *c, unsigned data, unsigned mask, SellStat
     if (byte(c, slot+4) != limit || !ram(base, limit*4) || !count || count > limit+1 ||
         visible != (count < 8 ? count : 8) || first + visible > count || cursor >= visible ||
         !ram(list, count*8) || list != word(c, bag+32) || !ram(names, count*24) ||
-        word(c, data+4) != 0x081ab451 || word(c, data+8) != 0x081ab521) return false;
+        word(c, data+4) != emeraldAddress(0x081ab451) || word(c, data+8) != emeraldAddress(0x081ab521)) return false;
 
     for (unsigned i = 0; i < count; ++i) {
         bool close = i == count-1;
@@ -175,7 +176,7 @@ static bool transaction(const GameReadPort *c, unsigned fn, unsigned data, unsig
     s->cursor = half(c, task+10);
     s->quantity = half(c, task+24);
     if (s->item.price == 0) {
-        if (fn != printing || after != refused) return false;
+        if (fn != emeraldAddress(printing) || after != emeraldAddress(refused)) return false;
         s->quantity = 0; // the task can retain the previous sale's quantity
     } else if (s->quantity < 1 || s->quantity > s->item.owned) return false;
     s->total = s->item.price * s->quantity;
@@ -183,10 +184,10 @@ static bool transaction(const GameReadPort *c, unsigned fn, unsigned data, unsig
     unsigned pr = printer + win*36, end = word(c, pr);
     if (byte(c, pr+4) != win || byte(c, pr+5) != 1 || end < text || end > text+128 ||
         byte(c, pr+27) > 1 || byte(c, pr+28) > 1) return false;
-    if (fn == printing) {
-        if (after == refused) {
+    if (fn == emeraldAddress(printing)) {
+        if (after == emeraldAddress(refused)) {
             if (s->item.price != 0) return false;
-        } else if (after != askQuantity && after != askConfirm && after != credit) return false;
+        } else if (after != emeraldAddress(askQuantity) && after != emeraldAddress(askConfirm) && after != emeraldAddress(credit)) return false;
         // On the final tick the list may already be gone and the scratch
         // string may contain a balance instead of the last printed line.
         if (!byte(c, pr+27)) {
@@ -199,11 +200,11 @@ static bool transaction(const GameReadPort *c, unsigned fn, unsigned data, unsig
         return decode(c, text, end-text, message, 256, NULL);
     }
     if (byte(c, pr+27) || !s->item.price) return false;
-    if (fn == receipt && after == credit) {
+    if (fn == emeraldAddress(receipt) && after == emeraldAddress(credit)) {
         // No dependency on the new cursor, which may now point to CLOSE BAG.
         s->mode = SellReceipt;
         s->waiting = true;
-        return decode(c, 0x085e9677, 64, message, 256, s);
+        return decode(c, emeraldAddress(0x085e9677), 64, message, 256, s);
     }
     // Only publish action buttons while the task, list and Bag agree on
     // which stack is for sale. This deliberately excludes the receipt.
@@ -212,18 +213,18 @@ static bool transaction(const GameReadPort *c, unsigned fn, unsigned data, unsig
         s->cursor + 1 >= (int)half(c, data+12) || s->cursor >= (int)byte(c, pocket+4) ||
         !ram(base, 4*(s->cursor+1)) || half(c, base+4*s->cursor) != (unsigned)s->item.id ||
         (half(c, base+4*s->cursor+2) ^ (mask & 65535)) != (unsigned)s->item.owned) return false;
-    if (fn == quantity && after == askQuantity && s->item.owned > 1) {
+    if (fn == emeraldAddress(quantity) && after == emeraldAddress(askQuantity) && s->item.owned > 1) {
         s->mode = SellQuantity;
-        return decode(c, 0x085e962f, 64, message, 256, s);
+        return decode(c, emeraldAddress(0x085e962f), 64, message, 256, s);
     }
-    if (fn != yesNo || after != askConfirm || word(c, 0x0203a138) != 0x081ad84d ||
-        word(c, 0x0203a13c) != 0x081ad6fd || byte(c, menu+4) != 1) return false;
+    if (fn != emeraldAddress(yesNo) || after != emeraldAddress(askConfirm) || word(c, 0x0203a138) != emeraldAddress(0x081ad84d) ||
+        word(c, 0x0203a13c) != emeraldAddress(0x081ad6fd) || byte(c, menu+4) != 1) return false;
     s->choice = byte(c, menu+2);
     s->mode = SellConfirm;
     char offer[256];
     return s->choice < 2 && end > text && byte(c, end-1) == 255 &&
            decode(c, text, end-text, message, 256, NULL) &&
-           decode(c, 0x085e9654, 64, offer, sizeof(offer), s) && !strcmp(message, offer);
+           decode(c, emeraldAddress(0x085e9654), 64, offer, sizeof(offer), s) && !strcmp(message, offer);
 }
 
 bool sellMenuRead(SellState *s, SellItem rows[SellCapacity], char message[256]) {
@@ -237,23 +238,23 @@ bool sellMenuRead(SellState *s, SellItem rows[SellCapacity], char message[256]) 
     *s = (SellState){.mode = SellChanging, .pocket = pocket, .money = money, .choice = -1};
     message[0] = 0;
     unsigned fn = word(c, task);
-    if (fn == closing || fn == fade) {
+    if (fn == emeraldAddress(closing) || fn == emeraldAddress(fade)) {
         s->mode = SellLeaving;
         return true;
     }
-    if (fn == flip) return true;
+    if (fn == emeraldAddress(flip)) return true;
     unsigned id = half(c, task + 8);
     if (!id || id >= 16) return false;
     unsigned list = task + 40*id;
-    if (word(c, list) != listTask) return false;
+    if (word(c, list) != emeraldAddress(listTask)) return false;
     unsigned data = byte(c, list+4) == 1 ? list+8 : 0;
-    if (!data && fn == choose) return true; // VBlank in DestroyListMenuTask
+    if (!data && fn == emeraldAddress(choose)) return true; // VBlank in DestroyListMenuTask
     s->ready = !(byte(c, 0x02037fdb) & 128);
     // Redrawing a long list or dismissing a receipt can span several
     // VBlanks before ReadKeys samples the controller's release.
     s->neutral = !half(c, 0x030022ec);
-    if (fn == choose) return browse(c, data, mask, s, rows);
-    if (fn != printing && fn != quantity && fn != yesNo && fn != receipt) return false;
+    if (fn == emeraldAddress(choose)) return browse(c, data, mask, s, rows);
+    if (fn != emeraldAddress(printing) && fn != emeraldAddress(quantity) && fn != emeraldAddress(yesNo) && fn != emeraldAddress(receipt)) return false;
     return transaction(c, fn, data, mask, s, message);
 }
 

@@ -1,11 +1,12 @@
+#include "Edition.h"
 // Private to BattleReader.c, BPEE. Cmd_various (0804facc) passes
 // gBattleCommunication to 081a5258. Only read its marks during this script.
 static bool arenaCaption(Core *c, BattleFrame *f) {
   unsigned pc = f->script;
   // The ruling sends command 10 before it clears HP. Follow the live
   // sprite displacement until destruction, including both halves of a tie.
-  int side = pc == 0x082db98c || pc == 0x082db9ab   ? 0
-             : pc == 0x082db96d || pc == 0x082db9b4 ? 1
+  int side = pc == emeraldAddress(0x082db98c) || pc == emeraldAddress(0x082db9ab)   ? 0
+             : pc == emeraldAddress(0x082db96d) || pc == emeraldAddress(0x082db9b4) ? 1
                                                     : -1;
   if (side >= 0) {
     unsigned id = byte(c, 0x020241e4 + side);
@@ -16,12 +17,12 @@ static bool arenaCaption(Core *c, BattleFrame *f) {
     if (f->battlers[side].command != BattleFaintAnimation ||
         !(byte(c, sprite + 62) & 1))
       f->judgment.fall[side] = 1;
-    else if (side && word(c, sprite + 28) == 0x08039a49) {
+    else if (side && word(c, sprite + 28) == emeraldAddress(0x08039a49)) {
       // Enemy drops eight pixels per remaining strip.
       unsigned remaining = half(c, sprite + 52);
       if (y <= 64 && remaining <= 8)
         f->judgment.fall[side] = (float)y / (y + 8 * (remaining + 1));
-    } else if (!side && word(c, sprite + 28) == 0x08039c01 && y <= 160) {
+    } else if (!side && word(c, sprite + 28) == emeraldAddress(0x08039c01) && y <= 160) {
       // Player slides below the bottom edge.
       unsigned top = half(c, sprite + 34);
       if (top < 160)
@@ -30,7 +31,7 @@ static bool arenaCaption(Core *c, BattleFrame *f) {
   }
   // The referee uses printer 22 (0804fc38), sharing the expanded string
   // with window 21's totals. Never interpret that scratch as dialogue.
-  switch (pc) {
+  switch (emeraldKey(pc)) {
   case 0x082db8d3:
   case 0x082db8d6:
   case 0x082db8d9:
@@ -46,7 +47,7 @@ static bool arenaCaption(Core *c, BattleFrame *f) {
   ArenaJudgment *j = &f->judgment;
   unsigned step = byte(c, communication);
   bool speaking = false;
-  switch (pc) {
+  switch (emeraldKey(pc)) {
   case 0x082db91a:
     if (step < 3)
       return true;
@@ -69,7 +70,7 @@ static bool arenaCaption(Core *c, BattleFrame *f) {
   case 0x082db923:
   case 0x082db92c:
   case 0x082db935:
-    j->rows = 1 + (pc - 0x082db923) / 9;
+    j->rows = 1 + (pc - emeraldAddress(0x082db923)) / 9;
     if (step != 4u + j->rows)
       return false;
     break;
@@ -100,7 +101,7 @@ static bool arenaCaption(Core *c, BattleFrame *f) {
     return false;
   static const unsigned names[] = {0x085ccdbb, 0x085ccdc0, 0x085ccdc6};
   for (int i = 0; i < 3; ++i) {
-    if (!label(c, names[i], 8, j->categories[i], sizeof(j->categories[i])))
+    if (!label(c, emeraldAddress(names[i]), 8, j->categories[i], sizeof(j->categories[i])))
       return false;
     if (i >= j->rows)
       continue;
@@ -129,7 +130,7 @@ static bool arenaCaption(Core *c, BattleFrame *f) {
     unsigned result = j->total[0] > 3 ? 2 : j->total[0] < 3 ? 3 : 4;
     if (byte(c, communication + 1) != result)
       return false;
-    if (pc >= 0x082db954 && result != 2 + (pc - 0x082db954) / 31)
+    if (pc >= emeraldAddress(0x082db954) && result != 2 + (pc - emeraldAddress(0x082db954)) / 31)
       return false;
   }
   j->visible = true;

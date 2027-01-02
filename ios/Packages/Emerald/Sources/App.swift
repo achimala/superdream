@@ -36,6 +36,48 @@ private struct GameSurface: UIViewControllerRepresentable {
   func updateUIViewController(_ controller: GameController, context: Context) {}
 }
 #endif
+
+// An incomplete frame is still unclaimed. Never substitute Classic video
+// or advance a selection to get past a slow Emerald transition.
+struct SceneRecovery {
+  private var lastTransition = 0
+  private var retried = false
+
+  mutating func canWait(_ ticks: Int, transition: @autoclosure () -> Bool) -> Bool {
+    // The usual one-second limit still applies to an unknown screen.
+    // Some field transitions last 300 frames. Give their final callback
+    // a short handoff, but bound the whole gap even if callbacks alternate.
+    guard ticks < 360 else { return false }
+    if transition() { lastTransition = ticks }
+    return ticks < 60 || (lastTransition > 0 && ticks - lastTransition < 24)
+  }
+
+  mutating func retryPreparation() -> Bool {
+    guard !retried else { return false }
+    retried = true
+    return true
+  }
+
+  static func transitioning() -> Bool {
+    guard let c = gameReadFrame()?.pointee, c.advanced, c.crc32 == emeraldCRC() else { return false }
+    switch regionPhase() {
+    case RegionBattlePan, RegionBattleLoad, RegionBattleEnd, RegionBattleReturn,
+         RegionStarterLoad, RegionWhiteOut, RegionRest, RegionLoad, RegionFade, RegionEnter:
+      return true
+    default: break
+    }
+    // Between the load callback and the first fully decoded battle, use
+    // only the intro functions already identified by the battle readers.
+    guard c.word(0x0300_22c4) == emeraldAddress(0x0803_8421), c.byte(0x0202_433a) == 0 else { return false }
+    switch c.word(0x0300_5d04) {
+    case emeraldAddress(0x0803_af81), emeraldAddress(0x0803_b121), emeraldAddress(0x0803_b159), emeraldAddress(0x0803_b181), emeraldAddress(0x0803_b25d), emeraldAddress(0x0803_b1dd),
+         emeraldAddress(0x0803_b315), emeraldAddress(0x0803_b3cd), emeraldAddress(0x0803_b4c9), emeraldAddress(0x0803_b42d), emeraldAddress(0x0803_b629):
+      return true
+    default: return false
+    }
+  }
+}
+
 final class GameController: UIViewController, UIAdaptivePresentationControllerDelegate,
   MTKViewDelegate
 {
@@ -194,6 +236,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     var studioCounter: UInt32? { gameReadFrame()?.pointee.word(0x0300_22e0) }
   #endif
   private var unclaimedTicks = 0
+  private var recovery = SceneRecovery()
   private let preparation = UIActivityIndicatorView(style: .medium)
   private var previousMap: Int32?
   private var subframe: Float = 1
@@ -403,7 +446,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   private var stage: TouchPilot.Stage {
     guard let game else { return .waiting }
     if game.dialogue.startMenu.page != nil || (game.dialogue.page?.choice ?? -1) >= 0 { return .choosing }
-    return game.dialogue.page != nil || game.panels.visible || gameLocked() ? .waiting : .walking
+    if game.dialogue.page != nil || game.panels.visible || game.hasMenuPage { return .waiting }
+    return gameLocked() ? .transition : .walking
   }
   /// Screens that only show something go on with a tap anywhere, as with A.
   private var passive: Bool {
@@ -457,6 +501,13 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     #else
       try SaveBackup.recover(item)
     #endif
+    #if EMERALD_PACKAGE
+      let layout = try EmeraldLayout.identify(data)
+      guard EmeraldLayout.supported[layout.code] != nil,
+        data.withUnsafeBytes({ emeraldBind($0.bindMemory(to: UInt8.self).baseAddress,
+                                           UInt32(data.count), UInt32(layout.layouts)) })
+      else { throw Library.Failure.unsupported }
+    #endif
     let enhancement = renderer.prepare(item)
     #if EMERALD_PACKAGE
       guard enhancement != nil else { throw CocoaError(.fileReadCorruptFile) }
@@ -468,6 +519,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     }
     game = session
     unclaimedTicks = 0
+    recovery = SceneRecovery()
     waitingSince = nil
     preparation.stopAnimating()
     poisonWash.update(0, on: screen.layer)
@@ -781,27 +833,43 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     if waitingSince == nil {
       waitingSince = time
       previousField = nil
-      letGo()
+      if living && roaming && stage.acceptsStick {
+        touch.update(nil, stage: .transition)
+        game.pad = Pad()
+      } else { letGo() }
     }
-    if game.awaitingPresentation || renderer?.failedToPrepare(game) == true {
+    let missing = game.awaitingPresentation
+    let failed = !missing && renderer?.failedToPrepare(game) == true
+    if failed && recovery.retryPreparation() {
+      // Rebuild the failed group once while holding the same emulated
+      // frame. The renderer keeps successful pipelines and compiles off-thread.
+      renderer?.retryPreparation(game)
+      return
+    }
+    if missing || failed {
       preparation.stopAnimating()
       link?.isPaused = true
       audio.pause()
       let alert = UIAlertController(
         title: game.awaitingPresentation
           ? "Enhanced screen unavailable" : "Couldn’t prepare this scene",
-        message: "Your game is paused. You can return to the library or switch to Classic.",
+        message: "Your game is paused. Try Enhanced again, return to the library or switch to Classic.",
         preferredStyle: .alert)
-      if !game.awaitingPresentation {
-        let retry = UIAlertAction(title: "Try Again", style: .default) { [weak self, weak game] _ in
-          guard let self, let game, game === self.game else { return }
+      let retry = UIAlertAction(title: "Try Again", style: .default) { [weak self, weak game] _ in
+        guard let self, let game, game === self.game else { return }
+        if missing {
+          // Continue with neutral input, without switching modes. Keep
+          // input suppressed until a real frame or page claims the screen.
+          self.recovery = SceneRecovery()
+          self.unclaimedTicks = 1
+        } else {
           self.renderer?.retryPreparation(game)
-          self.waitingSince = CACurrentMediaTime()
-          self.resume()
         }
-        alert.addAction(retry)
-        alert.preferredAction = retry
+        self.waitingSince = CACurrentMediaTime()
+        self.resume()
       }
+      alert.addAction(retry)
+      alert.preferredAction = retry
       alert.addAction(
         UIAlertAction(title: "Library", style: .default) { [weak self] _ in
           self?.showLibrary()
@@ -812,15 +880,20 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
           self?.resume()
         })
       present(alert, animated: true)
-    } else if time - (waitingSince ?? time) > 0.3 && !preparation.isAnimating {
-      preparation.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-      preparation.autoresizingMask = [
-        .flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin,
-      ]
-      preparation.accessibilityLabel = "Preparing scene"
-      view.addSubview(preparation)
-      preparation.startAnimating()
+    } else if time - (waitingSince ?? time) > 0.3 {
+      showPreparation()
     }
+  }
+
+  private func showPreparation() {
+    guard !preparation.isAnimating else { return }
+    preparation.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+    preparation.autoresizingMask = [
+      .flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin,
+    ]
+    preparation.accessibilityLabel = "Preparing scene"
+    view.addSubview(preparation)
+    preparation.startAnimating()
   }
 
   @objc func tick(_ sender: CADisplayLink) {
@@ -840,6 +913,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         return
       }
       waitingSince = nil
+      recovery = SceneRecovery()
       preparation.stopAnimating()
     }
     // Present the suspended tick before accepting another input. Keep the
@@ -856,12 +930,12 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let smooth = speed == 1 && canMove && fast && !strike
     if !smooth { previousField = nil }
     for i in 0..<ticks {
-      if roaming != living {
+      if unclaimedTicks == 0 && roaming != living {
         letGo()
         living = roaming
         field?.follow.touch.enabled = living
       }
-      if living, let field { game.pad = touch.pilot.frame(field, stage: stage) }
+      if unclaimedTicks == 0, living, let field { game.pad = touch.pilot.frame(field, stage: stage) }
       #if targetEnvironment(macCatalyst)
         MacKeys.merge(&game.pad)
       #endif
@@ -874,18 +948,20 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       if game.awaitingPresentation {
         if unclaimedTicks == 0 {
           previousField = nil
-          letGo()
+          if living { touch.update(nil, stage: .transition) }
+          else { letGo() }
         }
         unclaimedTicks += 1
-        // Do not send taps into an unseen screen. A short handoff can
-        // complete on the next emulated tick. A persistent gap needs
-        // an explicit choice, just like a failed shader or missing art.
-        if unclaimedTicks >= 60 {
+        if !recovery.canWait(unclaimedTicks, transition: SceneRecovery.transitioning()) {
           holdScene(game, at: sender.timestamp)
           return
         }
-      } else {
+        if unclaimedTicks >= 60 { showPreparation() }
+      } else if unclaimedTicks > 0 {
         unclaimedTicks = 0
+        recovery = SceneRecovery()
+        preparation.stopAnimating()
+        letGo()
       }
       if speed == 1 || i == ticks - 1 {
         tactile.update(game.original ? nil : (game.profile as? EmeraldProfile)?.encounter,
@@ -901,8 +977,13 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     if game.awaitingPresentation { return }
     // HUD timers and the cartridge advance together, even on a 120 Hz panel.
     if ticks > 0 || resumedFrame { refreshHUD(game) }
-    if !living || previousMap != field?.mapID || covered || renderer?.transform.active == true {
+    if !living || covered || renderer?.transform.active == true {
       previousField = nil
+    } else if previousMap != field?.mapID {
+      // Rebase once, including on displays which can show two pictures
+      // per cartridge tick. Ordinary warps have no connected origin.
+      previousField = previousField?.crossing(from: previousMap, origin: field?.crossingOrigin)
+      previousMap = field?.mapID
     }
     subframe = (smooth || (fast && strike)) ? Float(audio.clock.fraction) : 1
     #if DEBUG && PERF_TRACE

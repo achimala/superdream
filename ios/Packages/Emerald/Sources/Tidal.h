@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 
 // Included by Emerald.c beside choiceWindow. The post-crossing Slateport
@@ -6,7 +7,7 @@
 static const ScriptChoice *tidalWindow(unsigned pc) {
   static const ScriptChoice slate = {0x0820cb56, 0x0909, menuSlateport, 52, 15,
                                      6,          13};
-  if (pc == slate.pc) {
+  if (pc == emeraldAddress(slate.pc)) {
     if (half(saveBlock() + 4) == slate.map && half(0x020375f2) == 1 &&
         byte(pc - 6) == 0x70 && byte(pc - 3) == slate.list &&
         half(bg0 + 6 * 64 + 30) == (short)0xe214 &&
@@ -15,8 +16,8 @@ static const ScriptChoice *tidalWindow(unsigned pc) {
     return NULL;
   }
 
-  bool first = pc == 0x0821e46a;
-  if ((!first && pc != 0x0821e0a8) || half(saveBlock() + 4) != 0x0a0d ||
+  bool first = pc == emeraldAddress(0x0821e46a);
+  if ((!first && pc != emeraldAddress(0x0821e0a8)) || half(saveBlock() + 4) != 0x0a0d ||
       half(0x020375f2) != 1 || half(pc - 4) != (short)0xf425 ||
       half(pc - 2) != 0x2701 || half(pc) != (short)0xf525 ||
       half(pc + 2) != 0x1901 || byte(pc - 6) != first)
@@ -46,7 +47,7 @@ static const ScriptChoice *tidalWindow(unsigned pc) {
   };
   for (unsigned i = 0; i < sizeof windows / sizeof windows[0]; ++i) {
     const ScriptChoice *w = &windows[i];
-    if (w->pc == pc &&
+    if (emeraldAddress(w->pc) == pc &&
         n + 1 == (w->kind == menuTidalScroll ? 7 : (12 - w->top) / 2) &&
         half(bg0 + 64 * w->top + 2 * w->left) == (short)0xe214 &&
         half(bg0 + 13 * 64 + 58) == (short)0xe21c)
@@ -60,13 +61,13 @@ static const ScriptChoice *tidalWindow(unsigned pc) {
 // Follow its ListMenu child, including scroll offset. Reject stale borders
 // on teardown and unrelated lists sharing the callbacks.
 static int tidalCursor(void) {
-  unsigned owner = activeTask(0x0813a4ed);
+  unsigned owner = activeTask(emeraldAddress(0x0813a4ed));
   if (!owner || half(owner + 30) != 11 || half(owner + 34) != 1 ||
       word(0x02020010) != 0x0d011000 || word(0x02020014) != 0x00640f0c)
     return -1;
   unsigned id = (unsigned short)half(owner + 8), list = 0x03005e00 + 40 * id;
-  if (id >= 16 || byte(list + 4) != 1 || word(list) != 0x081ae459 ||
-      word(list + 12) != 0x0813a46d || word(list + 20) != 0x00060007 ||
+  if (id >= 16 || byte(list + 4) != 1 || word(list) != emeraldAddress(0x081ae459) ||
+      word(list + 12) != emeraldAddress(0x0813a46d) || word(list + 20) != 0x00060007 ||
       byte(list + 24) != 1)
     return -1;
   unsigned items = word(list + 8), first = half(list + 32),
@@ -75,7 +76,7 @@ static int tidalCursor(void) {
       first > 1 || row >= 6)
     return -1;
   for (unsigned i = 0; i < 7; ++i)
-    if (word(items + 8 * i) != word(0x0858bb80 + 4 * i) ||
+    if (word(items + 8 * i) != word(emeraldAddress(0x0858bb80) + 4 * i) ||
         word(items + 8 * i + 4) != i)
       return -1;
   return first + row;

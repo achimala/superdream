@@ -279,7 +279,7 @@ final class PairedBattle {
       .trimmingCharacters(in: .whitespaces)
     switch Int(f.menu) {
     case BattleActionCursor:
-      let titles = ["Fight", "Bag", "Pokémon", "Run"]
+      let titles = FieldMenuLabels.current.commands
       let icons = ["burst.fill", "backpack.fill", "arrow.triangle.2.circlepath", "figure.run"]
       var detail = f.flags == BattlePalaceDouble ? "Fight · Auto move" : ""
       // Review only the player's committed command, never expose AI choices.
@@ -309,7 +309,7 @@ final class PairedBattle {
         return Option(index: i, title: Duel.text(m.name).capitalized, detail: "\(m.pp)/\(m.maxPP) PP",
                       symbol: "", type: Int(m.type))
       }
-      var prompt = "Choose a move"
+      var prompt = FieldMenuLabels.current.chooseMove
       if f.reorder.active, let held = moves.first(where: { $0.index == Int(f.moveSlot) }) {
         prompt = "Swap \(held.title) with…"
       }
@@ -331,8 +331,8 @@ final class PairedBattle {
     case BattleYesNoCursor:
       return Page(mode: .prompt, owner: owner, cursor: cursor, title: text,
         options: [
-          Option(index: 0, title: "Yes", detail: "", symbol: "checkmark"),
-          Option(index: 1, title: "No", detail: "", symbol: "xmark"),
+          Option(index: 0, title: FieldMenuLabels.current.yes, detail: "", symbol: "checkmark"),
+          Option(index: 1, title: FieldMenuLabels.current.no, detail: "", symbol: "xmark"),
         ], canBack: true)
     default:
       if let box = Duel.Growth(f) {
@@ -595,8 +595,8 @@ final class PairedBattle {
     // A replacement has one near-side throw and a shorter release.
     // Follow the command, even if the player advances the text early.
     let t = max(0, entry.throwAge - (entry.resending ? 0 : 16))
-    let (hand, palm, drive) = Encounter.pitch(grip, base: base, angle: 2.99, t: t,
-                                             clock: entry.age, poses: &poses)
+    let (hand, palm) = Encounter.pitch(grip, base: base, angle: 2.99, t: t,
+                                      clock: entry.age, poses: &poses)
     let split = state.battle.partner.partySize != 0
     let marks = Self.marks
     for i in [1, 3, 0, 2] where !entry.resending || i == 0 {
@@ -620,7 +620,7 @@ final class PairedBattle {
       let side: Float = i == 3 ? -1 : 1
       let source = held ? hand + V2(i == 2 ? 0.12 : 0, 0)
         : target + V2(side * 2.18, near ? 1.94 : -1.16)
-      let y = held ? palm - drive * 0.045 + (i == 2 ? -0.04 : 0) : 1.18
+      let y = held ? palm + (i == 2 ? -0.04 : 0) : 1.18
       let apex: Float = near ? (i == 0 ? 0.65 : 0.93) : 0.52
       let height = y + (0.72 - y) * u + 4 * apex * u * (1 - u)
       let open = smooth(after ?? -1, -1, 4)

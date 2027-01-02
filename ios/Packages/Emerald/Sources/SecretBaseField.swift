@@ -41,13 +41,13 @@ enum SecretBaseField {
     -> (frame: UInt32, states: [Int: Self])?
   {
     guard room.map & 255 == 25, room.map >> 8 < 24, !room.editing,
-      let g = gameReadFrame()?.pointee, g.advanced, g.crc32 == 0x1f1c_08fb,
-      g.word(0x0300_22c4) == 0x0808_5e5d
+      let g = gameReadFrame()?.pointee, g.advanced, g.crc32 == emeraldCRC(),
+      g.word(0x0300_22c4) == emeraldAddress(0x0808_5e5d)
     else { return nil }
     // decorRoomRead already checked the save pointer and map. Only record zero
     // is the player's base. Match the loaded header and padded MapView too.
     let save = g.word(0x0300_5d8c)
-    let header = g.word(g.word(0x0848_6578 + 25 * 4) + UInt32(room.map >> 8) * 4)
+    let header = g.word(g.word(emeraldAddress(0x0848_6578) + 25 * 4) + UInt32(room.map >> 8) * 4)
     let layout = g.word(header)
     let width = g.word(layout)
     let height = g.word(layout + 4)
@@ -65,7 +65,7 @@ enum SecretBaseField {
       guard x + UInt32(p.width) <= width, z < height, z + 1 >= UInt32(p.depth) else { continue }
       let stride = 2 * (width + 15)
       let anchor = 0x0203_2318 + stride * (z + 7) + 2 * (x + 7)
-      let tiles = g.word(0x085a_5c08 + 32 * UInt32(p.id) + 28)
+      let tiles = g.word(emeraldAddress(0x085a_5c08) + 32 * UInt32(p.id) + 28)
       guard (0x0800_0000...0x08ff_ffee).contains(tiles) else { continue }
       func original(_ index: UInt32) -> UInt32 { 0x200 + g.half(tiles + index * 2) }
       switch p.id {
