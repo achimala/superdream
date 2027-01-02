@@ -1979,7 +1979,7 @@
     },
     "ios/Packages/Emerald/Sources/Decorations.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6c8768c848bbd69819c265ef1e94a6146239fdf90e4339d2248b77f567cd9973",
+      "sha256": "6e427940212f38e8d265877283b9c1a4ec01c5c15610dd9d87293f631f6029e2",
       "source": "ios/Packages/Emerald/Sources/Decorations.c"
     },
     "ios/Packages/Emerald/Sources/Decorations.h": {
@@ -5222,6 +5222,11 @@
       "sha256": "c561f0cda7ab46a0bee7d8da1d68db60ff2a9a535c249fe3dcb6164f436dd511",
       "source": "ios/Packages/Emerald/Tests/Caught.c"
     },
+    "ios/Packages/Emerald/Tests/Decorations.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "2b9127dbce0e840392659432f6310f43452bf56a152632efa5d714d0a7ea1032",
+      "source": "ios/Packages/Emerald/Tests/Decorations.c"
+    },
     "ios/Packages/Emerald/Tests/Editions.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "sha256": "9bc0f8506fa4a4d45496b7c122eea6dc5c97ed4712c21a048666670fd6940c41",
@@ -5484,7 +5489,7 @@
     },
     "ios/Tests/test_emerald.py": {
       "license": "MIT",
-      "sha256": "564cc7afe4c24ab68edd9a1cdae00b8453f47c10e9881db5d459540f9f01ba53",
+      "sha256": "8e57873096e475a1a2763592be7e2ed12170943f5149982529679115eef9b204",
       "source": "ios/Tests/test_emerald.py"
     },
     "ios/Tests/test_move_cues.py": {

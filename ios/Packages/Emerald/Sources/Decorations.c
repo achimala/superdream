@@ -132,7 +132,8 @@ static bool baseRead(Base *b) {
     } else {
       if (c->word(room) != b->record ||
           c->word(room + 4) != b->record + b->slots ||
-          c->byte(room + 8) != b->slots || c->byte(action) > 2 ||
+          c->byte(room + 8) != b->slots ||
+          c->byte(action) > (emeraldKey(fn) == 0x08126b81 ? 3 : 2) ||
           (b->bedroom && c->byte(room + 9) != 1))
         continue;
       switch (emeraldKey(fn)) {
