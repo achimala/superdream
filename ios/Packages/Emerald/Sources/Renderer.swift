@@ -569,6 +569,9 @@ final class Renderer {
   private var clock = 0.0
   private var outdoors = false
   private var actorAliases = [UInt32: [Int32]]()
+  // Live-only placeholders borrow a stock actor while their own model loads.
+  // Stage them separately so they never hide that stock actor's own pose.
+  private var placeholderAliases = [UInt32: [Int32]]()
   private var town: TownAssets?
   private var rescue: TownAssets?
   private var rescueActive = false
@@ -850,6 +853,28 @@ final class Renderer {
   }
 
   private var replaced = Set<Int32>()
+  // Choose the live IDs drawn by one stock actor chunk. Placeholder
+  // instances must keep the fallback actor's own live pose visible.
+  private func actorDrawIDs(actor: UInt32, human: [Int32]?, fighter: [Int32]?) -> [Int32] {
+    if let human { return human }
+    if let fighter { return fighter }
+    let own = Int32(actor)
+    let placeholders = placeholderAliases[actor] ?? []
+    var actors: [Int32]
+    if let aliases = actorAliases[actor] {
+      actors = aliases
+    } else if replaced.contains(own) && placeholders.isEmpty {
+      return []
+    } else {
+      actors = [own]
+    }
+    if !placeholders.isEmpty {
+      if !actors.contains(own) { actors.append(own) }
+      actors.append(contentsOf: placeholders)
+    }
+    var seen = Set<Int32>()
+    return actors.filter { !replaced.contains($0) && seen.insert($0).inserted }
+  }
   private var fighterPoses = [ObjectIdentifier: [Int32]]()
   var supportsRescue: Bool { rescue != nil }
   private let gpu: RenderDevice
@@ -1514,17 +1539,11 @@ final class Renderer {
         let ids: [Int32]
         if landed, pack === rescue, chunk.actor == 401 {
           ids = [FlightArrival.shell]
-        } else if let actors = humanPoses[ObjectIdentifier(pack)] {
-          ids = actors
-        } else if let species = fighterPoses[ObjectIdentifier(pack)] {
-          ids = species
         } else {
-          if let actors = actorAliases[chunk.actor] {
-            ids = actors.filter { !replaced.contains($0) }
-          } else {
-            if replaced.contains(Int32(chunk.actor)) { continue }
-            ids = [Int32(chunk.actor)]
-          }
+          ids = actorDrawIDs(
+            actor: chunk.actor,
+            human: humanPoses[ObjectIdentifier(pack)],
+            fighter: fighterPoses[ObjectIdentifier(pack)])
         }
         for id in ids {
           var draw = MeadowDraw(
@@ -1961,6 +1980,7 @@ final class Renderer {
           || (profile?.mapID == Region.town && RegionStream.catalog[Region.route] != nil))
       palettes.removeAll(keepingCapacity: true)
       actorAliases.removeAll(keepingCapacity: true)
+      placeholderAliases.removeAll(keepingCapacity: true)
       humanPoses.removeAll(keepingCapacity: true)
       replaced.removeAll(keepingCapacity: true)
       expressions.removeAll(keepingCapacity: true)
@@ -2030,7 +2050,7 @@ final class Renderer {
           } else if let fallback = placeholderActor(
             id: id, graphic: poses[id]?.graphic, map: map, town: town)
           {
-            actorAliases[fallback, default: []].append(id)
+            placeholderAliases[fallback, default: []].append(id)
           }
         }
       }

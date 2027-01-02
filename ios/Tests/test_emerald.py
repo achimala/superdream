@@ -477,7 +477,8 @@ precondition(!renderer.pending(url))
         helper = renderer[renderer.index("  private func placeholderActor("):renderer.index("  private var replaced")]
         loop = renderer[renderer.index("        for id in poses.keys where !stage || id == 8135 || id == 8136 {"):renderer.index("      retirePeople()")]
         self.assertIn("placeholderActor(", loop)
-        self.assertIn("actorAliases[fallback", loop)
+        self.assertIn("placeholderAliases[fallback", loop)
+        self.assertNotIn("actorAliases[fallback", loop)
         program = r'''import Foundation
 struct Chunk {
   let actor: UInt32
@@ -521,6 +522,56 @@ precondition(
 // Without any usable stock mesh there is nothing to alias.
 precondition(
   renderer.placeholder(id: 1001, graphic: 87, map: live, town: town([0: nil])) == nil)
+'''
+        subprocess.run(["swift", "-"], input=program, text=True, timeout=60, check=True)
+
+    def test_placeholder_alias_keeps_fallback_live_pose(self):
+        renderer = (PACKAGE / "Sources" / "Renderer.swift").read_text()
+        helper = renderer[renderer.index("  private func actorDrawIDs("):renderer.index("  private var fighterPoses")]
+        self.assertIn("ids = actorDrawIDs(", renderer)
+        program = r'''import Foundation
+final class Renderer {
+  private var actorAliases = [UInt32: [Int32]]()
+  private var placeholderAliases = [UInt32: [Int32]]()
+  private var replaced = Set<Int32>()
+''' + helper + r'''
+}
+extension Renderer {
+  func reset() {
+    actorAliases.removeAll()
+    placeholderAliases.removeAll()
+    replaced.removeAll()
+  }
+  func stagePlaceholder(_ actor: UInt32, _ ids: [Int32]) {
+    placeholderAliases[actor, default: []].append(contentsOf: ids)
+  }
+  func stageAlias(_ actor: UInt32, _ ids: [Int32]) {
+    actorAliases[actor, default: []].append(contentsOf: ids)
+  }
+  func stageReplaced(_ ids: Set<Int32>) { replaced = ids }
+  func drawIDs(_ actor: UInt32, human: [Int32]? = nil, fighter: [Int32]? = nil) -> [Int32] {
+    actorDrawIDs(actor: actor, human: human, fighter: fighter)
+  }
+}
+let renderer = Renderer()
+// Pending Strength boulder aliases stock actor 255 while 255's own live pose
+// (the player, whose costume may also be pending) must still draw.
+renderer.stagePlaceholder(255, [1001])
+precondition(renderer.drawIDs(255) == [255, 1001])
+renderer.stagePlaceholder(255, [1002])
+precondition(renderer.drawIDs(255) == [255, 1001, 1002])
+// Once 255's own pack is loaded, its stock chunk draws only placeholders.
+renderer.stageReplaced([255])
+precondition(renderer.drawIDs(255) == [1001, 1002])
+renderer.reset()
+// Authoritative actor aliases still replace the stock actor rather than
+// adding its own live pose.
+renderer.stageAlias(277, [700])
+precondition(renderer.drawIDs(277) == [700])
+// Human and fighter pose lists keep their precedence over stock aliases.
+renderer.stagePlaceholder(255, [1001])
+precondition(renderer.drawIDs(255, human: [9], fighter: nil) == [9])
+precondition(renderer.drawIDs(255, human: nil, fighter: [10]) == [10])
 '''
         subprocess.run(["swift", "-"], input=program, text=True, timeout=60, check=True)
 

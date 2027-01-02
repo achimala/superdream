@@ -4339,7 +4339,7 @@
     },
     "ios/Packages/Emerald/Sources/Region.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b185e9ff9e074709a4c3a016802722739e70d506c89553f87ca202317f3373b5",
+      "sha256": "58ba16f111931f198cf1e9ebfd58842f96d397531342fec2c6f005e8c728c02a",
       "source": "ios/Packages/Emerald/Sources/Region.swift"
     },
     "ios/Packages/Emerald/Sources/RegirockRig.swift": {
@@ -4354,7 +4354,7 @@
     },
     "ios/Packages/Emerald/Sources/Renderer.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "44c52602c684f73c8186231e08c65c3b0feaf4a04873f63bafbcee851502fc4c",
+      "sha256": "ce8274aaa438666f9abeb0b1a41d4576c5b13c57f39564f36ace7f7053ba0adb",
       "source": "ios/Packages/Emerald/Sources/Renderer.swift"
     },
     "ios/Packages/Emerald/Sources/RescueRig.swift": {
@@ -5449,7 +5449,7 @@
     },
     "ios/Tests/test_emerald.py": {
       "license": "MIT",
-      "sha256": "112218d423dc3d8c98e312faa44462febaae185666fccd2dadfefc85e8455004",
+      "sha256": "de5c17e69508fea509defd23f5d82b97da65be1adee106017a98279b8c93a119",
       "source": "ios/Tests/test_emerald.py"
     },
     "ios/Tests/test_move_cues.py": {
@@ -5464,7 +5464,7 @@
     },
     "ios/Tests/test_region_stream.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c51d85b2f0dc313762172be6b967b202ae0c1e8b1d2704cb8423f67e46c910b2",
+      "sha256": "a859bc3517dc9714458ced1ad1b4e02bed6c5e43316f2f16143485c15ea4794e",
       "source": "ios/Tests/test_region_stream.py"
     },
     "ios/Tests/test_release.py": {
