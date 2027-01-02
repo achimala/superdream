@@ -59,7 +59,7 @@ HOST = (
 ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
 SHARED = [
     "Platform/Core/" + name + ".h"
-    for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
+    for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore", "SoundHold")
 ]
 FLAGS = {
     "HEADER_SEARCH_PATHS": "$(SRCROOT)/Platform/Core $(SRCROOT)/../.local/mgba-0.10.5/include $(SRCROOT)/../.local/$(PLATFORM_NAME)/include",
@@ -156,7 +156,7 @@ class Package:
             ):
                 raise ValueError(f"{path} includes code outside its package")
             if re.search(
-                r"\b(?:mCore|gameCurrentCore|LEGACY_READERS)\b|(?:mgba/|GameDriver\.h|GameReadImpl\.h)",
+                r"\b(?:mCore|gameCurrentCore|LEGACY_READERS)\b|(?:mgba/|GameDriver\.h|GameReadImpl\.h|SoundHold\.h)",
                 source,
             ):
                 raise ValueError(f'{path} depends on driver internals')

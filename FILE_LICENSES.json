@@ -1099,7 +1099,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "1da9bddd29c8900afe86bdc537185a6a4b6e0c1cd904590487f6cc4443d0e358",
+      "sha256": "2103770de6092500d5ed0e613dbf383fb4d672471c65beba2c5caf443a270fa6",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -5324,7 +5324,7 @@
     },
     "ios/Platform/Core/GameDriver.h": {
       "license": "MIT",
-      "sha256": "fa3fdef7e2be79c9a482e642641a47360e7bf8c47a97e70066d2df0be22fafcb",
+      "sha256": "76b334107a9983284dcf6578c3d281e765dd2faa56e1db82ccef70e52d3a83cf",
       "source": "ios/Platform/Core/GameDriver.h"
     },
     "ios/Platform/Core/GameRead.h": {
@@ -5336,6 +5336,11 @@
       "license": "MIT",
       "sha256": "5cb2319d6654a6cf6f524c1b4fd7e989e078c306aa02f627fc5efd08b0936b33",
       "source": "ios/Platform/Core/GameReadImpl.h"
+    },
+    "ios/Platform/Core/SoundHold.h": {
+      "license": "MIT",
+      "sha256": "897d711e469291a48737d160fda247662ffe84787af5df386d865647ee28ecbe",
+      "source": "ios/Platform/Core/SoundHold.h"
     },
     "ios/Platform/Core/module.modulemap": {
       "license": "MIT",
@@ -5469,7 +5474,7 @@
     },
     "ios/Tests/SessionProbe.swift": {
       "license": "MIT",
-      "sha256": "281e3b1e3eedd1eba06a38187e3e8ef8fecfe069ecdeb7c0e5c973858cc3ddb8",
+      "sha256": "578f73ef46c12da35888dca2d502f4bd795abf9a7d82fa9b2bc328774d8f4e56",
       "source": "ios/Tests/SessionProbe.swift"
     },
     "ios/Tests/test_autosaves.py": {
@@ -5524,7 +5529,7 @@
     },
     "ios/Tests/test_session.py": {
       "license": "MIT",
-      "sha256": "a29a9fd4a290e2f280227fd478fa738508bca1dd91e06c7123f801bf08ef4be5",
+      "sha256": "81de3aaa26c6a779eccb4e04f5065e0d542447641f791563f79db1388b7aeba1",
       "source": "ios/Tests/test_session.py"
     },
     "ios/Tests/test_surface_costume.py": {
