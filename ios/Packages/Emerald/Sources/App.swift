@@ -77,6 +77,84 @@ struct SceneRecovery {
   }
 }
 
+// Keep the previous complete panel on screen, with touch blocked, until the
+// field drawable that replaces it has actually been presented. The task or
+// callback may briefly disappear for one frame when returning from Bag, Dex,
+// Party, Save or Options; hiding immediately exposed the clear colour or the
+// bright field behind the Start menu shade. A presented field frame, a new
+// page on the same panel, a session reset or the timeout releases the hold.
+struct PanelHandoff {
+  private(set) var generation: UInt64 = 0
+  private(set) var holding = false
+  private(set) var lapse = 0
+  let limit: Int
+
+  init(limit: Int = 14) { self.limit = max(1, limit) }
+
+  @discardableResult
+  mutating func hold() -> UInt64 {
+    if !holding {
+      generation &+= 1
+      lapse = 0
+    }
+    holding = true
+    return generation
+  }
+
+  mutating func cancel() {
+    guard holding else { return }
+    holding = false
+    lapse = 0
+    generation &+= 1
+  }
+
+  mutating func reset() {
+    holding = false
+    lapse = 0
+    generation &+= 1
+  }
+
+  // Only the generation which started the hold, and only a real field
+  // drawable, may release it. Late frames from the previous page are ignored.
+  mutating func presented(_ token: UInt64, field: Bool) -> Bool {
+    guard holding, field, token == generation else { return false }
+    holding = false
+    lapse = 0
+    generation &+= 1
+    return true
+  }
+
+  // Called once per HUD refresh while the page is still absent. Returns true
+  // when the timeout releases the old panel because no field frame arrived.
+  mutating func step() -> Bool {
+    guard holding else { return false }
+    lapse += 1
+    if lapse >= limit {
+      holding = false
+      lapse = 0
+      generation &+= 1
+      return true
+    }
+    return false
+  }
+}
+
+// A native page keeps the full-screen field layout across the handful of
+// empty frames between one page and the next. Only a change in wide layout
+// needs a fresh pass through layoutSubviews.
+struct ScreenCover {
+  private(set) var covered = false
+  private var lapse = 0
+
+  mutating func step(panelled: Bool, living: Bool, original: Bool) -> Bool {
+    lapse = panelled ? 0 : lapse + 1
+    let cover = panelled || covered && !living && !original && lapse < 14
+    let relayout = (living || cover) != (living || covered)
+    covered = cover
+    return relayout
+  }
+}
+
 final class GameController: UIViewController, UIAdaptivePresentationControllerDelegate,
   MTKViewDelegate
 {
@@ -107,9 +185,17 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   private var away = 0  // Frames since they last did
   private let onward = TouchOnward()  // Answers a tap wherever a passive screen has no button
   private var plated = false  // Only the way to the original picture is shown, over a panel or a battle
-  private var lapse = 0
   private var sheets = [UIView]()  // The native panels
-  private var covered = false  // A native panel fills the screen and answers touch itself
+  private struct RetainedPanel {
+    let view: UIView
+    let interactive: Bool
+    let hide: () -> Void
+  }
+  private var retained = [ObjectIdentifier: RetainedPanel]()
+  private var handoff = PanelHandoff()
+  private let holdShield = UIView()
+  private var screenCover = ScreenCover()
+  private var covered: Bool { screenCover.covered }
   private let tactile = Tactile()
   private let panels = EmeraldPanels.Views()
   private let openingHUD = OpeningHUD()
@@ -303,11 +389,19 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     sheets = view.subviews.filter { !others.contains($0) }
     openingHUD.install(in: view, controls: controls)
     clockHUD.install(in: view, controls: controls)
+    holdShield.backgroundColor = .clear
+    holdShield.isHidden = true
+    holdShield.isAccessibilityElement = false
+    holdShield.accessibilityElementsHidden = true
+    view.addSubview(holdShield)
     encounterHUD.plated = native
     pairHUD.plated = native
     encounterHUD.revert = { [weak self] in self?.flip() }
     do {
       renderer = try Renderer(device)
+      renderer?.onPresented = { [weak self] token, field in
+        self?.presentedField(token: token, field: field)
+      }
       #if EMERALD_PACKAGE
         try start(launchItem)
       #else
@@ -458,6 +552,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
               || $0 is DecorationHUD)
       }
     }
+    if game.dialogue.startMenu.page != nil || game.dialogue.page != nil { return true }
     if !openingHUD.isHidden { return !game.playingOpening }
     if !clockHUD.isHidden { return true }
     return [partyHUD, bagHUD, marketHUD, bookHUD, storageHUD, trainerCardHUD, tacticsHUD, summaryHUD]
@@ -471,6 +566,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       throw Library.Failure.unsupported
     }
     letGo()
+    clearRetained()
     try game?.suspend()
     audio.pause()
     self.renderer?.transform.cancel()
@@ -505,7 +601,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     preparation.stopAnimating()
     poisonWash.update(0, on: screen.layer)
     dialogueHUD.update(nil)
-    startHUD.update(nil)
+    startHUD.reset()
     partyHUD.update(nil)
     bagHUD.update(nil)
     marketHUD.update(nil, field: false)
@@ -584,6 +680,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         stop: { [weak self] in
           guard let self else { throw SaveBackup.Failure.busy }
           try game?.suspend()
+          clearRetained()
           renderer?.transform.cancel()
           game = nil
           tactile.reset()
@@ -640,6 +737,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let sheet = wide ? Layout(world: view.bounds, safe: .zero, division: nil) : layout
     touch.frame = view.bounds
     onward.frame = view.bounds
+    holdShield.frame = view.bounds
     let plates = TouchLayout(view.bounds, safe: safe, layout: scene)
     touch.arrange(plates)
     openBag.frame = CGRect(
@@ -764,6 +862,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   }
   @objc func pause() {
     tactile.reset()
+    clearRetained()
     audio.pause()
     link?.isPaused = true
     letGo()
@@ -948,10 +1047,90 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       controls.shell.illuminate(gameVideo(), width: Int(gameWidth()), height: Int(gameHeight()))
     }
     fly()
+    renderer?.handoffGeneration = handoff.generation
+    renderer?.observingPresentation = handoff.holding
     screen.draw()
     // The flip has just taken its step. The hardware takes the same one in the same frame.
     if native, controls.plan != nil, renderer?.transform.active == true { slide(seated) }
   }
+  private func refreshShield() {
+    holdShield.isHidden = retained.isEmpty
+    if !retained.isEmpty,
+      let top = retained.values.max(by: { lhs, rhs in
+        (view.subviews.firstIndex { $0 === lhs.view } ?? -1) <
+          (view.subviews.firstIndex { $0 === rhs.view } ?? -1)
+      })
+    {
+      // Keep the shield just above the retained page, still below any
+      // newer full-screen panel that was already placed above it.
+      view.insertSubview(holdShield, aboveSubview: top.view)
+    }
+    renderer?.handoffGeneration = handoff.generation
+    renderer?.observingPresentation = handoff.holding
+  }
+
+  private func presentWithoutHiding<Model>(
+    _ view: UIView, _ model: Model?, update: @escaping (Model?) -> Void
+  ) {
+    let id = ObjectIdentifier(view)
+    if let model {
+      if let held = retained.removeValue(forKey: id) {
+        held.view.isUserInteractionEnabled = held.interactive
+        if retained.isEmpty { handoff.cancel() }
+        refreshShield()
+      }
+      update(model)
+      return
+    }
+    if retained[id] != nil { return }
+    guard !view.isHidden else {
+      update(nil)
+      return
+    }
+    retained[id] = RetainedPanel(
+      view: view, interactive: view.isUserInteractionEnabled, hide: { update(nil) })
+    view.isUserInteractionEnabled = false
+    handoff.hold()
+    refreshShield()
+  }
+
+  private func retainPanel(_ view: UIView, hide: @escaping () -> Void) {
+    let id = ObjectIdentifier(view)
+    if retained[id] != nil { return }
+    retained[id] = RetainedPanel(
+      view: view, interactive: view.isUserInteractionEnabled, hide: hide)
+    view.isUserInteractionEnabled = false
+    handoff.hold()
+    refreshShield()
+  }
+
+  private func arrivePanel(_ view: UIView) {
+    let id = ObjectIdentifier(view)
+    guard let held = retained.removeValue(forKey: id) else { return }
+    held.view.isUserInteractionEnabled = held.interactive
+    if retained.isEmpty { handoff.cancel() }
+    refreshShield()
+  }
+
+  private func releaseRetained() {
+    let held = retained
+    retained.removeAll()
+    for item in held.values { item.hide() }
+    for item in held.values { item.view.isUserInteractionEnabled = item.interactive }
+    refreshShield()
+  }
+
+  private func clearRetained() {
+    handoff.reset()
+    if !retained.isEmpty { releaseRetained() }
+    refreshShield()
+  }
+
+  private func presentedField(token: UInt64, field: Bool) {
+    guard field, handoff.presented(token, field: field) else { return }
+    releaseRetained()
+  }
+
   private var wasOpening = false
   private func refreshHUD(_ game: Session) {
     if wasOpening != game.playingOpening {
@@ -973,36 +1152,64 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     // Never the new battle display over the cartridge's own.
     if let emerald { ArcadeStage.approaching(emerald.mapID) }
     let plain = game.original
+    if plain && (handoff.holding || !retained.isEmpty) { clearRetained() }
     pairHUD.update(plain ? nil : game.pair)
     encounterHUD.update(plain || game.pair.active || game.panels.replacesBattleHUD ? nil : emerald?.encounter)
     let showFieldHUD = !plain && game.field && encounterHUD.isHidden && !game.panels.visible
     locationHUD.update(showFieldHUD && !game.pair.active)
     hillWatch.update(showFieldHUD)
     dialogueHUD.update(game.field && encounterHUD.isHidden ? game.dialogue : nil)
-    startHUD.update(game.field && encounterHUD.isHidden ? game.dialogue.startMenu : nil)
+    let coveredStart =
+      game.hasMenuPage || game.panels.visible || game.dialogue.page != nil
+    presentWithoutHiding(
+      startHUD,
+      game.field && encounterHUD.isHidden ? game.dialogue.startMenu : nil
+    ) { self.startHUD.update($0, covered: coveredStart) }
     // Closing a menu still cancels tracking and releases held buttons.
     // Skip only repeat clears in the same session, never an active page.
     let empty = !game.original && !game.hasMenuPage
     if !empty || clearedMenus !== game {
-      partyHUD.update(game.original ? nil : game.dialogue.party)
-      bagHUD.update(game.original ? nil : game.dialogue.bag)
-      marketHUD.update(game.original ? nil : game.dialogue.market, field: game.field)
-      bookHUD.update(game.original ? nil : game.dialogue.book)
-      storageHUD.update(game.original ? nil : game.dialogue.storage)
+      presentWithoutHiding(partyHUD, game.original ? nil : game.dialogue.party) {
+        self.partyHUD.update($0)
+      }
+      presentWithoutHiding(bagHUD, game.original ? nil : game.dialogue.bag) {
+        self.bagHUD.update($0)
+      }
+      presentWithoutHiding(marketHUD, game.original ? nil : game.dialogue.market) {
+        self.marketHUD.update($0, field: game.field)
+      }
+      presentWithoutHiding(bookHUD, game.original ? nil : game.dialogue.book) {
+        self.bookHUD.update($0)
+      }
+      presentWithoutHiding(storageHUD, game.original ? nil : game.dialogue.storage) {
+        self.storageHUD.update($0)
+      }
       for hud in [marketHUD, bookHUD, storageHUD] as [UIView] { arrive(hud) }
-      trainerCardHUD.update(game.original ? nil : game.dialogue.trainerCard)
-      tacticsHUD.update(game.original ? nil : game.dialogue.tactics)
-      summaryHUD.update(game.original ? nil : game.dialogue.summary)
+      presentWithoutHiding(trainerCardHUD, game.original ? nil : game.dialogue.trainerCard) {
+        self.trainerCardHUD.update($0)
+      }
+      presentWithoutHiding(tacticsHUD, game.original ? nil : game.dialogue.tactics) {
+        self.tacticsHUD.update($0)
+      }
+      presentWithoutHiding(summaryHUD, game.original ? nil : game.dialogue.summary) {
+        self.summaryHUD.update($0)
+      }
       clearedMenus = empty ? game : nil
     }
-    panels.update(game.original ? nil : game.panels, field: game.field)
-    openingHUD.update(game.original || game.field || game.panels.visible ? nil : game.opening)
-    clockHUD.update(game.original || game.field ? nil : game.clock)
+    panels.update(
+      game.original ? nil : game.panels, field: game.field,
+      retain: { [weak self] view, hide in self?.retainPanel(view, hide: hide) },
+      arrive: { [weak self] view in self?.arrivePanel(view) })
+    presentWithoutHiding(
+      openingHUD, game.original || game.field || game.panels.visible ? nil : game.opening
+    ) { self.openingHUD.update($0) }
+    presentWithoutHiding(clockHUD, game.original || game.field ? nil : game.clock) {
+      self.clockHUD.update($0)
+    }
+    if handoff.step() { releaseRetained() }
     // One page follows another with a few empty frames between them.
-    lapse = panelled ? 0 : lapse + 1
-    let cover = panelled || covered && !living && !game.original && lapse < 14
-    if cover != covered {
-      covered = cover
+    // Covered is only a layout input through wide = living || covered.
+    if screenCover.step(panelled: panelled, living: living, original: game.original) {
       view.setNeedsLayout()
       view.layoutIfNeeded()
     }

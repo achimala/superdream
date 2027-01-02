@@ -239,17 +239,30 @@ final class EmeraldPanels {
         screen.arrange(layout, available: available)
       }
     }
-    func update(_ session: EmeraldPanels?, field: Bool = false) {
+    func update(
+      _ session: EmeraldPanels?, field: Bool = false,
+      retain: ((UIView, @escaping () -> Void) -> Void)? = nil,
+      arrive: ((UIView) -> Void)? = nil
+    ) {
       // A panel losing ownership must receive its final nil update before
       // we can leave the hidden views alone. Explicit resets always run.
+      let owner = session?.owner
       let empty = session?.visible == false
       if empty && clearedField == field { return }
       for screen in screens {
-        if let place, screen.shows(session?.owner), late.remove(ObjectIdentifier(screen)) != nil {
-          screen.arrange(place.layout, available: place.available)
+        let showing = screen.shows(owner)
+        if showing {
+          arrive?(screen)
+          if let place, late.remove(ObjectIdentifier(screen)) != nil {
+            screen.arrange(place.layout, available: place.available)
+          }
         }
         (screen as? ContestEntryHUD)?.field = field
-        screen.show(session?.owner)
+        if showing || screen.isHidden || retain == nil {
+          screen.show(owner)
+        } else {
+          retain?(screen, { screen.show(nil as (any CartridgePanel)?) })
+        }
       }
       clearedField = empty && screens.allSatisfy { $0.isHidden } ? field : nil
     }

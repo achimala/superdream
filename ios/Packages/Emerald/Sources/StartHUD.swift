@@ -194,13 +194,50 @@ final class StartRow: UIButton {
   }
 }
 
+// An opening plays the ink brush once. A submenu (bag, dex, party, dialog)
+// hides the Start menu without closing it; remember the page so returning
+// shows it at once with the live cursor. A menu that stays gone long enough
+// is a real close, so the next opening paints again.
+struct StartMenuReveal {
+  private(set) var last: StartMenuPage?
+  private var misses = 0
+  private var sawCover = false
+  private let grace: Int
+
+  init(grace: Int = 45) { self.grace = max(1, grace) }
+
+  mutating func reset() {
+    last = nil
+    misses = 0
+    sawCover = false
+  }
+
+  mutating func vanish(covered: Bool) {
+    if covered {
+      sawCover = true
+      misses = 0
+    } else if !sawCover {
+      misses += 1
+      if misses >= grace { last = nil }
+    }
+  }
+
+  mutating func arrive(_ page: StartMenuPage) -> Bool {
+    let opening = last == nil
+    last = page
+    misses = 0
+    sawCover = false
+    return opening
+  }
+}
+
 final class StartHUD: UIView {
   private let shade = CAGradientLayer()
   private let caption = UILabel()
   private let buttons = (0..<8).map { _ in StartRow() }
   private let feedback = UIImpactFeedbackGenerator(style: .soft)
   private var space = CGRect.zero
-  private var last: StartMenuPage?
+  private var reveal = StartMenuReveal()
   private weak var menu: StartMenu?
 
   override init(frame: CGRect) {
@@ -256,7 +293,7 @@ final class StartHUD: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     shade.frame = bounds
-    guard let page = last else { return }
+    guard let page = reveal.last else { return }
     let count = page.rows.count
     let head: CGFloat = page.caption == nil ? 0 : 26
     let columns = space.height - head < CGFloat(count) * 47 && space.width >= 244 ? 2 : 1
@@ -275,21 +312,21 @@ final class StartHUD: UIView {
     }
   }
 
-  func update(_ model: StartMenu?) {
+  func update(_ model: StartMenu?, covered: Bool = false) {
     menu = model
     guard let page = model?.page else {
-      if !isHidden {
-        isHidden = true
-        last = nil
-      }
+      reveal.vanish(covered: covered)
+      if !isHidden { isHidden = true }
       return
     }
-    guard last != page else { return }
-    let opening = last == nil
-    if last?.rows != page.rows { setNeedsLayout() }
+    let previous = reveal.last
+    let opening = reveal.arrive(page)
+    let wasHidden = isHidden
+    guard wasHidden || previous != page else { return }
+    let relayout = previous?.rows != page.rows
+    if relayout { setNeedsLayout() }
     caption.text = page.caption?.uppercased()
     caption.isHidden = page.caption == nil
-    last = page
     isHidden = false
     for (i, button) in buttons.enumerated() {
       button.isHidden = i >= page.rows.count
@@ -301,6 +338,13 @@ final class StartHUD: UIView {
       setNeedsLayout()
       layoutIfNeeded()
       for i in page.rows.indices { buttons[i].paint(after: Double(i) * 0.019) }
+    } else if relayout || wasHidden {
+      layoutIfNeeded()
     }
+  }
+
+  func reset() {
+    reveal.reset()
+    isHidden = true
   }
 }

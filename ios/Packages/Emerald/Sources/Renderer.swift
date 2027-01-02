@@ -1710,6 +1710,12 @@ final class Renderer {
   }
 
   private var nearby: Int32?
+  // Called on the main thread after the drawable has actually been shown.
+  var onPresented: ((UInt64, Bool) -> Void)?
+  // Generation captured into each presented callback so a late frame from
+  // the previous page cannot remove the panel that replaced it.
+  var handoffGeneration: UInt64 = 0
+  var observingPresentation = false
   func present(_ game: Session, in view: MTKView, time: Double,
                previous: Presentation? = nil, fraction: Float = 1) {
     #if DEBUG && PERF_TRACE
@@ -2685,6 +2691,13 @@ final class Renderer {
         DispatchQueue.main.async { PhoneLog.shared.displayed(presented, density: density) }
       }
     #endif
+    if observingPresentation {
+      let presentedField = game.field
+      let token = handoffGeneration
+      drawable.addPresentedHandler { [weak self] _ in
+        DispatchQueue.main.async { self?.onPresented?(token, presentedField) }
+      }
+    }
     cb.present(drawable)
     #if targetEnvironment(macCatalyst)
       MacScreen.submitted(drawable, on: cb)
