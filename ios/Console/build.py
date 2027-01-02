@@ -28,6 +28,8 @@ HOST = (
             "CartridgeStage",
             "Library",
             "SaveBackup",
+            "RetroOverlay",
+            "PlayControls",
             "Handheld",
             "HoloStage",
             "HoloShelf",
@@ -56,7 +58,7 @@ HOST = (
     ]
     + ["Platform/Host/Player.swift"]
 )
-ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
+ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'SaveStates', 'Session', 'World')]
 SHARED = [
     "Platform/Core/" + name + ".h"
     for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
@@ -263,7 +265,7 @@ def rendering(module):
 
 # Console controls and blank cartridges are part of the app. Only these
 # exact resources belong in the build. All game artwork lives elsewhere.
-HARDWARE_PIN = "2af74d03d44d606cfedc97c65525b5a7b7c20d8945bb26ed4f485d4913c1ae1a"
+HARDWARE_PIN = "1abed75f9367d991460afcd638118f1f0615ed9121c84486220c209c1c6d3218"
 
 
 def hardware(root):

@@ -84,6 +84,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     var launchItem: Cartridge!
     var openShelf: (() -> Void)?
     func endSession() throws {
+      if let prefsObserver {
+        NotificationCenter.default.removeObserver(prefsObserver)
+        self.prefsObserver = nil
+      }
       try game?.suspend()
       audio.pause()
       renderer?.transform.cancel()
@@ -93,6 +97,11 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       NotificationCenter.default.removeObserver(self)
       gameClose()
     }
+    private let retroOverlay = RetroOverlayView()
+    private let pauseKey = PauseKey()
+    private var undoSnapshot: Data?
+    private var currentEnhancement: Enhancement?
+    private var prefsObserver: NSObjectProtocol?
   #endif
   private let audio = CartridgeAudio()
   let controls = Controls()
@@ -252,6 +261,9 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     screen.autoResizeDrawable = false
     screen.clearColor = MTLClearColorMake(0.003, 0.009, 0.012, 1)
     view.addSubview(screen)
+    #if EMERALD_PACKAGE
+      view.addSubview(retroOverlay)
+    #endif
     view.addSubview(controls)
     view.addSubview(touch)
     onward.isHidden = true
@@ -303,6 +315,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     sheets = view.subviews.filter { !others.contains($0) }
     openingHUD.install(in: view, controls: controls)
     clockHUD.install(in: view, controls: controls)
+    #if EMERALD_PACKAGE
+      pauseKey.isHidden = true
+      view.addSubview(pauseKey)
+    #endif
     encounterHUD.plated = native
     pairHUD.plated = native
     encounterHUD.revert = { [weak self] in self?.flip() }
@@ -355,6 +371,16 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     controls.toggle = { [weak self] in self?.flip() }
     touch.library = { [weak self] in self?.showLibrary() }
     touch.flip = { [weak self] in self?.flip() }
+    #if EMERALD_PACKAGE
+      touch.pause = { [weak self] in self?.presentPauseMenu() }
+      pauseKey.pause = { [weak self] in self?.presentPauseMenu() }
+      prefsObserver = NotificationCenter.default.addObserver(
+        forName: PlayPreferences.didChangeNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated { self?.syncLooks() }
+      }
+      syncLooks()
+    #endif
     touch.camera = { [weak self] in self?.renderer?.camera ?? matrix_identity_float4x4 }
     touch.looking = { [weak self] in
       guard let profile = self?.game?.profile as? EmeraldProfile else { return 0 }
@@ -492,6 +518,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let enhancement = renderer.prepare(item)
     #if EMERALD_PACKAGE
       guard enhancement != nil else { throw CocoaError(.fileReadCorruptFile) }
+      currentEnhancement = enhancement
+      undoSnapshot = nil
     #endif
     let session = try Session(item, enhancement: enhancement)
     session.drawable = { [weak renderer, weak session] in
@@ -499,27 +527,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       return renderer.ready(session)
     }
     game = session
-    unclaimedTicks = 0
-    recovery = SceneRecovery()
-    waitingSince = nil
-    preparation.stopAnimating()
-    poisonWash.update(0, on: screen.layer)
-    dialogueHUD.update(nil)
-    startHUD.update(nil)
-    partyHUD.update(nil)
-    bagHUD.update(nil)
-    marketHUD.update(nil, field: false)
-    bookHUD.update(nil)
-    storageHUD.update(nil)
-    trainerCardHUD.update(nil)
-    tacticsHUD.update(nil)
-    pairHUD.update(nil)
-    summaryHUD.update(nil)
-    locationHUD.beginSession()
-    hillWatch.update(false)
-    panels.update(nil)
-    openingHUD.update(nil)
-    clockHUD.update(nil)
+    resetSessionViews()
     if let profile = game?.profile as? EmeraldProfile {
       profile.encounter.available = renderer.supportsRescue
       #if DEBUG
@@ -545,9 +553,119 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let own = native && game?.profile is EmeraldProfile
     away = own ? 0 : 60
     if own { controls.isHidden = true }
+    #if EMERALD_PACKAGE
+      syncLooks()
+    #endif
     audio.start()
     view.setNeedsLayout()
   }
+
+  private func resetSessionViews() {
+    ArcadeSeat.cancel()
+    previousField = nil
+    previousMap = nil
+    unclaimedTicks = 0
+    recovery = SceneRecovery()
+    waitingSince = nil
+    living = false
+    covered = false
+    plated = false
+    lapse = 0
+    wasOpening = false
+    clearedMenus = nil
+    away = 0
+    onward.isHidden = true
+    touch.serves = .field
+    view.insertSubview(touch, aboveSubview: controls)
+    preparation.stopAnimating()
+    poisonWash.update(0, on: screen.layer)
+    dialogueHUD.update(nil)
+    startHUD.update(nil)
+    partyHUD.update(nil)
+    bagHUD.update(nil)
+    marketHUD.update(nil, field: false)
+    bookHUD.update(nil)
+    storageHUD.update(nil)
+    trainerCardHUD.update(nil)
+    tacticsHUD.update(nil)
+    pairHUD.update(nil)
+    summaryHUD.update(nil)
+    locationHUD.beginSession()
+    hillWatch.update(false)
+    panels.update(nil)
+    openingHUD.update(nil)
+    clockHUD.update(nil)
+  }
+
+  #if EMERALD_PACKAGE
+    private func syncLooks() {
+      let prefs = PlayPreferences.shared
+      retroOverlay.overlay = prefs.activeOverlay
+      retroOverlay.intensity = CGFloat(prefs.overlayIntensity)
+    }
+
+    private var showsOriginal: Bool { game?.original == true || game?.playingOpening == true }
+
+    private func updatePauseKey() {
+      let transforming = renderer?.transform.active == true
+      pauseKey.isHidden = !pauseKey.seated || controls.isHidden || !touch.isHidden || transforming
+      retroOverlay.isHidden = !showsOriginal || transforming
+    }
+
+    private func restoreLiveSnapshot(_ data: Data) throws {
+      guard let game, let renderer else { throw Session.Failure.checkpoint }
+      let previous = try? game.captureState()
+      letGo()
+      tactile.reset()
+      audio.pause()
+      renderer.transform.cancel()
+      renderer.resetForCheckpoint()
+      try game.restoreLiveState(data, enhancement: currentEnhancement)
+      undoSnapshot = previous
+      resetSessionViews()
+      if let profile = game.profile as? EmeraldProfile {
+        profile.encounter.available = renderer.supportsRescue
+        profile.sample()
+      }
+      lastField = nil
+      let own = native && game.profile is EmeraldProfile
+      away = own ? 0 : 60
+      if own && !game.original { controls.isHidden = true }
+      audio.clock.reset(sessionStep: true)
+      view.setNeedsLayout()
+    }
+
+    private func undoLastLoad() throws {
+      guard let previous = undoSnapshot else { return }
+      try restoreLiveSnapshot(previous)
+      undoSnapshot = nil
+    }
+
+    private func presentPauseMenu() {
+      guard presentedViewController == nil, parent?.presentedViewController == nil, let game else {
+        return
+      }
+      tactile.reset()
+      audio.pause()
+      link?.isPaused = true
+      letGo()
+      // Read the picture from the core. The paused Metal view has no drawable to give.
+      let width = Int(gameWidth()), height = Int(gameHeight())
+      let frame = GameFrame(
+        Data(bytes: gameVideo(), count: width * height * 4), width: width, height: height)
+      let actions = PauseActions(
+        slotKey: game.cartridge.slot, frame: frame, canUndoLoad: undoSnapshot != nil,
+        looks: showsOriginal ? .tinted : .none,
+        capture: { try game.captureState() },
+        restore: { [weak self] in try self?.restoreLiveSnapshot($0) },
+        undoLoad: { [weak self] in try self?.undoLastLoad() },
+        resume: { [weak self] in self?.resume() })
+      let menu = PauseMenu(actions)
+      present(menu, animated: true)
+      // UIKit can turn a presentation down. Never leave the game paused behind nothing.
+      if menu.presentingViewController == nil { actions.resume() }
+    }
+  #endif
   func report(_ error: Error) {
     let alert = UIAlertController(
       title: "Couldn’t open game", message: error.localizedDescription, preferredStyle: .alert)
@@ -719,6 +837,14 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       still ? Layout(view.bounds, division: hinge, classic: true) : layout, view.safeAreaInsets,
       still, game.field, game.profile != nil && !game.playingOpening,
       game.cartridge.title, plan: plan)
+    #if EMERALD_PACKAGE
+      retroOverlay.frame = picture
+      retroOverlay.sourceSize = CGSize(width: 240, height: 160)
+      pauseKey.arrange(
+        in: view.bounds, safe: safe, screen: picture, division: division, keys: controls.keyFramesInSuperview,
+        plan: controls.plan, shell: controls.shell)
+      updatePauseKey()
+    #endif
     if native, renderer?.transform.active == true { fly() } else { renderer?.transform.seat = nil }
     slide(native && renderer?.transform.active == true ? seated : controls.isHidden ? 0 : 1)
   }
@@ -774,7 +900,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   }
   @objc func resume() {
     let modal = presentedViewController ?? parent?.presentedViewController
-    let hidden = modal != nil && !isOpeningFromLibrary(modal)
+    let activeModal = modal?.isBeingDismissed == true ? nil : modal
+    let hidden = activeModal != nil && !isOpeningFromLibrary(activeModal)
     link?.isPaused = hidden
     if !hidden && game != nil { audio.start() }
   }
@@ -799,6 +926,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       return
     }
     if missing || failed {
+      guard presentedViewController == nil, parent?.presentedViewController == nil else { return }
       preparation.stopAnimating()
       link?.isPaused = true
       audio.pause()
@@ -1042,6 +1170,9 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   // Doors, fades and battle cuts leave the live field for a few frames. Only a
   // screen that stays brings the keys back, and they arrive as it settles.
   private func revealKeys(_ wanted: Bool) {
+    #if EMERALD_PACKAGE
+      defer { updatePauseKey() }
+    #endif
     if game?.original == true { ArcadeSeat.cancel() }
     if let left = ArcadeSeat.keys() {
       // A machine of the Game Corner stands up out of the picture, under the keys.

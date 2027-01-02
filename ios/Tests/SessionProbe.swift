@@ -22,6 +22,7 @@ import Foundation
     }
     let session = try library.open(item, classic: true)
     for warning in session.warnings { print("warning", warning) }
+    var undo: Data?
     for step in args.dropFirst(2) {
       switch step {
       case "press":
@@ -45,7 +46,26 @@ import Foundation
         try data.write(to: resume, options: .atomic)
       case "close": try session.close()
       case "crash": _exit(0)
-      default: for _ in 0..<(Int(step) ?? 0) { session.step(0) }
+      case "state-undo":
+        guard let previous = undo else { throw CocoaError(.featureUnsupported) }
+        try session.restoreState(previous)
+        undo = nil
+      default:
+        if step == "state-save" {
+          let store = try SaveStateStore(directory: root, slotKey: item.id)
+          let data = try session.captureState()
+          try store.save(data, thumbnail: nil)
+        } else if step.hasPrefix("state-load:"), let slot = Int(step.dropFirst("state-load:".count)) {
+          let store = try SaveStateStore(directory: root, slotKey: item.id)
+          let data = try store.load(slot: slot)
+          undo = try session.captureState()
+          try session.restoreState(data)
+        } else if step.hasPrefix("state-delete:"), let slot = Int(step.dropFirst("state-delete:".count)) {
+          let store = try SaveStateStore(directory: root, slotKey: item.id)
+          try store.delete(slot: slot)
+        } else {
+          for _ in 0..<(Int(step) ?? 0) { session.step(0) }
+        }
       }
     }
   }

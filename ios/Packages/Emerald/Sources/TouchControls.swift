@@ -89,8 +89,10 @@ final class TouchControls: UIView {
   private let menu = TouchMark(.menu, id: "Menu", label: "Menu")
   private let item = TouchMark(.menu, id: "Registered item", label: "Registered item")
   private let shelf = TouchMark(.cartridge, id: "Library", label: "Game library", quiet: true)
+  private let hold = TouchMark(.pause, id: "Pause", label: "Pause", quiet: true)
   private let original = TouchMark(.word("GBA"), id: "GBA", label: "Original screen", quiet: true)
   var library: (() -> Void)?
+  var pause: (() -> Void)?
   var flip: (() -> Void)?
   /// A tap which belongs to the open dialogue or menu, not to the world.
   var advance: ((Bool) -> Void)?
@@ -157,16 +159,18 @@ final class TouchControls: UIView {
     pad.accessibilityHint = "Drag to walk. Push further to run."
     pad.accessibilityTraits = .allowsDirectInteraction
     addSubview(pad)
-    for view in [stick, deed, item, menu, shelf, original] { addSubview(view) }
+    for view in [stick, deed, item, menu, shelf, hold, original] { addSubview(view) }
     deed.accessibilityIdentifier = "Action"
     deed.isHidden = true
     deed.changed = { [weak self] in self?.act($0) }
-    for mark in [menu, item, shelf, original] {
+    for mark in [menu, item, shelf, hold, original] {
       mark.changed = { [weak self] in self?.feel($0) }
     }
     menu.addAction(UIAction { [weak self] _ in self?.pilot.tap(8) }, for: .primaryActionTriggered)
     item.addAction(UIAction { [weak self] _ in self?.pilot.tap(4) }, for: .primaryActionTriggered)
     shelf.addAction(UIAction { [weak self] _ in self?.library?() }, for: .primaryActionTriggered)
+    hold.accessibilityHint = "Opens save states"
+    hold.addAction(UIAction { [weak self] _ in self?.pause?() }, for: .primaryActionTriggered)
     original.addAction(UIAction { [weak self] _ in self?.flip?() }, for: .primaryActionTriggered)
     pad.accessibilityCustomActions = zip([2, 1, 3, 4], ["north", "south", "west", "east"]).map { face, name in
       UIAccessibilityCustomAction(name: "Step \(name)") { [weak self] _ in
@@ -186,6 +190,7 @@ final class TouchControls: UIView {
     menu.center = next.menu
     item.center = next.item
     shelf.center = next.library
+    hold.center = next.pause
     original.center = next.original
     place()
   }

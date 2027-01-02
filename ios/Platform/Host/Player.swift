@@ -46,6 +46,12 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
   private var next: Double = 0
   private let engine = AVAudioEngine()
   private var interrupted = false
+  #if CONSOLE_MODULE
+    private var undoSnapshot: Data?
+    /// The pause menu is open. Returning to the app must not start the game behind it.
+    var held = false
+    var canUndoLoad: Bool { undoSnapshot != nil }
+  #endif
   #if !CONSOLE_MODULE
     @Published var mode = Mode.video
     @Published private(set) var panel: StagePanel?
@@ -108,7 +114,29 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
     }
   }
 
+  #if CONSOLE_MODULE
+    var frame: GameFrame? {
+      GameFrame(session.display, width: session.width, height: session.height)
+    }
+
+    func restoreSnapshot(_ data: Data) throws {
+      undoSnapshot = try? session.captureState()
+      try session.restoreState(data)
+      renderCurrentFrame()
+    }
+
+    func undoLastLoad() throws {
+      guard let previous = undoSnapshot else { return }
+      try session.restoreState(previous)
+      undoSnapshot = nil
+      renderCurrentFrame()
+    }
+  #endif
+
   func resume() {
+    #if CONSOLE_MODULE
+      guard !held else { return }
+    #endif
     guard link == nil else { return }
     next = 0
     startAudio()
@@ -126,6 +154,22 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
     engine.stop()
   }
 
+  func renderCurrentFrame() {
+    var pixels = session.display
+    #if CONSOLE_MODULE
+      let prefs = PlayPreferences.shared
+      if prefs.activeOverlay.look.monochromeDMG {
+        pixels = RetroOverlay.applyDMGPalette(to: pixels, intensity: prefs.overlayIntensity)
+      }
+      pixels.withUnsafeBytes {
+        shell?.illuminate($0.baseAddress, width: session.width, height: session.height)
+      }
+    #endif
+    if let frame = classicFrame(pixels, width: session.width, height: session.height) {
+      screen.image = UIImage(cgImage: frame)
+    }
+  }
+
   @objc private func draw(_ display: CADisplayLink) {
     let time = display.targetTimestamp
     if time < next { return }
@@ -139,15 +183,7 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
       taps = 0
       next += 1 / session.rate
     } while next <= time
-    let pixels = session.display
-    #if CONSOLE_MODULE
-      pixels.withUnsafeBytes {
-        shell?.illuminate($0.baseAddress, width: session.width, height: session.height)
-      }
-    #endif
-    if let frame = classicFrame(pixels, width: session.width, height: session.height) {
-      screen.image = UIImage(cgImage: frame)
-    }
+    renderCurrentFrame()
     #if !CONSOLE_MODULE
       let current: Mode =
         !session.instances.isEmpty ? .stage : session.field != nil ? .landscape : .video
@@ -420,9 +456,14 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
     final class Hardware: UIView {
       private let console: Console
       private let deck = DeckShell(), controls = UIView()
+      private let overlayView = RetroOverlayView()
+      private let pauseKey = PauseKey()
       private let cross = DeckCross(), adaptiveCross = DeckCross()
       private let plastic = VioletPlastic(), pad = VioletPlastic(key: "pad")
       private let haptic = UIImpactFeedbackGenerator(style: .light)
+      private var prefsObserver: NSObjectProtocol?
+      private var lastDivision: CGRect?
+      private var lastInsets = UIEdgeInsets.zero
       private final class DeckButton: UIButton {
         let face = UIImageView()
         let cap: VioletPlastic
@@ -460,14 +501,21 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
         super.init(frame: .zero)
         backgroundColor = .black
         clipsToBounds = true
+        if #available(iOS 27.1, *) {
+          addInteraction(UIHingeInteraction { [weak self] _, _ in self?.setNeedsLayout() })
+        }
         addSubview(plastic)
         addSubview(console.screen)
+        overlayView.sourceSize = CGSize(width: console.session.width, height: console.session.height)
+        overlayView.paletteApplied = true
+        addSubview(overlayView)
         addSubview(deck)
         console.shell = deck
         addSubview(controls)
         controls.addSubview(cross)
         controls.addSubview(adaptiveCross)
         adaptiveCross.addSubview(pad)
+        addSubview(pauseKey)
         console.screen.accessibilityLabel = "Original display"
         console.screen.isAccessibilityElement = true
         cross.changed = { [weak console] v in
@@ -498,6 +546,13 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
           buttons[name] = button
           controls.addSubview(button)
         }
+        pauseKey.pause = { [weak self] in self?.pause() }
+        prefsObserver = NotificationCenter.default.addObserver(
+          forName: PlayPreferences.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+          MainActor.assumeIsolated { self?.syncPreferences() }
+        }
+        syncPreferences()
         deck.failed = { [weak self] in
           guard let self, let requested else { return }
           failed.insert(requested)
@@ -506,6 +561,42 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
         deck.ready = { [weak self] in self?.refresh() }
       }
       required init?(coder: NSCoder) { fatalError() }
+
+      deinit {
+        if let prefsObserver { NotificationCenter.default.removeObserver(prefsObserver) }
+      }
+
+      private func syncPreferences() {
+        let prefs = PlayPreferences.shared
+        overlayView.overlay = prefs.activeOverlay
+        overlayView.intensity = CGFloat(prefs.overlayIntensity)
+        console.renderCurrentFrame()
+      }
+
+      private func pause() {
+        var presenter = window?.rootViewController
+        while let next = presenter?.presentedViewController { presenter = next }
+        guard let presenter, !(presenter is PauseMenu) else { return }
+        release()
+        console.pause()
+        console.held = true
+        let console = console
+        let actions = PauseActions(
+          slotKey: console.session.id, frame: console.frame, canUndoLoad: console.canUndoLoad,
+          looks: .recolored,
+          capture: { try console.session.captureState() },
+          restore: { try console.restoreSnapshot($0) },
+          undoLoad: { try console.undoLastLoad() },
+          resume: { [weak self] in
+            console.held = false
+            self?.syncPreferences()
+            console.resume()
+          })
+        let menu = PauseMenu(actions)
+        presenter.present(menu, animated: true)
+        // UIKit can turn a presentation down. Never leave the game paused behind nothing.
+        if menu.presentingViewController == nil { actions.resume() }
+      }
 
       private func refresh() {
         previous = nil
@@ -545,10 +636,12 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
         let geometry = Geometry(bounds: bounds, safe: safe, division: division)
         guard previous != geometry else { return }
         previous = geometry
+        lastDivision = division
         let ratio = CGFloat(console.session.width) / CGFloat(console.session.height)
         let insets = UIEdgeInsets(
           top: safe.minY, left: safe.minX, bottom: bounds.maxY - safe.maxY,
           right: bounds.maxX - safe.maxX)
+        lastInsets = insets
         if let plan = DeckPlan(bounds, safe: insets, division: division),
           !failed.contains(plan.name), plan.form.patches["no-flip"] != nil,
           let layout = ClassicLayout(plan: plan, ratio: ratio)
@@ -560,9 +653,11 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
             // so it never jumps between two different layouts during loading.
             if !controls.isHidden { release() }
             controls.isHidden = true
+            pauseKey.isHidden = true
             deck.isHidden = true
             plastic.isHidden = true
             console.screen.frame = layout.picture
+            overlayView.frame = layout.picture
             return
           }
           if deck.photos["no-flip"] != nil {
@@ -583,6 +678,7 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
         deck.isHidden = !photo
         plastic.isHidden = photo
         console.screen.frame = layout.picture
+        overlayView.frame = layout.picture
         controls.frame = layout.deck ?? bounds
         // DeckCross's pressed plates are local to the photographed case.
         input.frame = layout.keys["pad"]!
@@ -597,8 +693,10 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
           pad.bounds = input.bounds
           pad.center = CGPoint(x: input.bounds.midX, y: input.bounds.midY)
         }
+        var keyFrames = [String: CGRect]()
         for (id, button) in buttons {
           button.frame = layout.keys[id]!
+          keyFrames[id] = convert(button.frame, from: controls)
           button.cap.isHidden = photo
           if let plan, let plate = deck.plate(id, plan) {
             button.face.image = UIImage(cgImage: plate.image)
@@ -609,6 +707,10 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
             button.cap.center = CGPoint(x: button.bounds.midX, y: button.bounds.midY)
           }
         }
+        keyFrames["pad"] = convert(input.frame, from: controls)
+        pauseKey.arrange(
+          in: bounds, safe: lastInsets, screen: layout.picture, division: lastDivision, keys: keyFrames,
+          plan: plan, shell: deck)
       }
     }
   }

@@ -195,9 +195,9 @@ final class TouchTag: UIControl {
   }
 }
 
-/// Menu, registered item, library and the original picture.
+/// Menu, registered item, library, pause and the original picture.
 final class TouchMark: UIControl {
-  enum Glyph { case menu, cartridge, word(String), pixels(CGImage) }
+  enum Glyph { case menu, cartridge, pause, word(String), pixels(CGImage) }
   var glyph: Glyph { didSet { setNeedsDisplay() } }
   var changed: ((Bool) -> Void)?
   private var down = false { didSet { if oldValue != down { setNeedsDisplay() } } }
@@ -281,6 +281,13 @@ final class TouchMark: UIControl {
       shell.addRect(CGRect(x: -5.2, y: -5.2, width: 10.4, height: 7.6))
       c.addPath(shell)
       c.fillPath(using: .evenOdd)
+      c.restoreGState()
+    case .pause:
+      // Two strokes with the slant of the cartridge mark.
+      c.saveGState()
+      c.translateBy(x: mid.x, y: mid.y)
+      c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.14, d: 1, tx: 0, ty: 0))
+      c.fill([CGRect(x: -6, y: -6.5, width: 4.2, height: 13), CGRect(x: 1.8, y: -6.5, width: 4.2, height: 13)])
       c.restoreGState()
     case .word(let text):
       let line = NSAttributedString(

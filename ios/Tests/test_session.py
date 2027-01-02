@@ -225,6 +225,61 @@ class Session(unittest.TestCase):
                 self.assertEqual(self.counter, before + 1)
                 self.assertEqual(self.play("close"), "")
 
+    def states(self):
+        return sorted(p.name for p in (self.storage / "States").rglob("*.state"))
+
+    def test_save_state_returns_to_its_moment(self):
+        # Save at 0, play on to 2, then load. The next press counts from 0 again.
+        self.play("60", "press", "60", "state-save", "press", "press", "60", "close")
+        self.assertEqual(self.counter, 2)
+        self.play("60", "state-load:1", "60", "press", "60", "close")
+        self.assertEqual(self.counter, 1)
+
+    def test_saving_never_replaces_an_older_state(self):
+        self.play("60", "press", "60", "state-save", "press", "60", "state-save", "close")
+        self.assertEqual(self.states(), ["slot-1.state", "slot-2.state"])
+        self.play("state-delete:1", "state-save", "close")
+        self.assertEqual(self.states(), ["slot-2.state", "slot-3.state"])
+        self.play("60", "state-load:2", "60", "press", "60", "close")
+        self.assertEqual(self.counter, 2)
+
+    def test_damaged_save_state_is_rejected(self):
+        self.play("60", "press", "60", "state-save", "close")
+        (state,) = (self.storage / "States").rglob("*.state")
+        raw = bytearray(state.read_bytes())
+        raw[0] ^= 0xFF
+        state.write_bytes(raw)
+        run = subprocess.run(
+            ["xcrun", "simctl", "spawn", self.device, self.work / "check"]
+            + [self.storage, self.rom, "60", "state-load:1", "close"],
+            text=True,
+            capture_output=True,
+            timeout=120,
+        )
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("damaged", run.stderr.lower())
+
+    def test_undoing_a_load_keeps_the_newer_in_game_save(self):
+        # Without the undo, the quick resume holds the older state instead.
+        for undo, resumed in ((["state-undo", "60"], 4), ([], 2)):
+            with self.subTest(undo=bool(undo)):
+                self.setUp()
+                # The state holds 1. Then an in-game save at 2, and 3 only in memory.
+                self.play("60", "press", "change", "60", "state-save", "press", "change", "60", "close")
+                battery = self.file(".sav").read_bytes()
+                self.assertEqual(self.counter, 2)
+                # Play long enough for the loaded state to replace the quick resume.
+                self.play("60", "state-load:1", "400", *undo, "close")
+                self.assertEqual(self.file(".sav").read_bytes(), battery)
+                # The quick resume alone knows the count in memory.
+                self.assertEqual(self.play("60", "press", "60", "close"), "")
+                self.assertEqual(self.counter, resumed)
+                # The same battery save without a quick resume starts from the in-game save.
+                self.file("-v1.state").unlink()
+                self.file(".sav").write_bytes(battery)
+                self.assertEqual(self.play("60", "press", "60", "close"), "")
+                self.assertEqual(self.counter, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
