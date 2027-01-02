@@ -103,9 +103,9 @@ private func identity(_ file: URL) throws -> String {
     else { return }
     try fm.removeItem(at: resume)
   }
-  public func open(_ item: Cartridge, classic: Bool = false) throws -> Session {
+  public func open(_ item: Cartridge, classic: Bool = false, saveDirectory: URL? = nil) throws -> Session {
     guard try identity(item.url) == item.id else { throw ImportError.unsupported }
-    return try Session(item, directory: root, store: classic ? nil : store(for: item))
+    return try Session(item, directory: saveDirectory ?? root, store: classic ? nil : store(for: item))
   }
 }
 

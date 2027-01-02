@@ -13,6 +13,7 @@ public struct Cartridge {
   public internal(set) var study = false
   public internal(set) var rescuePreview = false
   #if CONSOLE_MODULE
+    var player: SavePlayer? = nil
     public var slot: String { study ? "study" : digest }
     var recognized: Bool { Library.recognizes(digest) }
     var label: String? { Library.label(digest) }
@@ -437,6 +438,14 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
     if games.isEmpty { pick() } else { open(games[path.row]) }
   }
   private func open(_ game: Cartridge) {
+    #if CONSOLE_MODULE
+      if game.player == nil && !game.study && !game.rescuePreview {
+        pickPlayer(for: game, active: current == game.slot ? console?.activePlayer : nil) {
+          [weak self] selected in self?.open(selected)
+        }
+        return
+      }
+    #endif
     let action = choose
     dismiss(animated: true) { action?(game) }
   }

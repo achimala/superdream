@@ -9,6 +9,7 @@ import PlatformKit
   private var available: [String: URL] = [:]
   private var unavailable: [String: String] = [:]
   private var current: String?
+  private(set) var activePlayer: SavePlayer?
   private var playing: UIViewController?
   private weak var frozenFrame: UIView?
   func finishReturn() {
@@ -102,9 +103,11 @@ import PlatformKit
     do {
       let games = try Library.entries()
       let preferred = UserDefaults.standard.string(forKey: "current")
-      if let game = games.first(where: { $0.slot == preferred }) ?? games.first {
-        try start(game)
-      } else { showLibrary() }
+      guard var game = games.first(where: { $0.slot == preferred }) ?? games.first,
+        let player = try game.players.lastPlayed()
+      else { showLibrary(); return }
+      game.player = player
+      try start(game)
     } catch { report(error) }
   }
 
@@ -115,11 +118,18 @@ import PlatformKit
     playing?.removeFromParent()
     playing = nil
     current = nil
+    activePlayer = nil
   }
 
   private func start(_ item: Cartridge) throws {
     finishReturn()
-    if item.slot == current { session?.resume(); return }
+    if item.slot == current, item.player?.id == activePlayer?.id {
+      activePlayer = item.player
+      session?.resume()
+      return
+    }
+    // Check the destination before closing the old session. Never fall back to Player 1.
+    _ = try item.saveDirectory()
     guard Library.identify(try Data(contentsOf: item.url, options: .mappedIfSafe)) == item.digest
     else { throw Library.Failure.unsupported }
     try stop()
@@ -182,7 +192,7 @@ import PlatformKit
       #endif
       // Finish an interrupted restore first, since it replaces the same files.
       try Library.recover(item)
-      try PlatformKit.Library(directory: Library.directory, adapters: [])
+      try PlatformKit.Library(directory: item.saveDirectory(), adapters: [])
         .discardOutdatedResume(item.slot)
       child = package.makeController(for: item, content: root) { [weak self] in self?.showLibrary() }
     } else {
@@ -191,7 +201,7 @@ import PlatformKit
       guard let match = try library.entries().first(where: { $0.id == item.digest }) else {
         throw Library.Failure.unsupported
       }
-      let game = try library.open(match, classic: true)
+      let game = try library.open(match, classic: true, saveDirectory: item.saveDirectory())
       child = UIHostingController(rootView: Player(session: game) { [weak self] in
         guard let self else { return }
           if let image = self.playing?.view.snapshotView(afterScreenUpdates: false) {
@@ -213,11 +223,15 @@ import PlatformKit
     }
     playing = child
     current = item.slot
+    activePlayer = item.player
     addChild(child)
     child.view.frame = view.bounds
     child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(child.view)
     child.didMove(toParent: self)
+    if let player = item.player, !item.study, !item.rescuePreview {
+      item.players.remember(player)
+    }
     UserDefaults.standard.set(item.slot, forKey: "current")
   }
 
