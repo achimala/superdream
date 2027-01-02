@@ -287,10 +287,10 @@ private final class Command: UIButton {
     line.backgroundColor = ink(0xffffff, 0.38)
   }
   required init?(coder: NSCoder) { fatalError() }
-  func set(_ text: String, _ pp: String? = nil, safariIndex: Int? = nil) {
+  func set(_ text: String, _ pp: String? = nil, safariIndex: Int? = nil, selectedMove: Bool = false) {
     main = safariIndex == 0 || text == "Fight"
     secondary = safariIndex.map { $0 > 0 } ?? ["Bag", "Pokémon", "Run"].contains(text)
-    let hot = main || ["Yes", "Pound", "Scratch", "Tackle"].contains(text)
+    let hot = main || text == "Yes" || selectedMove
     cap.pigment = hot ? ink(0xe92d36) : ink(0x0d1622, 0.91)
     cap.isHidden = secondary || text == "Continue"
     line.isHidden = !secondary
@@ -690,7 +690,8 @@ final class EncounterHUD: UIView {
         } else if let safari, e.mode == 4 {
           k.set(options[i], i == 0 ? "× \(safari.balls)" : nil, safariIndex: i)
         } else {
-          k.set(options[i], e.mode == 5 ? "\(pp) PP" : (quantity == "" ? nil : quantity))
+          k.set(options[i], e.mode == 5 ? "\(pp) PP" : (quantity == "" ? nil : quantity),
+                selectedMove: e.mode == 5 && i == Int(e.cursor))
         }
         let movable =
           e.mode == 5 && e.duel.active && !demonstrate

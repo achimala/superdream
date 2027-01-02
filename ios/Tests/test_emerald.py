@@ -25,3 +25,7 @@ class EmeraldTests(unittest.TestCase):
             with self.subTest(menu=menu):
                 self.probe("clang", "-O2", "-Wl,-dead_strip", "-D" + menu,
                            "-ISources", "-I../../Platform/Core", "Tests/BattleMenus.c")
+
+    def test_caught(self):
+        self.probe("clang", "-ISources", "-I../../Platform/Core",
+                   "Tests/Caught.c", "Sources/IndexBook.c")

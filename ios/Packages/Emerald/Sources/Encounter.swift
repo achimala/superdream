@@ -175,6 +175,7 @@ final class Encounter {
   var stage = BattleStage()
 
   var beat: BattleBeat?
+  private var announcement = MoveAnnouncement()
   private var recovery: BattleBeat?
   // The cartridge's own frames to its hit, for the announced attack.
   private var clock: StrikeClock?
@@ -336,6 +337,7 @@ final class Encounter {
       intent = nil
     }
     if next >= 3 && mode < 3 {
+      announcement = MoveAnnouncement()
       entrance = 0
       releaseFrame = 0
       battleLens = nil
@@ -468,41 +470,51 @@ final class Encounter {
     wallyIntro?.prepare(self)
     if let age = foeThrow, age >= 0 { foeThrow = age < 112 ? age + 1 : nil }
     if mode >= 4 { foeThrow = nil }
-    if text != caption {
-      if duel.active {
-        if text.hasSuffix("!"), text.contains(" sent out ") { foeThrow = 0 }
-        // Printers emit the move a glyph at a time. Start only on the
-        // completed announcement and retain its age while the page clears.
-        if take == nil, text.hasSuffix("!"),
-          var move = BattleBeat.announcement(text, side: duel.attacker),
-          beat?.move != move.move || beat?.side != move.side || beat?.planned != true
-        {
-          // The core sets MOVE_RESULT_MISSED before the used-move line.
-          // Read it once here, never during a later move's script.
-          var frame = BattleFrame()
-          if battleRead(&frame) {
-            move.missed = frame.resultFlags & 1 != 0
-            if move.move == .trick {
-              let a = frame.battlers.0.mon.item
-              let b = frame.battlers.1.mon.item
-              move.pocketTrick(move.side > 0 ? a : b, move.side > 0 ? b : a)
-            }
+    let changed = text != caption
+    if mode != 3 {
+      announcement = MoveAnnouncement()
+    } else if duel.active {
+      let cue = duel.cue
+      let event = announcement.sample(cue)
+      if changed, text.hasSuffix("!"), text.contains(" sent out ") { foeThrow = 0 }
+      // Keep caption-only events such as delayed hits and tutorial moves.
+      let fallback = changed && text.hasSuffix("!") && cue.move == 0
+        ? BattleBeat.announcement(text, side: duel.attacker) : nil
+      if take == nil, pending == nil,
+        var move = event.map({ BattleBeat.announcement($0, side: cue.side) }) ?? fallback,
+        beat?.move != move.move || beat?.side != move.side || beat?.planned != true
+      {
+        // The core sets MOVE_RESULT_MISSED before the used-move line.
+        // Read it once here, never during a later move's script.
+        var frame = BattleFrame()
+        if battleRead(&frame) {
+          move.missed = frame.resultFlags & 1 != 0
+          if move.move == .trick {
+            let a = frame.battlers.0.mon.item
+            let b = frame.battlers.1.mon.item
+            move.pocketTrick(move.side > 0 ? a : b, move.side > 0 ? b : a)
           }
-          move.scriptMove = duel.damagingMove
-          move.channelCurse(move.side > 0 ? ally.species : foe.species)
-          let plan = move.status || duel.lesson != nil ? nil : StrikeClock(move.move)
-          if let plan, StrikeClock.preface[move.move] != nil {
-            beat = nil
-            pending = (move, plan)
-          } else {
-            beat = move
-            pending = nil
-          }
-          clock = plan
-          landed = nil
         }
-      } else {
-        beat = BattleBeat.announcement(text)
+        move.scriptMove = duel.damagingMove
+        move.channelCurse(move.side > 0 ? ally.species : foe.species)
+        let plan = move.status || duel.lesson != nil ? nil : StrikeClock(move.move)
+        if let plan, StrikeClock.preface[move.move] != nil {
+          beat = nil
+          pending = (move, plan)
+        } else {
+          beat = move
+          pending = nil
+        }
+        clock = plan
+        landed = nil
+      }
+    } else {
+      // The starter rescue bypasses Duel. Its controller still supplies a
+      // move ID and attacker, but impact follows the observed HP change.
+      var frame = BattleFrame()
+      let rescue = battleRead(&frame) && frame.rescue ? frame : nil
+      if let move = announcement.rescue(rescue, changedCaption: changed ? text : nil) {
+        beat = move
       }
     }
     #if DEBUG
@@ -544,9 +556,7 @@ final class Encounter {
     guard cue.move > 0, cue.side != 0 else { return }
     let again = cue.swinging && landed.map { $0.move == cue.move && $0.side == cue.side } == true
     guard beat == nil, take == nil, recovery == nil || again, cue.saying || again else { return }
-    let options = cue.side > 0 ? duel.attacks.0 : duel.attacks.1
-    guard let name = options.first(where: { $0.id == cue.move })?.name ?? Duel.calledMove(cue.move),
-      let move = BattleBeat.Move.printed(name[...]),
+    guard let move = BattleBeat.Move.cartridge(cue.move),
       StrikeClock.lengths[move] != nil
     else { return }
     guard duel.damagingMove == cue.move else { return }
@@ -562,7 +572,7 @@ final class Encounter {
       return
     }
     guard due <= BattleBeat.patience else { return }
-    guard var next = BattleBeat.announcement(" used " + name + "!", side: cue.side) else { return }
+    var next = BattleBeat.announcement(move, side: cue.side)
     if again, let landed { next.precedingHits = landed.hits }
     next.scriptMove = cue.move
     next.channelCurse(cue.side > 0 ? ally.species : foe.species)
@@ -884,5 +894,20 @@ final class Encounter {
     shot?.run(&result, ally: allySlot, foe: foeSlot)
     finish?.stage(&result, ally: allySlot)
     return result
+  }
+}
+
+extension MoveAnnouncement {
+  mutating func rescue(_ frame: BattleFrame?, changedCaption: String?) -> BattleBeat? {
+    // A missing ID can still have a readable caption. A repeated valid
+    // controller sample, on the other hand, must never restart the beat.
+    guard let frame, frame.move != 0 else {
+      return changedCaption.flatMap { BattleBeat.announcement($0) }
+    }
+    let cue = StrikeCue(frame)
+    guard let move = sample(cue) else { return nil }
+    var beat = BattleBeat(move: move, side: cue.side)
+    beat.missed = frame.resultFlags & 1 != 0
+    return beat
   }
 }
