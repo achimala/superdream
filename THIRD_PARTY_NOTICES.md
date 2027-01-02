@@ -17,7 +17,7 @@ Read the [full upstream credits and data notes](DEPENDENCY_NOTICES.md) and [sour
 
 Builds that select the personal model importer include the Draco Authors' glTF decoder. The complete upstream license text accompanies these builds as `notices/draco-Apache-2.0.txt`. The license file also contains notices for upstream documentation assets that the app does not use.
 
-Run `python3 -B ios/Tools/draco.py iphoneos` for the device archive or substitute `iphonesimulator` or `macosx`. Setup selects the matching iOS archive automatically. The script verifies the [1.5.9 source archive](https://codeload.github.com/google/draco/tar.gz/refs/tags/1.5.9) against SHA-256 `5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148`. It enables the glTF profile and locally limits attribute counts and widths in a temporary copy of `compression/attributes/attributes_decoder.cc`. Link `.local/<sdk>/libdracodec.a` with the system C++ runtime. The archive includes the app's own C bridge.
+Run `python3 -B ios/Tools/draco.py iphoneos` for the device archive or substitute `iphonesimulator`, `maccatalyst` or `macosx`. Setup selects the matching archive automatically. The script verifies the [1.5.9 source archive](https://codeload.github.com/google/draco/tar.gz/refs/tags/1.5.9) against SHA-256 `5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148`. It enables the glTF profile and locally limits attribute counts and widths in a temporary copy of `compression/attributes/attributes_decoder.cc`. Link `.local/<sdk>/libdracodec.a` with the system C++ runtime. The archive includes the app's own C bridge.
 
 ## Tools outside the app
 

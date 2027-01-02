@@ -396,7 +396,7 @@ private final class FlightStage: @unchecked Sendable {
     e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 10 * 24 * 6)
     e.endEncoding()
     cb.present(drawable)
-    #if targetEnvironment(macCatalyst)
+    #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
       MacScreen.submitted(drawable, on: cb)
     #endif
     cb.commit()
@@ -465,7 +465,7 @@ private final class FlightStage: @unchecked Sendable {
     let pixels = CGSize(width: round(size.width * scale), height: round(size.height * scale))
     if surface.drawableSize != pixels { surface.drawableSize = pixels }
     if stage.draw(surface, page, model.flightFrame) { isHidden = false }
-    #if targetEnvironment(macCatalyst)
+    #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
       if MacTuning.interactive {
         let tick = model.flightFrame
         MacTuning.secondary = { [weak self] in

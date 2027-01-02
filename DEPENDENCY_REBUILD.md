@@ -1,6 +1,6 @@
 # Rebuild superdream and its emulator
 
-The [setup guide](README.md) covers iPhone and simulator builds. Keep the
+The [setup guide](README.md) covers iPhone, simulator and Mac Catalyst builds. Keep the
 [dependency notices](DEPENDENCY_NOTICES.md) and the license texts in
 `notices/` with this guide.
 
@@ -44,7 +44,8 @@ CMAKE_GENERATOR='Unix Makefiles' bash ios/Tools/core.sh iphoneos
 open ios/superdream.xcodeproj
 ```
 
-For a simulator use `iphonesimulator` and `./setup simulator`. The
+For a simulator use `iphonesimulator` and `./setup simulator`. For Mac Catalyst use
+`maccatalyst` and `./setup mac`. The
 core build script uses CMake to produce one arm64
 `libmgba.a` per SDK with its generated headers and compiler definitions.
 Keep those files together. The linker uses the library for the chosen SDK.

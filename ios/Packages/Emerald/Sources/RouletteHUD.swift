@@ -456,7 +456,7 @@ final class RouletteHUD: UIView {
         useFallback()
         return
       }
-      #if targetEnvironment(macCatalyst)
+      #if targetEnvironment(macCatalyst) && !EMERALD_PACKAGE
         if MacTuning.interactive {
           MacTuning.secondary = { [weak self, weak scene] in
             guard let self, !self.isHidden, let scene, self.scene === scene,

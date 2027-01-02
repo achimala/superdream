@@ -62,10 +62,11 @@ SHARED = [
     for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
 ]
 FLAGS = {
-    "HEADER_SEARCH_PATHS": "$(SRCROOT)/Platform/Core $(SRCROOT)/../.local/mgba-0.10.5/include $(SRCROOT)/../.local/$(PLATFORM_NAME)/include",
-    "OTHER_CFLAGS": "@$(SRCROOT)/../.local/$(PLATFORM_NAME)/defines.rsp",
+    "HEADER_SEARCH_PATHS": "$(SRCROOT)/Platform/Core $(SRCROOT)/../.local/mgba-0.10.5/include $(SRCROOT)/../.local/$(CONSOLE_PLATFORM)/include",
+    "OTHER_CFLAGS": "@$(SRCROOT)/../.local/$(CONSOLE_PLATFORM)/defines.rsp",
 }
-DEFAULTS = dict(ARCHS='arm64', SWIFT_VERSION='5.0', USE_HEADERMAP=False, SWIFT_OPTIMIZATION_LEVEL='-O',
+DEFAULTS = dict(CONSOLE_PLATFORM='$(PLATFORM_NAME)',
+                ARCHS='arm64', SWIFT_VERSION='5.0', USE_HEADERMAP=False, SWIFT_OPTIMIZATION_LEVEL='-O',
                 GCC_OPTIMIZATION_LEVEL='3', ENABLE_USER_SCRIPT_SANDBOXING=False,
                 SWIFT_INCLUDE_PATHS='$(SRCROOT)/Platform/Core')
 
@@ -409,13 +410,25 @@ def branding(independent=False, name=None, icon=None, bundle_id=None):
     return Branding(name, renderer, icon, bundle_id)
 
 
-def spec(classic=False, packages=None, brand=None):
+def spec(classic=False, packages=None, brand=None, catalyst=False):
     brand = brand or branding()
     targets, schemes = {}, {}
     games = select(classic, packages)
     def add(name, files, deps=(), app=False, **settings):
         if name in targets:
             raise ValueError(f'module name collision {name}')
+        if catalyst:
+            settings.update(SUPPORTS_MACCATALYST=True, SUPPORTED_PLATFORMS="iphoneos iphonesimulator macosx")
+            settings["CONSOLE_PLATFORM[sdk=macosx*]"] = "maccatalyst"
+            if app:
+                settings["TARGETED_DEVICE_FAMILY"] = "1,2"
+                settings.update({
+                    "CODE_SIGN_IDENTITY[sdk=macosx*]": "-",
+                    "CODE_SIGN_STYLE[sdk=macosx*]": "Manual",
+                    "ENABLE_APP_SANDBOX[sdk=macosx*]": True,
+                    "ENABLE_USER_SELECTED_FILES[sdk=macosx*]": "readwrite",
+                    "ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*]": True,
+                })
         targets[name] = dict(type='application' if app else 'library.static', platform='iOS',
                              sources=files, dependencies=[dict(target=d) for d in deps],
                              settings=dict(base={**DEFAULTS, **settings}))
@@ -474,13 +487,13 @@ def spec(classic=False, packages=None, brand=None):
             inputs = ['Console/Main.swift',REGISTRY if selected else 'Console/Empty.swift']
             settings.update(
                 HEADER_SEARCH_PATHS="$(SRCROOT)/Platform/Core",
-                OTHER_LDFLAGS="$(SRCROOT)/../.local/$(PLATFORM_NAME)/libmgba.a -framework CoreFoundation -lz -lcompression",
+                OTHER_LDFLAGS="$(SRCROOT)/../.local/$(CONSOLE_PLATFORM)/libmgba.a -framework CoreFoundation -lz -lcompression",
             )
         if imports_models(selected):
             deps = [*deps, "ModelImport"]
             settings = with_model_reader(settings)
             settings["OTHER_LDFLAGS"] = settings.get("OTHER_LDFLAGS", "") + (
-                " $(SRCROOT)/../.local/$(PLATFORM_NAME)/libdracodec.a -lc++"
+                " $(SRCROOT)/../.local/$(CONSOLE_PLATFORM)/libdracodec.a -lc++"
             )
         add(
             name,
@@ -532,18 +545,30 @@ def spec(classic=False, packages=None, brand=None):
 def product(app):
     if app.stem not in {APP, CLASSIC} and app.stem not in {p.name+'Demo' for p in select() if p.demo}:
         raise ValueError('unknown product')
-    expected = {app.stem, 'Info.plist', 'PkgInfo', 'embedded.mobileprovision',
-                '_CodeSignature', '_CodeSignature/CodeResources'}
-    expected.update({'default.metallib', 'Assets.car', 'AppIcon60x60@2x.png', 'AppIcon76x76@2x~ipad.png'})
+    if (app / "Contents").is_dir():
+        resources = app / "Contents/Resources"
+        executable = app / "Contents/MacOS" / app.stem
+        expected = {"Contents", "Contents/Info.plist", "Contents/PkgInfo",
+                    "Contents/MacOS", "Contents/MacOS/" + app.stem, "Contents/Resources",
+                    "Contents/_CodeSignature", "Contents/_CodeSignature/CodeResources"}
+        icons = {"AppIcon.icns"}
+    else:
+        resources = app
+        executable = app / app.stem
+        expected = {app.stem, 'Info.plist', 'PkgInfo', 'embedded.mobileprovision',
+                    '_CodeSignature', '_CodeSignature/CodeResources'}
+        icons = {"AppIcon60x60@2x.png", "AppIcon76x76@2x~ipad.png"}
+    files = {"default.metallib", "Assets.car"} | icons
     if app.stem in {APP, CLASSIC}:
-        expected.add("Hardware")
-        expected.update("Hardware/" + n for n in hardware(app.resolve() / "Hardware"))
-    if not (app/'default.metallib').is_file():
+        files.add("Hardware")
+        files.update("Hardware/" + n for n in hardware(resources.resolve() / "Hardware"))
+    expected.update(str((resources / name).relative_to(app)) for name in files)
+    if not (resources/'default.metallib').is_file():
         raise ValueError('missing compiled shader code')
     for item in app.rglob('*'):
         if item.is_symlink() or str(item.relative_to(app)) not in expected:
             raise ValueError(f'unexpected application payload {item}')
-    binary = (app/app.stem).read_bytes()
+    binary = executable.read_bytes()
     if b'gameCurrentCore' in binary:
         raise ValueError('legacy reader bridge in product')
     if b'FieldStage' in binary or b'StageChoices' in binary:
@@ -555,6 +580,9 @@ def stamp(output):
     # then advance even for repeated Run actions in the same minute.
     base = IOS / "Generated/Display.plist"
     display = plistlib.loads(base.read_bytes())
+    # A second Mac window would share the process-wide emulator and save slot.
+    if os.environ.get("EFFECTIVE_PLATFORM_NAME") == "-maccatalyst":
+        display["UIApplicationSceneManifest"]["UIApplicationSupportsMultipleScenes"] = False
     counter = IOS.parent / ".local/app-build"
     counter.parent.mkdir(exist_ok=True)
     with counter.open("a+") as stream:
@@ -645,6 +673,7 @@ def main():
     choice = ap.add_mutually_exclusive_group()
     choice.add_argument('--classic',action='store_true')
     choice.add_argument('--packages',nargs='+')
+    ap.add_argument("--catalyst", action="store_true", help="enable Apple silicon Mac Catalyst builds")
     ap.add_argument('--catalog',type=Path,help='pinned base downloads for the selected build')
     ap.add_argument('--export',type=Path)
     ap.add_argument('--product',type=Path)
@@ -700,7 +729,7 @@ def main():
             path.write_text(registry(games, args.catalog))
     with tempfile.TemporaryDirectory() as temp:
         config = Path(temp) / (APP + ".json")
-        config.write_text(json.dumps(spec(args.classic, args.packages, brand)))
+        config.write_text(json.dumps(spec(args.classic, args.packages, brand, args.catalyst)))
         subprocess.run(['xcodegen','generate','-n','-s',config,'-p',IOS,'-r',IOS],check=True)
 
 
