@@ -197,6 +197,11 @@ final class EmeraldPanels {
   private let panels = registry.map { $0.model() }
   private var owner: (any CartridgePanel)?
   var visible: Bool { owner != nil }
+  var automaticSaveDelay: Bool {
+    guard let page = (owner as? SavePrompt)?.page, page.choice < 0 else { return false }
+    // Success dismisses itself after the sound and countdown. Never mask a failure.
+    return page.mode == SavePromptSaved || (!page.waiting && page.mode != SavePromptError)
+  }
   var replacesBattleHUD: Bool {
     owner is LearnMove || owner is Evolution || owner is DexEntry || owner is BerryCase
   }

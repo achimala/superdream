@@ -197,10 +197,22 @@ final class TouchTag: UIControl {
 
 /// Menu, registered item, library and the original picture.
 final class TouchMark: UIControl {
-  enum Glyph { case menu, cartridge, word(String), pixels(CGImage) }
+  enum Glyph { case menu, cartridge, forward, word(String), pixels(CGImage) }
   var glyph: Glyph { didSet { setNeedsDisplay() } }
   var changed: ((Bool) -> Void)?
   private var down = false { didSet { if oldValue != down { setNeedsDisplay() } } }
+
+  static func speedButton() -> TouchMark {
+    let key = TouchMark(.forward, id: "Fast forward", label: "Fast forward", quiet: true)
+    key.bounds.size.width = 36  // 44 points including the touch margins.
+    return key
+  }
+
+  func showSpeed(_ fast: Bool) {
+    isSelected = fast
+    accessibilityValue = fast ? "2×" : "1×"
+    glyph = fast ? .word("2×") : .forward
+  }
 
   private let quiet: Bool
   init(_ glyph: Glyph, id: String, label: String, quiet: Bool = false) {
@@ -246,7 +258,8 @@ final class TouchMark: UIControl {
     guard let c = UIGraphicsGetCurrentContext() else { return }
     let solid: CGFloat = UIAccessibility.isDarkerSystemColorsEnabled ? 0.96 : quiet ? 0.42 : 0.66
     c.addPath(TouchInk.dab(bounds.insetBy(dx: 1, dy: 1)))
-    c.setFillColor((down ? TouchInk.crimson : TouchInk.ink.withAlphaComponent(solid)).cgColor)
+    let face = isSelected ? TouchInk.saffron : TouchInk.ink.withAlphaComponent(solid)
+    c.setFillColor((down ? TouchInk.crimson : face).cgColor)
     c.fillPath()
     let mid = CGPoint(x: bounds.midX, y: bounds.midY)
     c.setFillColor(TouchInk.chalk.cgColor)
@@ -282,9 +295,13 @@ final class TouchMark: UIControl {
       c.addPath(shell)
       c.fillPath(using: .evenOdd)
       c.restoreGState()
+    case .forward:
+      UIImage(systemName: "forward.fill")?.withTintColor(TouchInk.chalk)
+        .draw(in: CGRect(x: mid.x - 10, y: mid.y - 7, width: 20, height: 14))
     case .word(let text):
       let line = NSAttributedString(
-        string: text, attributes: [.font: TouchInk.lettering(14), .foregroundColor: TouchInk.chalk])
+        string: text, attributes: [.font: TouchInk.lettering(14),
+          .foregroundColor: isSelected && !down ? TouchInk.ink : TouchInk.chalk])
       let size = line.size()
       line.draw(at: CGPoint(x: mid.x - size.width / 2 - 1, y: mid.y - size.height / 2))
     case .pixels(let image):

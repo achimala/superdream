@@ -28,6 +28,11 @@ import Foundation
         for key: Int32 in [1, 1, 1, 1, 0, 0, 0, 0] { session.step(key) }
       case "change":
         for key: Int32 in [2, 2, 2, 2, 0, 0, 0, 0] { session.step(key) }
+      case "fast":
+        // One second of sound at double speed.
+        session.fastForward = true
+        for _ in 0..<120 { session.step(0) }
+        session.fastForward = false
       case "save": try session.save()
       case "marked":
         try session.save()

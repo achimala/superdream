@@ -1099,7 +1099,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "1da9bddd29c8900afe86bdc537185a6a4b6e0c1cd904590487f6cc4443d0e358",
+      "sha256": "2103770de6092500d5ed0e613dbf383fb4d672471c65beba2c5caf443a270fa6",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -1299,7 +1299,7 @@
     },
     "ios/Packages/Emerald/Sources/App.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "149e466752dd19e4682ba22a02ab6739b7f0b2f4fe30278e96e0ebb4cbe06c0d",
+      "sha256": "bda4ce3b88f2f2bff816a7c009e7db35b5b2d8cdb6570d6f18d6777d73f83544",
       "source": "ios/Packages/Emerald/Sources/App.swift"
     },
     "ios/Packages/Emerald/Sources/Apprentice.h": {
@@ -1384,7 +1384,7 @@
     },
     "ios/Packages/Emerald/Sources/AudioSync.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b2adcd36f3fce4dd837339c7f7242edee5ecb09076afd3b61d853f75c577010b",
+      "sha256": "48120c0308f891c22e09b50298b4ca71e911ece6a03da37555d0a34cda1199c1",
       "source": "ios/Packages/Emerald/Sources/AudioSync.swift"
     },
     "ios/Packages/Emerald/Sources/Awakening.swift": {
@@ -1914,7 +1914,7 @@
     },
     "ios/Packages/Emerald/Sources/Controls.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2bb94ab3236b99edc5ecb5fd3ba7df9d440cb3ca79890543155e498103d1e311",
+      "sha256": "ea2208c34a574f1e49d0b69af155d6447ed3594474c30e612be4779ec969fcf2",
       "source": "ios/Packages/Emerald/Sources/Controls.swift"
     },
     "ios/Packages/Emerald/Sources/CrawdauntRig.swift": {
@@ -2214,7 +2214,7 @@
     },
     "ios/Packages/Emerald/Sources/EmeraldPanels.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "06a9d277ab5ed5cab01b417569521d06845977a499153b86101b05b6e5b33a66",
+      "sha256": "050793c1d88aaaa88b8aa782b50f920315b8aa13c9c4c6a475c19386cf1cb5f5",
       "source": "ios/Packages/Emerald/Sources/EmeraldPanels.swift"
     },
     "ios/Packages/Emerald/Sources/EmeraldProfile.swift": {
@@ -2224,7 +2224,7 @@
     },
     "ios/Packages/Emerald/Sources/Encounter.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "883ec2541336a056c139263ce4b5044334b506e83d3f92199609e6393726f936",
+      "sha256": "259b0ee063287732bad674b35e2af3e1a5596611a5cfccbffefd2bd90d11fe84",
       "source": "ios/Packages/Emerald/Sources/Encounter.swift"
     },
     "ios/Packages/Emerald/Sources/EncounterHUD.swift": {
@@ -4514,7 +4514,7 @@
     },
     "ios/Packages/Emerald/Sources/Session.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ce6ba6b0634387e02179536ef9c6569f1aca2711f83c0eca72c518250981bc44",
+      "sha256": "37375582fff84ed2e67c4a9b46290eaf8ee788b5f058288b934245bab429af26",
       "source": "ios/Packages/Emerald/Sources/Session.swift"
     },
     "ios/Packages/Emerald/Sources/SeviperRig.swift": {
@@ -4864,17 +4864,17 @@
     },
     "ios/Packages/Emerald/Sources/TouchControls.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "65549d0ccbe364bfa30916167f7017d93785dd7810233963b0bdfbe12d8aa966",
+      "sha256": "70b6b94aee1c5322f19c1e35b9433dd1768eac360c4d1f93b8240677c898a8ad",
       "source": "ios/Packages/Emerald/Sources/TouchControls.swift"
     },
     "ios/Packages/Emerald/Sources/TouchInk.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "09aa45a70cd8658e31b5a8ea39095007bd7326182671ff01e5fa24281b4868ba",
+      "sha256": "aecee6467cc2d92f13fee4179a5e589a04190dbd62cce267b56bd0c9e78eed2c",
       "source": "ios/Packages/Emerald/Sources/TouchInk.swift"
     },
     "ios/Packages/Emerald/Sources/TouchLayout.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b90197af5e81549c62da316e32afbf15c85b19c3d44c20a6ee43553fdbb0d64a",
+      "sha256": "f6d02dbd02ff6924b222e85a0491d5ead267eb886f2076ae29f2104995111817",
       "source": "ios/Packages/Emerald/Sources/TouchLayout.swift"
     },
     "ios/Packages/Emerald/Sources/TouchPilot.swift": {
@@ -5319,12 +5319,12 @@
     },
     "ios/Platform/Core/GameCore.h": {
       "license": "MIT",
-      "sha256": "b9379a1c090eea2ccbb0625fa69b11b2f8c5ddf284337b48b907aa695a3952d6",
+      "sha256": "ef80234412e35ee8903124a164448ab9e7030f8d1f315eb397acd9cf298b560a",
       "source": "ios/Platform/Core/GameCore.h"
     },
     "ios/Platform/Core/GameDriver.h": {
       "license": "MIT",
-      "sha256": "e942eb55eecadcd3fb077712c24a8457be120833e32b0193457fcf53aeea9363",
+      "sha256": "76b334107a9983284dcf6578c3d281e765dd2faa56e1db82ccef70e52d3a83cf",
       "source": "ios/Platform/Core/GameDriver.h"
     },
     "ios/Platform/Core/GameRead.h": {
@@ -5336,6 +5336,11 @@
       "license": "MIT",
       "sha256": "5cb2319d6654a6cf6f524c1b4fd7e989e078c306aa02f627fc5efd08b0936b33",
       "source": "ios/Platform/Core/GameReadImpl.h"
+    },
+    "ios/Platform/Core/SoundHold.h": {
+      "license": "MIT",
+      "sha256": "a739f4796ed600dcd46c9dc8acb565b44cc5b605e5a718f423acb2e4e24a3cb5",
+      "source": "ios/Platform/Core/SoundHold.h"
     },
     "ios/Platform/Core/module.modulemap": {
       "license": "MIT",
@@ -5359,7 +5364,7 @@
     },
     "ios/Platform/Engine/Session.swift": {
       "license": "MIT",
-      "sha256": "e8619cfa312f82c5e3b887217b078f4a98b4fe6d87cb1a508f6b00d25de61d43",
+      "sha256": "c6490b918114326255a7734addfb8d2f1f04a80847e6c97686504ad9706465a7",
       "source": "ios/Platform/Engine/Session.swift"
     },
     "ios/Platform/Engine/World.swift": {
@@ -5369,7 +5374,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "ce1fe0dd6d152e01e206a5bcd5f97584956cf9ca72ea54c0466f61b81f752755",
+      "sha256": "4124b175210845387aa46a21306dc9f77557884b2362e7d97f5618b8cc84c1e3",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {
@@ -5469,7 +5474,7 @@
     },
     "ios/Tests/SessionProbe.swift": {
       "license": "MIT",
-      "sha256": "281e3b1e3eedd1eba06a38187e3e8ef8fecfe069ecdeb7c0e5c973858cc3ddb8",
+      "sha256": "578f73ef46c12da35888dca2d502f4bd795abf9a7d82fa9b2bc328774d8f4e56",
       "source": "ios/Tests/SessionProbe.swift"
     },
     "ios/Tests/test_autosaves.py": {
@@ -5491,6 +5496,11 @@
       "license": "MIT",
       "sha256": "f660ac9792fd7541423b06eaaa449caa79975a0ddf6daf007c54a1aa284fd189",
       "source": "ios/Tests/test_move_cues.py"
+    },
+    "ios/Tests/test_pacing.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "fc0061e78123c1c952c0b391fe47f5dd68dfdde8f0b9b524325cb4bb339534eb",
+      "source": "ios/Tests/test_pacing.py"
     },
     "ios/Tests/test_pack_download.py": {
       "license": "MIT",
@@ -5519,7 +5529,7 @@
     },
     "ios/Tests/test_session.py": {
       "license": "MIT",
-      "sha256": "a29a9fd4a290e2f280227fd478fa738508bca1dd91e06c7123f801bf08ef4be5",
+      "sha256": "81de3aaa26c6a779eccb4e04f5065e0d542447641f791563f79db1388b7aeba1",
       "source": "ios/Tests/test_session.py"
     },
     "ios/Tests/test_surface_costume.py": {

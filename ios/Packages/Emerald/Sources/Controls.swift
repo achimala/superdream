@@ -53,6 +53,7 @@ final class Controls: UIView {
 
   /// The moulded lower half that stands in for the drawn keys while the original picture is upright.
   let shell = DeckShell(), cross = DeckCross()
+  let speed = TouchMark.speedButton()
   private(set) var plan: DeckPlan?
   private var moulded: Bool { plan != nil }
   private var keys = [String: ControlKey]()
@@ -117,6 +118,7 @@ final class Controls: UIView {
       addSubview(key)
     }
     addSubview(cross)
+    addSubview(speed)
     keys["Library"]?.accessibilityLabel = "Game library"
     let center = NotificationCenter.default
     center.addObserver(
@@ -135,6 +137,7 @@ final class Controls: UIView {
     let live = order.compactMap { keys[$0] }.filter { !$0.isHidden }
     if let key = live.filter({ $0.frame.contains(point) })
       .min(by: { $0.distance(point) < $1.distance(point) }) { return key }
+    if let hit = speed.hitTest(convert(point, to: speed), with: event) { return hit }
     if !cross.isHidden, cross.holds(point) { return cross }
     if !stick.isHidden, stick.point(inside: convert(point, to: stick), with: event) { return stick }
     // A and B forgive a thumb that lands just outside them.
@@ -321,6 +324,7 @@ final class Controls: UIView {
   ) {
     plan = next
     shell.isHidden = next == nil
+    defer { placeSpeedKey(safe) }
     if let next { return mould(next, enhanced) }
     for key in keys.values { key.sink(nil, .zero) }
     mode = layout.mode
@@ -392,6 +396,32 @@ final class Controls: UIView {
       emblem.isHidden = true
     }
   }
+  // Keep the printed 3D key and every other touch target intact on each shell.
+  private func placeSpeedKey(_ safe: UIEdgeInsets) {
+    speed.isHidden = true
+    guard let flip = keys["GBA"], !flip.isHidden, let a = keys["A"] else { return }
+    let area = bounds.inset(by: safe)
+    let lcd = plan?.picture ?? .zero
+    let blocked = keys.values.filter { !$0.isHidden }.map(\.frame)
+      + [lcd, cross.isHidden ? stick.frame : cross.frame]
+    let x = flip.center.x, y = flip.center.y
+    let below = max(flip.frame.maxY + 25, area.minY + 22)
+    let candidates = [
+      CGPoint(x: x, y: below), CGPoint(x: flip.frame.minX - 25, y: y),
+      CGPoint(x: max(lcd.maxX + 23, x - 48), y: below),
+      CGPoint(x: area.maxX - 23, y: a.frame.maxY + 25),
+      CGPoint(x: bounds.midX, y: below), CGPoint(x: bounds.midX, y: area.midY),
+    ]
+    for p in candidates {
+      let hit = CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)
+      if area.contains(hit), !blocked.contains(where: { $0.intersects(hit) }) {
+        speed.center = p
+        speed.isHidden = false
+        break
+      }
+    }
+  }
+
   /// The keys keep their touch and their haptics. What is seen of them is part of the hardware's photograph.
   private func mould(_ plan: DeckPlan, _ enhanced: Bool) {
     mode = .portrait

@@ -9,6 +9,7 @@ static struct mCore *core;
 #include <mgba/core/blip_buf.h>
 #include <stdatomic.h>
 #include "GameReadImpl.h"
+#include "SoundHold.h"
 
 // Single producer on the emulation thread, single consumer in AVAudioEngine.
 // Indices wrap as unsigned counters. Reset only with the engine stopped.
@@ -97,6 +98,25 @@ bool gameRecognizes(const char *path){
 _Static_assert(sizeof(color_t)==4,"expected RGBA8");
 static void quiet(struct mLogger*l,int c,enum mLogLevel v,const char*f,va_list args){}
 static struct mLogger logger={quiet,0};
+// Keep the output queue at 48 kHz across manual and automatic rate changes.
+// One frame in `playback` sounds and the others are silent, which keeps the
+// music at its own tempo and pitch. A game with another sound driver plays
+// every frame, resampled to fit, so its sound speeds up and rises in pitch.
+static int playback = 1, turn;
+static bool steady;
+static void setSampleRate(double rate) {
+    for(int i=0;i<2;i++)
+        blip_set_rates(core->getAudioChannel(core,i),core->frequency(core),rate);
+}
+void gameSetPlaybackRate(int speed) {
+    if(!core || speed < 1 || speed > 6)return;
+    playback = speed;
+    turn = 0;
+    setSampleRate(48000);
+}
+void gameSetFastForward(bool enabled) {
+    gameSetPlaybackRate(enabled ? 2 : 1);
+}
 int gameBoot(const char *rom,const char *save){
     mLogSetDefaultLogger(&logger);
     gameClose();
@@ -113,7 +133,7 @@ int gameBoot(const char *rom,const char *save){
     core->reset(core);
     gameClearAudio();
     core->setAudioBufferSize(core,4096);
-    for(int i=0;i<2;i++)blip_set_rates(core->getAudioChannel(core,i),core->frequency(core),48000);
+    gameSetFastForward(false);
     // GB selects its model during reset, which can turn off the SGB border.
     core->desiredVideoDimensions(core,&width,&height);
     core->setVideoBuffer(core,video,width);
@@ -127,7 +147,17 @@ bool gameRestore(const void *data,size_t length){
 bool gameSave(void *data){return core->saveState(core,data);}
 void gameStep(int buttons) {
   core->setKeys(core, buttons & (width == 240 ? 1023 : 255));
+  SoundHold hold;
+  bool held = false;
+  if (playback > 1) {
+    // Decide for the whole group, so that it always fills one frame of sound.
+    if (!turn) steady = soundDriver() != 0;
+    else if (steady) held = soundHoldBegin(&hold);
+    setSampleRate(steady && (held || !turn) ? 48000 : 48000.0 / playback);
+    turn = (turn + 1) % playback;
+  }
   core->runFrame(core);
+  if (held) soundHoldEnd(&hold);
   collectAudio();
 }
 const uint32_t *gameVideo(void){return video;}

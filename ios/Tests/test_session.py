@@ -49,6 +49,45 @@ def advance_cartridge():
     return bytes(rom)
 
 
+def sound_cartridge():
+    """Count frames in battery RAM, and the frames in which the sound driver may run.
+
+    Real games do the same through Nintendo's driver, which leaves its state
+    alone unless the first word holds its mark.
+    """
+    code = (
+        0xE3A04403,  # mov r4, #0x03000000
+        0xE59F5050,  # ldr r5, mark
+        0xE5845100,  # str r5, [r4, #0x100]
+        0xE2846C01,  # add r6, r4, #0x100
+        0xE2847C7F,  # add r7, r4, #0x7f00
+        0xE58760F0,  # str r6, [r7, #0xf0]      The driver's state is at 0x03000100.
+        0xE3A08000,  # mov r8, #0               Frames.
+        0xE3A09000,  # mov r9, #0               Frames with sound.
+        0xE3A0A301,  # mov r10, #0x04000000
+        0xE3A0B40E,  # mov r11, #0x0e000000     Battery RAM.
+        0xE1DA00B6,  # ldrh r0, [r10, #6]
+        0xE35000A0,  # cmp r0, #160
+        0x1AFFFFFC,  # bne -2                   Wait for the vertical blank.
+        0xE2888001,  # add r8, r8, #1
+        0xE5960000,  # ldr r0, [r6]
+        0xE1500005,  # cmp r0, r5
+        0x02899001,  # addeq r9, r9, #1
+        0xE5CB8000,  # strb r8, [r11]
+        0xE5CB9001,  # strb r9, [r11, #1]
+        0xE1DA00B6,  # ldrh r0, [r10, #6]
+        0xE35000A0,  # cmp r0, #160
+        0x0AFFFFFC,  # beq -2
+        0xEAFFFFF2,  # b wait
+        0x68736D53,  # mark
+    )
+    rom = bytearray(advance_cartridge())
+    rom[0xAC:0xB0] = b"TEST"
+    rom[0xC0 : 0xC0 + 4 * len(code)] = b"".join(word.to_bytes(4, "little") for word in code)
+    rom += b"SRAM_V113\0\0\0"  # Battery RAM the core can recognize.
+    return bytes(rom)
+
+
 def simulator():
     listing = subprocess.check_output(
         ["xcrun", "simctl", "list", "devices", "available", "--json"]
@@ -170,6 +209,17 @@ class Session(unittest.TestCase):
                 made = self.file("-v1.state").stat().st_mtime
                 os.utime(save, (made - 60, made - 60))
                 self.assertIn("older than your in-game save", self.play("close"))
+
+    def test_fast_forward_keeps_the_pace_of_the_music(self):
+        self.rom = self.storage / "Sound.gba"
+        self.rom.write_bytes(sound_cartridge())
+        self.play("10", "close")
+        before = self.file(".sav").read_bytes()[:2]
+        self.play("fast", "close")
+        after = self.file(".sav").read_bytes()[:2]
+        frames, sounded = ((b - a) % 256 for a, b in zip(before, after))
+        self.assertEqual(frames, 120)
+        self.assertEqual(sounded, 60)
 
     def test_marked_package_resume_detects_same_second_save(self):
         self.play("60", "press", "60", "marked", "crash")
