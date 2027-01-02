@@ -260,7 +260,11 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     } else if rear {
       detail.text = "Slide the cartridge up to remove it."
     } else {
-      detail.text = nil
+      #if CONSOLE_MODULE
+        detail.text = current == item?.slot ? console?.activePlayer?.name : "Choose a player or start a new game"
+      #else
+        detail.text = nil
+      #endif
     }
     flip.accessibilityLabel = rear ? "Show screen" : "Turn over"
     flip.isHidden = empty || browsing
@@ -775,6 +779,17 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
 
   private func play() {
     guard transit == .browsing, let item else { return }
+    #if CONSOLE_MODULE
+      pickPlayer(for: item, active: current == item.slot ? console?.activePlayer : nil) {
+        [weak self] selected in self?.launchPlayer(selected)
+      }
+    #else
+      launchPlayer(item)
+    #endif
+  }
+
+  private func launchPlayer(_ item: Cartridge) {
+    guard transit == .browsing else { return }
     transit = .waiting
     elapsed = 0
     guard choose?(item) == true else {
@@ -806,6 +821,12 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
       if games.indices.contains(i), games[i].recognized, !games[i].study, !games[i].rescuePreview {
         let item = games[i]
         let menu = UIAlertController(title: item.title, message: nil, preferredStyle: .actionSheet)
+        if !rear {
+          menu.addAction(
+            UIAlertAction(title: "Switch Player / New Game", style: .default) { [weak self] _ in
+              self?.play()
+            })
+        }
         menu.addAction(
           UIAlertAction(title: "Enhancements", style: .default) { [weak self] _ in
             self?.manage(item)

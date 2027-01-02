@@ -42,7 +42,7 @@ public enum GrovePackage: GamePackage {
       guard let item = try library.entries().first(where: { $0.id == game.digest }) else {
         throw CocoaError(.fileNoSuchFile)
       }
-      let session = try library.open(item, classic: true)
+      let session = try library.open(item, classic: true, saveDirectory: game.saveDirectory())
       scene.flower = appearance
       scene.cartridge = { keys in
         session.step(keys)

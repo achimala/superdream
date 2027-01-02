@@ -532,14 +532,269 @@ private final class Folder {
   }
 }
 
+// A nil ID always means the original, pre-profile save. Names are display text only.
+struct SavePlayer: Identifiable, Equatable, Sendable {
+  let id: UUID?
+  let name: String
+}
+
+struct PlayerFiles {
+  let root: URL
+  let digest: String
+  private typealias Failure = SaveBackup.Failure
+
+  enum NameError: LocalizedError {
+    case invalid, duplicate
+    var errorDescription: String? {
+      switch self {
+      case .invalid: "Enter a name with 1 to 24 characters."
+      case .duplicate: "That name is already in use. Pick a different one."
+      }
+    }
+  }
+
+  private func folder() throws -> Folder {
+    guard digest.utf8.count == 40, digest.utf8.allSatisfy({
+      (48...57).contains($0) || (97...102).contains($0)
+    }) else { throw Failure.wrongGame }
+    return try Folder(root).child("Players", create: true).child(digest, create: true)
+  }
+
+  private func checked(_ name: String) throws -> String {
+    let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard (1...24).contains(clean.count), clean.utf8.count <= 256,
+      clean.rangeOfCharacter(from: .controlCharacters) == nil
+    else { throw NameError.invalid }
+    return clean
+  }
+
+  private func read(_ dir: Folder) throws -> [SavePlayer] {
+    func name(_ bytes: Data) throws -> String {
+      guard let text = String(data: bytes, encoding: .utf8) else { throw Failure.damaged }
+      return try checked(text)
+    }
+    let first = try dir.read("original", limit: 256).map(name) ?? "Player 1"
+    var result = [SavePlayer(id: nil, name: first)]
+    for key in try dir.names().sorted() {
+      guard let id = UUID(uuidString: key), id.uuidString == key else { continue }
+      let player = try dir.child(key)
+      guard let data = try player.read("name", limit: 256) else { throw Failure.damaged }
+      result.append(SavePlayer(id: id, name: try name(data)))
+    }
+    return [result[0]] + result.dropFirst().sorted {
+      $0.name.localizedStandardCompare($1.name) == .orderedAscending
+    }
+  }
+
+  func all() throws -> [SavePlayer] { try read(folder()) }
+
+  // Only publish a new directory once its name is durable. No save images are
+  // copied, swapped, renamed or erased when creating or selecting a player.
+  func save(name: String, renaming prior: SavePlayer? = nil) throws -> SavePlayer {
+    let clean = try checked(name)
+    let dir = try folder()
+    try dir.lock()
+    let players = try read(dir)
+    if let prior, !players.contains(prior) { throw Failure.changed }
+    guard !players.contains(where: {
+      $0 != prior && $0.name.localizedCaseInsensitiveCompare(clean) == .orderedSame
+    }) else { throw NameError.duplicate }
+    let temp = ".new-" + UUID().uuidString
+    let data = Data(clean.utf8)
+    if let prior {
+      let target = try prior.id.map { try dir.child($0.uuidString) } ?? dir
+      try target.write(temp, data)
+      try target.move(temp, to: target, as: prior.id == nil ? "original" : "name", replace: true)
+      try target.sync()
+      return SavePlayer(id: prior.id, name: clean)
+    }
+    let id = UUID()
+    let stage = try dir.child(temp, create: true)
+    try stage.write("name", data)
+    try stage.sync()
+    try dir.move(temp, to: dir, as: id.uuidString)
+    try dir.sync()
+    return SavePlayer(id: id, name: clean)
+  }
+
+  func directory(for player: SavePlayer?) throws -> URL {
+    guard let id = player?.id else { return root }
+    let target = try folder().child(id.uuidString)
+    guard try target.read("name", limit: 256) != nil else { throw Failure.damaged }
+    return root.appendingPathComponent("Players").appendingPathComponent(digest)
+      .appendingPathComponent(id.uuidString, isDirectory: true)
+  }
+}
+
 #if os(iOS)
   import SwiftUI
   import UniformTypeIdentifiers
 
+  #if CONSOLE_MODULE
+    extension Cartridge {
+      var players: PlayerFiles { PlayerFiles(root: Library.directory, digest: digest) }
+      public func saveDirectory() throws -> URL {
+        if study || rescuePreview { return Library.directory }
+        return try players.directory(for: player)
+      }
+    }
+
+    @MainActor extension UIViewController {
+      func pickPlayer(for game: Cartridge, backups: Bool = false, active: SavePlayer? = nil,
+                      cancel: @escaping () -> Void = {}, choose: @escaping (Cartridge) -> Void) {
+        #if DEBUG && targetEnvironment(simulator)
+          if CommandLine.arguments.contains("-UITest") && !CommandLine.arguments.contains("-Players") {
+            var original = game
+            original.player = SavePlayer(id: nil, name: "Player 1")
+            choose(original)
+            return
+          }
+        #endif
+        guard !game.study && !game.rescuePreview else { choose(game); return }
+        guard presentedViewController == nil else { return }
+        let page = PlayerPicker(game: game, backups: backups, active: active) { [weak self] player in
+          guard let sheet = self?.presentedViewController else { return }
+          sheet.dismiss(animated: true) {
+            guard let player else { cancel(); return }
+            var selected = game
+            selected.player = player
+            choose(selected)
+          }
+        }
+        let sheet = UIHostingController(rootView: page)
+        sheet.modalPresentationStyle = .pageSheet
+        sheet.isModalInPresentation = true
+        present(sheet, animated: true)
+      }
+    }
+
+    private struct PlayerPicker: View {
+      let game: Cartridge
+      let backups: Bool
+      let active: SavePlayer?
+      let finish: (SavePlayer?) -> Void
+      @State private var players = [SavePlayer]()
+      @State private var editing: SavePlayer?
+      @State private var naming = false
+      @State private var draft = ""
+      @State private var nameError: String?
+      @State private var failure: String?
+      @State private var leaving = false
+
+      var body: some View {
+        NavigationStack {
+          List {
+            Section {
+              ForEach(players) { player in
+                HStack(spacing: 12) {
+                  Button { select(player) } label: {
+                    HStack(spacing: 14) {
+                      Image(systemName: backups ? "externaldrive.fill" : "play.circle.fill")
+                        .font(.title2).foregroundStyle(.mint)
+                      VStack(alignment: .leading, spacing: 3) {
+                        Text(player.name).font(.headline).foregroundStyle(.white)
+                        if let active, active.id == player.id {
+                          Text("Playing now").font(.caption).foregroundStyle(.mint)
+                        } else if player.id == nil {
+                          Text("Original save").font(.caption).foregroundStyle(.secondary)
+                        }
+                      }
+                      Spacer()
+                    }.contentShape(Rectangle()).frame(minHeight: 48)
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("player." + (player.id?.uuidString ?? "original"))
+                  Button {
+                    editing = player
+                    draft = player.name
+                    nameError = nil
+                    naming = true
+                  } label: {
+                    Image(systemName: "pencil").frame(width: 44, height: 44)
+                  }
+                  .buttonStyle(.borderless)
+                  .accessibilityLabel("Rename " + player.name)
+                }
+              }
+              if !backups && !players.isEmpty {
+                Button {
+                  editing = nil
+                  draft = ""
+                  nameError = nil
+                  naming = true
+                } label: {
+                  Label("New Game", systemImage: "plus.circle.fill")
+                    .font(.headline).frame(minHeight: 44)
+                }.accessibilityIdentifier("player.new")
+              }
+            } header: {
+              Text(game.title).textCase(nil)
+            } footer: {
+              Text(backups ? "Choose whose saves to manage."
+                : "Each player has separate in-game saves, Quick Resume and backups. New Game starts at the title screen.")
+            }
+            if let failure {
+              Section {
+                Text(failure).foregroundStyle(.orange)
+                Button("Reload players") { reload() }
+              }
+            }
+          }
+          .disabled(leaving)
+          .navigationDestination(isPresented: $naming) {
+            Form {
+              Section {
+                TextField("Player name", text: $draft).autocorrectionDisabled()
+                  .accessibilityIdentifier("player.name")
+              } footer: {
+                Text(editing == nil ? "Existing progress stays with its player."
+                  : "Only the display name will change.")
+              }
+              if let nameError { Text(nameError).foregroundStyle(.orange) }
+              Button(editing == nil ? "Start New Game" : "Save name") {
+                do {
+                  let player = try game.players.save(name: draft, renaming: editing)
+                  if editing == nil { select(player) } else { naming = false; reload() }
+                } catch { nameError = error.localizedDescription }
+              }
+              .disabled(leaving || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+              .accessibilityIdentifier("player.confirm")
+            }
+            .navigationTitle(editing == nil ? "New Game" : "Rename player")
+          }
+          .navigationTitle(backups ? "Player saves" : "Who’s playing?")
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("Cancel") { select(nil) }.disabled(leaving)
+            }
+          }
+        }
+        .preferredColorScheme(.dark).tint(.mint)
+        .onAppear { reload() }
+      }
+
+      private func reload() {
+        do { players = try game.players.all(); failure = nil }
+        catch { players = []; failure = error.localizedDescription }
+      }
+
+      private func select(_ player: SavePlayer?) {
+        guard !leaving else { return }
+        leaving = true
+        finish(player)
+      }
+    }
+  #endif
+
   extension SaveBackup {
     init(_ game: Cartridge) throws {
       guard !game.study && !game.rescuePreview else { throw Failure.preview }
-      try self.init(root: Library.directory, rom: game.url, digest: game.digest, slot: game.slot)
+      #if CONSOLE_MODULE
+        let directory = try game.saveDirectory()
+      #else
+        let directory = Library.directory
+      #endif
+      try self.init(root: directory, rom: game.url, digest: game.digest, slot: game.slot)
     }
 
     // In GameController.start, after gameClose() and before creating Session:
@@ -576,6 +831,14 @@ private final class Folder {
     // until the next launch. Merely pausing the display link is insufficient.
     func presentSaveBackups(for game: Cartridge, closeActive: (() throws -> Void)? = nil) {
       do {
+        #if CONSOLE_MODULE
+          if game.player == nil {
+            pickPlayer(for: game, backups: true) { [weak self] selected in
+              self?.presentSaveBackups(for: selected, closeActive: closeActive)
+            }
+            return
+          }
+        #endif
         let store = try SaveBackup(game)
         if current == game.slot {
           let alert = UIAlertController(
@@ -599,7 +862,12 @@ private final class Folder {
           present(alert, animated: true)
           return
         }
-        let panel = SaveBackupSheet(store: store, name: game.title, console: game.console)
+        #if CONSOLE_MODULE
+          let title = (game.player.map { $0.name + " · " } ?? "") + game.title
+        #else
+          let title = game.title
+        #endif
+        let panel = SaveBackupSheet(store: store, name: title, console: game.console)
         let controller = UIHostingController(rootView: panel)
         controller.modalPresentationStyle = .pageSheet
         controller.sheetPresentationController?.prefersGrabberVisible = true

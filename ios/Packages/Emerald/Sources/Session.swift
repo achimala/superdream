@@ -199,7 +199,11 @@ final class Session {
   init(_ item: Cartridge, enhancement: Enhancement?) throws {
     cartridge = item
     let fm = FileManager.default
-    let dir = Library.directory
+    #if EMERALD_PACKAGE
+      let dir = try item.saveDirectory()
+    #else
+      let dir = Library.directory
+    #endif
     let slot = item.slot
     let save = dir.appendingPathComponent(slot + ".sav")
     resume = dir.appendingPathComponent(slot + "-v1.state")
@@ -275,7 +279,7 @@ final class Session {
       throw Failure.checkpoint
     }
     #if EMERALD_PACKAGE
-      let save = Library.directory.appendingPathComponent(cartridge.slot + ".sav")
+      let save = resume.deletingLastPathComponent().appendingPathComponent(cartridge.slot + ".sav")
       try QuickResume.write(data, to: resume, save: save)
     #else
       try data.write(to: resume, options: .atomic)
