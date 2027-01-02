@@ -6,7 +6,7 @@ Make your own models or choose ones you have permission to use. Third-party mode
 
 ## Supported ROM
 
-Enhanced graphics require an unmodified English Pokémon Emerald revision 0 ROM with SHA-1 `f3ae088181bf583e55daf962a92bb46f4f1d07b7`.
+Enhanced graphics support the original unmodified English and French editions of Emerald (revision 0). [Regional support](REGIONS.md) is in beta. Both use one graphics pack. Each edition keeps its own saves.
 
 ## Import on your iPhone
 

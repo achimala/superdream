@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "MoveDeleter.h"
 #include "GameRead.h"
 #include "PartyName.h"
@@ -20,18 +21,18 @@ enum {
 };
 
 static bool scriptParty(const GameReadPort *g) {
-  return g->word(0x0203cec8) == returnParty && g->byte(0x0203ced0) == 3 &&
+  return g->word(0x0203cec8) == emeraldAddress(returnParty) && g->byte(0x0203ced0) == 3 &&
          g->byte(0x0203ced3) == 11;
 }
 
 static unsigned service(const GameReadPort *g, unsigned cb) {
-  if (!g->advanced || g->crc32 != 0x1f1c08fb || !g->byte(0x03000f2c))
+  if (!g->advanced || g->crc32 != emeraldCRC() || !g->byte(0x03000f2c))
     return 0;
   unsigned save = g->word(0x03005d8c);
   // During reload the save blocks relocate. The paused PC and the
   // still-loaded House2 layout survive that copy.
-  if (cb == reload) {
-    if (g->word(0x02037318) != 0x08426e2c || g->word(0x0203731c) != 0x08531ee0)
+  if (cb == emeraldAddress(reload)) {
+    if (g->word(0x02037318) != emeraldAddress(0x08426e2c) || g->word(0x0203731c) != emeraldAddress(0x08531ee0))
       return 0;
   } else if (save < 0x02000000 || save > 0x0203e000 || (save & 3) ||
              g->half(save + 4) != 0x0b0d)
@@ -41,18 +42,18 @@ static unsigned service(const GameReadPort *g, unsigned cb) {
 
 bool moveDeleterField(void) {
   const GameReadPort *g = gameReadFrame();
-  if (!g || g->word(0x030022c4) != field)
+  if (!g || g->word(0x030022c4) != emeraldAddress(field))
     return false;
-  unsigned pc = service(g, field);
-  return pc == roster || pc == fadeToMoves || pc == moves;
+  unsigned pc = service(g, emeraldAddress(field));
+  return pc == emeraldAddress(roster) || pc == emeraldAddress(fadeToMoves) || pc == emeraldAddress(moves);
 }
 
 // The existing party HUD owns the interactive roster. Suppress the video
 // only alongside its decoded page, including the closing fade.
 bool moveDeleterParty(void) {
   const GameReadPort *g = gameReadFrame();
-  return g && g->word(0x030022c4) == 0x081b01b1 &&
-         service(g, 0x081b01b1) == roster && scriptParty(g);
+  return g && g->word(0x030022c4) == emeraldAddress(0x081b01b1) &&
+         service(g, emeraldAddress(0x081b01b1)) == emeraldAddress(roster) && scriptParty(g);
 }
 
 static bool selectionTask(const GameReadPort *g, bool *ready) {
@@ -60,7 +61,7 @@ static bool selectionTask(const GameReadPort *g, bool *ready) {
     unsigned t = 0x03005e00 + 40 * i;
     if (g->byte(t + 4) != 1)
       continue;
-    switch (g->word(t)) {
+    switch (emeraldKey(g->word(t))) {
     case selectMove:
       *ready = !(g->byte(0x02037fdb) & 128);
       return true;
@@ -71,7 +72,7 @@ static bool selectionTask(const GameReadPort *g, bool *ready) {
     case 0x081c0c69:
     case 0x081c0cc5:
     case 0x081c0d45:
-      return g->word(t + 36) == selectMove;
+      return g->word(t + 36) == emeraldAddress(selectMove);
     }
   }
   return false;
@@ -82,28 +83,28 @@ bool moveDeleterRead(MoveDeleterState *out) {
   if (!g || !out)
     return false;
   unsigned cb = g->word(0x030022c4);
-  if (cb != loadParty && cb != returnParty && cb != resume && cb != reload &&
-      cb != loadSummary && cb != summary)
+  if (cb != emeraldAddress(loadParty) && cb != emeraldAddress(returnParty) && cb != emeraldAddress(resume) && cb != emeraldAddress(reload) &&
+      cb != emeraldAddress(loadSummary) && cb != emeraldAddress(summary))
     return false;
   unsigned pc = service(g, cb);
-  if (pc != roster && pc != moves)
+  if (pc != emeraldAddress(roster) && pc != emeraldAddress(moves))
     return false;
-  if (cb == loadParty || cb == returnParty) {
-    if (pc != roster || !scriptParty(g))
+  if (cb == emeraldAddress(loadParty) || cb == emeraldAddress(returnParty)) {
+    if (pc != emeraldAddress(roster) || !scriptParty(g))
       return false;
-  } else if (cb == summary || cb == loadSummary) {
-    if (pc != moves)
+  } else if (cb == emeraldAddress(summary) || cb == emeraldAddress(loadSummary)) {
+    if (pc != emeraldAddress(moves))
       return false;
   }
   // Only the cartridge's non-interactive loaders between faded pages.
-  if (cb != summary) {
+  if (cb != emeraldAddress(summary)) {
     *out = (MoveDeleterState){.loading = true};
     return true;
   }
 
   unsigned p = g->word(0x0203cf1c);
   if (p < 0x02000000 || p > 0x0203be00 || (p & 3) || g->word(p) != party ||
-      g->word(p + 4) != resume || g->byte(p + 0x40bc) != 3 ||
+      g->word(p + 4) != emeraldAddress(resume) || g->byte(p + 0x40bc) != 3 ||
       g->half(p + 0x40c4))
     return false;
   unsigned slot = g->byte(p + 0x40be), count = g->byte(party - 3);

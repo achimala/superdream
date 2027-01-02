@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "ConditionFX.h"
 #include "BattleReader.h"
@@ -26,7 +27,7 @@ static int heldMessage(const GameReadPort *c, const BattleFrame *f) {
     if (byte(c, pc-5) == 0x13) {
         unsigned p = packed16(c, pc-4) | packed16(c, pc-2) << 16;
         unsigned index = byte(c, chooser);
-        if (p >= tables && p < tablesEnd && !(p & 1) && p+2*index < tablesEnd)
+        if (p >= emeraldAddress(tables) && p < emeraldAddress(tablesEnd) && !(p & 1) && p+2*index < emeraldAddress(tablesEnd))
             return c->half(p+2*index);
     }
     return byte(c, pc-3) == 0x10 ? (int)packed16(c, pc-2) : -1;
@@ -107,7 +108,7 @@ static bool ailment(const GameReadPort *c, const BattleFrame *f, ConditionFXStat
         case ConditionLove: present = s->status2 & 0xf0000; break;
         default: return false;
     }
-    return present == (kind != ConditionRecovery) && label(c, s, names[condition]);
+    return present == (kind != ConditionRecovery) && label(c, s, emeraldAddress(names[condition]));
 }
 
 static bool ability(const GameReadPort *c, const BattleFrame *f, ConditionFXState *s, unsigned p, int source) {
@@ -118,7 +119,7 @@ static bool ability(const GameReadPort *c, const BattleFrame *f, ConditionFXStat
     if (!id || id > 77 || id != f->battlers[source].ability) return false;
     s->source = source;
     s->ability = id;
-    return menuText(c, abilities+13*id, 13, s->cause, sizeof(s->cause));
+    return menuText(c, emeraldAddress(abilities)+13*id, 13, s->cause, sizeof(s->cause));
 }
 
 static bool stage(const GameReadPort *c, const BattleFrame *f, ConditionFXState *s, int stat, int sign) {
@@ -126,13 +127,13 @@ static bool stage(const GameReadPort *c, const BattleFrame *f, ConditionFXState 
     s->stat = stat;
     s->direction = sign;
     s->stage = (int)f->battlers[s->subject].stages[stat] - 6;
-    return label(c, s, c->word(stats+4*stat));
+    return label(c, s, c->word(emeraldAddress(stats)+4*stat));
 }
 
 static bool moveCondition(const GameReadPort *c, const BattleFrame *f, ConditionFXState *s,
                           int who, int kind, int move) {
     return move >= 1 && move <= 354 && subject(f, s, who, kind) &&
-           label(c, s, moveNames+13*move);
+           label(c, s, emeraldAddress(moveNames)+13*move);
 }
 
 // BPEE string IDs, not keyword matches. The actors are the substitutions
@@ -248,7 +249,7 @@ static bool decode(const GameReadPort *c, const BattleFrame *f, ConditionFXState
         case 298: case 299: case 300: case 301: case 324: case 325: case 326: case 342:
             s->item = packed16(c, p+8);
             return s->item > 0 && s->item < 377 && subject(f, s, script, ConditionItem) &&
-                   menuText(c, items+44*s->item, 14, s->label, sizeof(s->label));
+                   menuText(c, emeraldAddress(items)+44*s->item, 14, s->label, sizeof(s->label));
         default: return false;
     }
 }

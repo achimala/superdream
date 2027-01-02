@@ -1,3 +1,4 @@
+#include "Edition.h"
 // BPEE. The same field callback runs both the PC and the movable camera.
 // Only the cartridge's decoration task can grant control of the cursor.
 #include "Decorations.h"
@@ -33,7 +34,7 @@ typedef struct {
 static bool piece(const GameReadPort *c, unsigned id, DecorPiece *p) {
   if (!id || id > 120)
     return false;
-  unsigned entry = catalog + 32 * id, shape = c->byte(entry + 18),
+  unsigned entry = emeraldAddress(catalog) + 32 * id, shape = c->byte(entry + 18),
            group = c->byte(entry + 19);
   if (c->byte(entry) != id || group >= 8)
     return false;
@@ -121,12 +122,12 @@ static bool baseRead(Base *b) {
         break;
       }
     }
-    if (!b->bedroom && fn == 0x080e2059) {
+    if (!b->bedroom && fn == emeraldAddress(0x080e2059)) {
       unsigned pc = c->word(0x03000e48);
-      if (pc != 0x0823b536 && pc != 0x0823b4f4)
+      if (pc != emeraldAddress(0x0823b536) && pc != emeraldAddress(0x0823b4f4))
         continue;
-      b->count = pc == 0x0823b536 ? 3 : 4;
-      b->pc = b->count == 3 ? 0x0858ac78 : 0x0858ac58;
+      b->count = pc == emeraldAddress(0x0823b536) ? 3 : 4;
+      b->pc = b->count == 3 ? emeraldAddress(0x0858ac78) : emeraldAddress(0x0858ac58);
       b->mode = DecorPC;
     } else {
       if (c->word(room) != b->record ||
@@ -134,7 +135,7 @@ static bool baseRead(Base *b) {
           c->byte(room + 8) != b->slots || c->byte(action) > 2 ||
           (b->bedroom && c->byte(room + 9) != 1))
         continue;
-      switch (fn) {
+      switch (emeraldKey(fn)) {
       case 0x08126b81:
         b->mode = DecorActions;
         b->count = 4;
@@ -164,7 +165,7 @@ static bool baseRead(Base *b) {
         b->mode = DecorWait;
         break;
       case printTask:
-        switch (c->word(0x0300117c)) {
+        switch (emeraldKey(c->word(0x0300117c))) {
         case 0x08126da5:
         case 0x08127181:
         case 0x08127a5d:
@@ -183,7 +184,7 @@ static bool baseRead(Base *b) {
         }
         // Rebuilding the list after a bedroom refusal reuses the string
         // buffer for a formatted counter before retiring the printer task.
-        if (b->bedroom && c->word(0x0300117c) == 0x08127a5d &&
+        if (b->bedroom && c->word(0x0300117c) == emeraldAddress(0x08127a5d) &&
             c->byte(message) == 0xfc) {
           b->mode = DecorWait;
           break;
@@ -192,10 +193,10 @@ static bool baseRead(Base *b) {
         break;
       case questionTask: {
         unsigned yes = c->word(0x0203a138), no = c->word(0x0203a13c);
-        if ((no == 0x08128fd9 && (yes == 0x081289f1 || yes == 0x08128ba1)) ||
-            (no == 0x08129b35 && (yes == 0x0812a1c1 || yes == 0x0812a211)))
+        if ((no == emeraldAddress(0x08128fd9) && (yes == emeraldAddress(0x081289f1) || yes == emeraldAddress(0x08128ba1))) ||
+            (no == emeraldAddress(0x08129b35) && (yes == emeraldAddress(0x0812a1c1) || yes == emeraldAddress(0x0812a211))))
           b->editing = true;
-        else if (yes != 0x0812a479 || no != 0x08127a31)
+        else if (yes != emeraldAddress(0x0812a479) || no != emeraldAddress(0x08127a31))
           continue;
         b->mode = DecorConfirm;
         b->count = 2;
@@ -218,8 +219,8 @@ static bool cursor(const Base *b, DecorPiece *p) {
     *p = (DecorPiece){0, 0, 1, 1, 0, 0};
   else {
     unsigned item = c->word(selected);
-    if (item <= catalog || item > catalog + 120 * 32 || (item - catalog) % 32 ||
-        !piece(c, (item - catalog) / 32, p) ||
+    if (item <= emeraldAddress(catalog) || item > emeraldAddress(catalog) + 120 * 32 || (item - emeraldAddress(catalog)) % 32 ||
+        !piece(c, (item - emeraldAddress(catalog)) / 32, p) ||
         p->width != (int)c->half(t + 18) || p->depth != (int)c->half(t + 20))
       return false;
   }
@@ -227,7 +228,7 @@ static bool cursor(const Base *b, DecorPiece *p) {
   p->z = (int)c->half(t + 10) - 7;
   // The task commits its target on the first of eight two-pixel steps.
   unsigned slot = c->byte(0x0203aa38);
-  if (slot < 64 && c->word(t) == moveTask) {
+  if (slot < 64 && c->word(t) == emeraldAddress(moveTask)) {
     unsigned sprite = 0x02020630 + 68 * slot;
     int dx = (int16_t)c->half(sprite + 50), dz = (int16_t)c->half(sprite + 52);
     unsigned phase = c->half(sprite + 54);
@@ -254,7 +255,7 @@ bool decorRoomRead(DecorRoom *out, DecorPiece pieces[16]) {
   // The choice task is already gone for one tick before the script resumes.
   unsigned pc = c->word(0x03000e48);
   if (!b.bedroom && b.owner && c->byte(0x03000f2c) &&
-      (pc == 0x0823b536 || pc == 0x0823b4f4 || pc == 0x0823b4e8))
+      (pc == emeraldAddress(0x0823b536) || pc == emeraldAddress(0x0823b4f4) || pc == emeraldAddress(0x0823b4e8)))
     out->active = true;
   for (unsigned i = 0; i < b.slots; i++) {
     unsigned id = c->byte(b.record + i), pos = c->byte(b.record + b.slots + i);
@@ -281,11 +282,11 @@ static bool listRead(const Base *b, DecorMenu *s, DecorRow *rows) {
   const GameReadPort *c = b->c;
   unsigned group = c->byte(category), slot = c->half(b->task + 34);
   if (group >= 8 || slot >= 16 ||
-      !label(c, c->word(groups + 4 * group), s->title))
+      !label(c, c->word(emeraldAddress(groups) + 4 * group), s->title))
     return false;
   unsigned list = tasks + 40 * slot, items = c->word(inventory + 8 * group);
-  if (c->word(list) != 0x081ae459 || c->byte(list + 4) != 1 ||
-      c->word(list + 12) != 0x08127481 || c->word(list + 16) != 0x081274a1 ||
+  if (c->word(list) != emeraldAddress(0x081ae459) || c->byte(list + 4) != 1 ||
+      c->word(list + 12) != emeraldAddress(0x08127481) || c->word(list + 16) != emeraldAddress(0x081274a1) ||
       items != c->word(0x0203a14c) || items < 0x02000000 ||
       items > 0x02040000 - 40)
     return false;
@@ -301,11 +302,11 @@ static bool listRead(const Base *b, DecorMenu *s, DecorRow *rows) {
     DecorRow *r = rows + i;
     r->index = first + i;
     if (first + i == size - 1) {
-      if (!label(c, 0x085e8cf0, r->name))
+      if (!label(c, emeraldAddress(0x085e8cf0), r->name))
         return false;
       continue;
     }
-    unsigned id = c->byte(items + first + i), entry = catalog + id * 32;
+    unsigned id = c->byte(items + first + i), entry = emeraldAddress(catalog) + id * 32;
     if (!id || id > 120 || c->byte(entry + 19) != group ||
         !label(c, entry + 1, r->name))
       return false;
@@ -344,7 +345,7 @@ bool decorMenuRead(DecorMenu *s, DecorRow rows[9]) {
     DecorPiece p;
     if (!cursor(&b, &p))
       return false;
-    return label(c, p.id ? catalog + p.id * 32 + 1 : c->word(choices + 8),
+    return label(c, p.id ? emeraldAddress(catalog) + p.id * 32 + 1 : c->word(emeraldAddress(choices) + 8),
                  s->title);
   }
   if (b.mode == DecorNotice || b.mode == DecorConfirm) {
@@ -354,7 +355,7 @@ bool decorMenuRead(DecorMenu *s, DecorRow rows[9]) {
     if (b.mode == DecorNotice) {
       unsigned head = c->word(printer);
       s->ready &= !c->byte(printer + 27) || c->byte(printer + 28) == 1;
-      if (b.bedroom && c->word(0x0300117c) == 0x0816aed9)
+      if (b.bedroom && c->word(0x0300117c) == emeraldAddress(0x0816aed9))
         s->ready = false; // Question advances automatically to the four rows.
       // Keep the typewriter aligned with printer zero. Control bytes
       // and accents aren't necessarily one UTF-8 byte each.
@@ -382,10 +383,10 @@ bool decorMenuRead(DecorMenu *s, DecorRow rows[9]) {
   if (b.mode == DecorConfirm)
     return true;
   if (b.mode == DecorActions)
-    menuText(c, c->word(0x085a6b68 + 4 * s->cursor), 96, s->detail,
+    menuText(c, c->word(emeraldAddress(0x085a6b68) + 4 * s->cursor), 96, s->detail,
              sizeof s->detail);
   if (b.mode == DecorGroups &&
-      !label(c, c->word(choices + 8 * c->byte(action)), s->title))
+      !label(c, c->word(emeraldAddress(choices) + 8 * c->byte(action)), s->title))
     return false;
   for (int i = 0; i < s->count; i++) {
     DecorRow *r = rows + i;
@@ -394,11 +395,11 @@ bool decorMenuRead(DecorMenu *s, DecorRow rows[9]) {
     if (b.mode == DecorPC)
       name = c->word(b.pc + 8 * i);
     else if (b.mode == DecorActions)
-      name = c->word(choices + 8 * i);
+      name = c->word(emeraldAddress(choices) + 8 * i);
     else if (i == 8)
-      name = 0x085e8cf0;
+      name = emeraldAddress(0x085e8cf0);
     else {
-      name = c->word(groups + 4 * i);
+      name = c->word(emeraldAddress(groups) + 4 * i);
       r->group = i + 1;
       unsigned items = c->word(inventory + 8 * i),
                capacity = c->byte(inventory + 8 * i + 4);

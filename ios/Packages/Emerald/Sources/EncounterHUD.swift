@@ -287,18 +287,19 @@ private final class Command: UIButton {
     line.backgroundColor = ink(0xffffff, 0.38)
   }
   required init?(coder: NSCoder) { fatalError() }
-  func set(_ text: String, _ pp: String? = nil, safariIndex: Int? = nil, selectedMove: Bool = false) {
-    main = safariIndex == 0 || text == "Fight"
-    secondary = safariIndex.map { $0 > 0 } ?? ["Bag", "Pokémon", "Run"].contains(text)
-    let hot = main || text == "Yes" || selectedMove
+  func set(_ text: String, _ pp: String? = nil, commandIndex: Int? = nil, selectedMove: Bool = false) {
+    let labels = FieldMenuLabels.current
+    main = commandIndex == 0
+    secondary = (commandIndex ?? 0) > 0
+    let hot = main || text == labels.yes || selectedMove
     cap.pigment = hot ? ink(0xe92d36) : ink(0x0d1622, 0.91)
-    cap.isHidden = secondary || text == "Continue"
+    cap.isHidden = secondary || text == labels.next
     line.isHidden = !secondary
     name.textAlignment = secondary ? .left : .center
     name.font = actionFont(main ? 55 : secondary ? 24 : 26)
     name.textColor = ink(0xfffcf2)
     detail.textColor = ink(0xffdf91)
-    name.text = (text == "Continue" ? "Continue  ›" : text).uppercased()
+    name.text = (text == labels.next ? text + "  ›" : text).uppercased()
     detail.text = pp
     accessibilityIdentifier = text
     accessibilityLabel = text
@@ -648,19 +649,19 @@ final class EncounterHUD: UIView {
     } else if !hidden {
       switch e.mode {
       case 1:
-        title.text = "Choose a partner"
+        title.text = FieldMenuLabels.current.choosePartner
         options = e.partners
       case 2:
-        title.text = "Choose \(e.name)?"
-        options = ["Yes", "No"]
+        title.text = FieldMenuLabels.current.confirmPartner(e.name)
+        options = FieldMenuLabels.current.answers
       case 4:
         title.text =
           lesson == nil && safari == nil
-          ? cartridgeText(0x085c_c9f3, until: 0xfd) + e.name + cartridgeText(0x085c_c9ff)
+          ? FieldMenuLabels.current.action(e.name)
           : e.duel.page
-        options = safari?.actions ?? ["Fight", "Bag", "Pokémon", "Run"]
+        options = safari?.actions ?? FieldMenuLabels.current.commands
       case 5:
-        title.text = "Choose a move"
+        title.text = FieldMenuLabels.current.chooseMove
         if e.duel.active {
           options = e.duel.moves.map { $0.name }
         } else {
@@ -676,7 +677,7 @@ final class EncounterHUD: UIView {
           !e.duel.active && (e.caption.count < 4 || e.caption == "ZIGZAGOON") ? "A wild Zigzagoon" : e.caption
         if e.duel.active, HitResult.speaks(e.caption) { title.text = "" }
         if let gain { title.text = "\(gain.name)   Lv. \(gain.level)" }
-        options = e.duel.active && e.duel.choices ? ["Yes","No"] : ["Continue"]
+        options = e.duel.active && e.duel.choices ? FieldMenuLabels.current.answers : [FieldMenuLabels.current.next]
         if recorded || (lesson != nil && !e.duel.waiting) { options = [] }
       }
     }
@@ -686,11 +687,12 @@ final class EncounterHUD: UIView {
         let pp = e.mode == 5 && e.duel.active ? e.duel.moves[i].pp : (i == 0 ? a.pp1 : a.pp2)
         let quantity = bag.map { i == 0 && $0.actionCount == 0 ? "× \($0.quantity)" : "" }
         if palace, e.mode == 4, i == 0 {
-          k.set(options[i], "Auto move")
+          k.set(options[i], "Auto move", commandIndex: i)
         } else if let safari, e.mode == 4 {
-          k.set(options[i], i == 0 ? "× \(safari.balls)" : nil, safariIndex: i)
+          k.set(options[i], i == 0 ? "× \(safari.balls)" : nil, commandIndex: i)
         } else {
           k.set(options[i], e.mode == 5 ? "\(pp) PP" : (quantity == "" ? nil : quantity),
+                commandIndex: e.mode == 4 && !showBag ? i : nil,
                 selectedMove: e.mode == 5 && i == Int(e.cursor))
         }
         let movable =

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 
 // BPEE. The tent calls the Frontier Arena's battle special, but switches
@@ -14,7 +15,7 @@ enum {
 static inline bool fallarborDesk(unsigned map, unsigned pc, unsigned back,
                                  unsigned mode, unsigned facility,
                                  unsigned level, unsigned limit) {
-  return map == FallarborLobby && pc == 0x082000a9 && back == 0x080f94b9 &&
+  return map == FallarborLobby && pc == emeraldAddress(0x082000a9) && back == emeraldAddress(0x080f94b9) &&
          mode == 0 && facility == 3 && level == 2 && limit == 3;
 }
 
@@ -23,7 +24,7 @@ static inline bool fallarborDesk(unsigned map, unsigned pc, unsigned back,
 static inline bool fallarborNested(unsigned flags, unsigned map, unsigned pc) {
   if (flags != 0x4000c || map != FallarborRing)
     return false;
-  switch (pc) {
+  switch (emeraldKey(pc)) {
   case 0x082db444:
   case 0x082db44b:
   case 0x082db44e:

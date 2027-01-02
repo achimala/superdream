@@ -37,7 +37,7 @@ You’ll need an Apple silicon Mac with Xcode 27.2, the Metal toolchain, Python 
 
 ## Play Emerald
 
-1. In Files on your iPhone, make sure your legally obtained [English Emerald ROM](ios/Tools/EMERALD-MODELS.md#supported-rom) is unzipped.
+1. In Files on your iPhone, make sure your legally obtained [supported Emerald ROM](ios/Tools/EMERALD-MODELS.md#supported-rom) is unzipped.
 2. Tap **Choose game**, **Import from Files** or **+** and choose the `.gba` file. Your ROM and saves stay on your device.
 3. Leave the screen open. On unmetered Wi-Fi, superdream automatically downloads the matching graphics pack from GitHub when available. Tap **Play Enhanced** once it finishes.
 

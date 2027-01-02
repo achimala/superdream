@@ -79,7 +79,7 @@
     },
     "README.md": {
       "license": "MIT",
-      "sha256": "2557236481db0c529bf3d04e05b0bffd937634b19629668a6b073acb9a15ef7a",
+      "sha256": "e7d8ab1cd7ab2d69b022b7ec43f8bd0834118e6bcd59b5b2974915a82783190b",
       "source": "README.md"
     },
     "RELEASE.md": {
@@ -164,7 +164,7 @@
     },
     "ios/Console/ConsoleController.swift": {
       "license": "MIT",
-      "sha256": "20efdb6505cfacc17c9adb223c656f17f89fff44409d14c06b573b6c6592af70",
+      "sha256": "9e59f2664f342b4a4f79c9fdab3e0ba8c8882fd6ebef51dbfdabf158f5b15fe6",
       "source": "ios/Console/ConsoleController.swift"
     },
     "ios/Console/ContentStore.swift": {
@@ -189,7 +189,7 @@
     },
     "ios/Console/Enhancements.swift": {
       "license": "MIT",
-      "sha256": "28918abadc54d8a63f58da58376391bb09011d168a83b7b46d079d1358571720",
+      "sha256": "51f413d8cb329bf500f949eefa19c7423cfcc9840d08f4508b70f5ee5f807d11",
       "source": "ios/Console/Enhancements.swift"
     },
     "ios/Console/Hardware.sha256": {
@@ -1079,7 +1079,7 @@
     },
     "ios/Console/Package.swift": {
       "license": "MIT",
-      "sha256": "b3b13b4aa0a0207e2b928f0502c701a1e1f3fc628f80274db4437a067816b86b",
+      "sha256": "0eb54561fbdbb79d0f928c41bb59d2504966530573ca6442c51104b584386a78",
       "source": "ios/Console/Package.swift"
     },
     "ios/Console/PersonalArtwork.swift": {
@@ -1144,12 +1144,12 @@
     },
     "ios/Packages/Emerald/Cartridge.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "49b14108996ec8d5291b9dcb9fdaf77706ee6470b07ca3fd1ec3121c6215e181",
+      "sha256": "5c609b51a6676dc8d1b083b52f02f959ad1e0f748d5d0d5ad6fc4a3320944650",
       "source": "ios/Packages/Emerald/Cartridge.swift"
     },
     "ios/Packages/Emerald/EmeraldPersonal.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0fa4df271f9d94cf99401b944092e5bdfca25f53606e54251831f1205afa6997",
+      "sha256": "a1e0b8ec0acc303d0bc93ebc63c85342986e99f903372dde6a0841f160974ac0",
       "source": "ios/Packages/Emerald/EmeraldPersonal.swift"
     },
     "ios/Packages/Emerald/Forest.swift": {
@@ -1169,7 +1169,7 @@
     },
     "ios/Packages/Emerald/LiveTerrain.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "82351bfadc1f685b5adc10389329bd28d2c865e7872569d30236a1b7bf301c38",
+      "sha256": "e16f5fc3e5ff05ee5397e3a355455aba694999d47a8a850faaa6261fb8589532",
       "source": "ios/Packages/Emerald/LiveTerrain.swift"
     },
     "ios/Packages/Emerald/Materials.swift": {
@@ -1179,7 +1179,7 @@
     },
     "ios/Packages/Emerald/Package.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "047339858e789b9731efc599212506f5a26dea8552fb24e3350682eb106b473e",
+      "sha256": "a25fc43ad5f56a4aa778c85e0aa2bdc7a582efae74fe25cb9e107e9f8e8ccae7",
       "source": "ios/Packages/Emerald/Package.swift"
     },
     "ios/Packages/Emerald/PersonalCoil.swift": {
@@ -1254,12 +1254,12 @@
     },
     "ios/Packages/Emerald/Rules.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e042e472fef212793994474e99e9227049db4cc3efa8acc4d4210e241ca97137",
+      "sha256": "13d07f333827470bc63bda70d9835e753b51402f7486ca950cfccd68cc7d9b89",
       "source": "ios/Packages/Emerald/Rules.swift"
     },
     "ios/Packages/Emerald/Sources.txt": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "39521bd01b9fe08532bef8273f8ed643769d87d8759c9343ecc3bfa4efac0a20",
+      "sha256": "9c65d1e626bbb180bb4b4e92d7bc0b32e1d4491bf9a022c4be549e01c296a957",
       "source": "ios/Packages/Emerald/Sources.txt"
     },
     "ios/Packages/Emerald/Sources/AbraRig.swift": {
@@ -1279,7 +1279,7 @@
     },
     "ios/Packages/Emerald/Sources/AirGate.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "117635d4a2d533b0dc31d53879d6aecfc5b9446ce796f16f12bad8a638ec82dc",
+      "sha256": "3d6497b923cc6bc49bcb2b4edbb92fa89bb0b852a2b8f288b7ef66c3fff99f3a",
       "source": "ios/Packages/Emerald/Sources/AirGate.c"
     },
     "ios/Packages/Emerald/Sources/AirGate.h": {
@@ -1299,12 +1299,12 @@
     },
     "ios/Packages/Emerald/Sources/App.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "15484a5941691214fcf1bbe6f299dd8de665fe068feb35a25f7e206725372ef4",
+      "sha256": "149e466752dd19e4682ba22a02ab6739b7f0b2f4fe30278e96e0ebb4cbe06c0d",
       "source": "ios/Packages/Emerald/Sources/App.swift"
     },
     "ios/Packages/Emerald/Sources/Apprentice.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "8567160e9bd368476453966ff78a082c7b7034ac0808ed903772b892f1620e4b",
+      "sha256": "4d4b40823c1a50b7a844827951d9fbec0dc03460e70b04e506a20a04b68e513a",
       "source": "ios/Packages/Emerald/Sources/Apprentice.h"
     },
     "ios/Packages/Emerald/Sources/Arcade.metal": {
@@ -1344,7 +1344,7 @@
     },
     "ios/Packages/Emerald/Sources/ArenaJudgment.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f30aebd88cd47415a061ef116933f018f0d80272270fa3ff9bd0c9b2ed1005a2",
+      "sha256": "d170e80d293379b108755a729f61209d0667c132814ec6446b19739441fe0d83",
       "source": "ios/Packages/Emerald/Sources/ArenaJudgment.h"
     },
     "ios/Packages/Emerald/Sources/ArenaScore.swift": {
@@ -1364,7 +1364,7 @@
     },
     "ios/Packages/Emerald/Sources/AshField.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3683cf128cb0440e5292eee253f54d2bafd5cb016226d634fefb9c151cfeba02",
+      "sha256": "f042c7388746e414e2414e985eb43d4b7ab5188d0a1e7a5d06b04475f523840f",
       "source": "ios/Packages/Emerald/Sources/AshField.c"
     },
     "ios/Packages/Emerald/Sources/AshField.h": {
@@ -1404,7 +1404,7 @@
     },
     "ios/Packages/Emerald/Sources/Bag.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "70044b74c9ce2a8e938b02b792c964c7ccb0be1f9668f9456485849008564e5f",
+      "sha256": "300fc198638f62d8d2101565047350e5ef4ed706f052b11fb38d9f2f82c01fec",
       "source": "ios/Packages/Emerald/Sources/Bag.c"
     },
     "ios/Packages/Emerald/Sources/Bag.h": {
@@ -1414,7 +1414,7 @@
     },
     "ios/Packages/Emerald/Sources/BagHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b79411a5d455b778048c1d3dbd8f898d0ae609ff57e8a0d1bbf38278ddf9fb6c",
+      "sha256": "1dfc72a7ec5e65ae305d9afde4c78dc1bd39d40d804e4fba3091411ec463f087",
       "source": "ios/Packages/Emerald/Sources/BagHUD.swift"
     },
     "ios/Packages/Emerald/Sources/BagIcon.h": {
@@ -1429,7 +1429,7 @@
     },
     "ios/Packages/Emerald/Sources/BagText.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d7c53e4b2cc522315a0c1df5366e2509d08f876366bc59047cde226458ccaa9e",
+      "sha256": "4290efc965d63500196c1125c4d9ea38e16618b8cc96e93c4be124752d0b4928",
       "source": "ios/Packages/Emerald/Sources/BagText.h"
     },
     "ios/Packages/Emerald/Sources/BalanceSurface.metal": {
@@ -1464,37 +1464,37 @@
     },
     "ios/Packages/Emerald/Sources/BattlePalace.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b6651f066029b051710cb2c64898daf3a5b8a6cc905628fbff4b274486b55d9d",
+      "sha256": "68dc7ac96a445b96ee4c3740c27143cc5822bed8cf983d9a07f260a79c04953c",
       "source": "ios/Packages/Emerald/Sources/BattlePalace.h"
     },
     "ios/Packages/Emerald/Sources/BattlePike.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f5513534857097cfc833f119d6280bbfbef2078ffe3688bb527d59e2a3003cb6",
+      "sha256": "430ac6ecd42dd4259808061673e8ce026bfce9c8549cffad087b52e445477ba6",
       "source": "ios/Packages/Emerald/Sources/BattlePike.h"
     },
     "ios/Packages/Emerald/Sources/BattlePike.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "77b633fcbf2f70b9688d9a8a8ce51d048930965ffa772c4d885601bd215d95d9",
+      "sha256": "2528e25aacb1c227f426c1fe6f0e963bbde4f115c8c6d9929814e01783824e1c",
       "source": "ios/Packages/Emerald/Sources/BattlePike.swift"
     },
     "ios/Packages/Emerald/Sources/BattlePyramid.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "8999765e335f5bc9857b1aad68fbf45e3c4b9d4a92fffc5c408c7fc9df1616b0",
+      "sha256": "8371a36eec8e360926817199725a8ff5c55ff2f512c6a0c822e0857422bcf259",
       "source": "ios/Packages/Emerald/Sources/BattlePyramid.h"
     },
     "ios/Packages/Emerald/Sources/BattleReader.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a977222eeb5bc30853c904307a7544d6b036f6751069c48b66c2c09b45addf5d",
+      "sha256": "c6246f61bcef4e5893b47165dd7d1518c5dff2acfe8c41925d303b6ab5cea31c",
       "source": "ios/Packages/Emerald/Sources/BattleReader.c"
     },
     "ios/Packages/Emerald/Sources/BattleReader.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "8b2898b0eacd2866aef76d23640bd207dfe81edeb7341293e1c66e66c24f36b0",
+      "sha256": "4d58a6def419b13ed4062ce4379f7a5ca7f9123b388d5b5e898ac88eb02ebd75",
       "source": "ios/Packages/Emerald/Sources/BattleReader.h"
     },
     "ios/Packages/Emerald/Sources/BattleStage.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c6219316b1a0c337ea43c14465e8cb2b8faabe41b96016e355b46684ba61651d",
+      "sha256": "1f858978e68381364a5e0bbcc92482acbedc4516b90c2580a3a586531a06aa00",
       "source": "ios/Packages/Emerald/Sources/BattleStage.c"
     },
     "ios/Packages/Emerald/Sources/BattleStage.h": {
@@ -1519,12 +1519,12 @@
     },
     "ios/Packages/Emerald/Sources/Bedroom.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4d70bf66c3e8bb78ee193a2af4aa8a547d70b03031b7e04c859e25f1235c17c1",
+      "sha256": "cfdcf36b23be8638f523993d992361d203fbaff682b47953ea88b75ee5debbae",
       "source": "ios/Packages/Emerald/Sources/Bedroom.h"
     },
     "ios/Packages/Emerald/Sources/Berry.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "1e4ab7e829e0b0c3705698dbdc340ba78d5ba47df9b13a82b9473a367d17b857",
+      "sha256": "ef489f21df2fc6bfb5c9fb2670264259be7a9bb345eab9ba884e6fea5bddf140",
       "source": "ios/Packages/Emerald/Sources/Berry.c"
     },
     "ios/Packages/Emerald/Sources/Berry.h": {
@@ -1539,7 +1539,7 @@
     },
     "ios/Packages/Emerald/Sources/BerryBlender.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "5649bcc9772d5607df99bfd1043a4900adbb3dc00b136a0f55bcc0143b586eaa",
+      "sha256": "e68cbcc0e64ff989fe8cd8562b31c1cd7e0293b7e1c4d86116ed54ff53d90ea5",
       "source": "ios/Packages/Emerald/Sources/BerryBlender.c"
     },
     "ios/Packages/Emerald/Sources/BerryBlender.h": {
@@ -1554,7 +1554,7 @@
     },
     "ios/Packages/Emerald/Sources/BerryBlenderHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2a96e85ab0a69ea08c59a4cb147037ae3ecca2df14ef435f8bc11f52e5e7191c",
+      "sha256": "b5235a2d810cfd4ef1469f3d81d3fb65ef935873b90fae3a8070358d81ac7974",
       "source": "ios/Packages/Emerald/Sources/BerryBlenderHUD.swift"
     },
     "ios/Packages/Emerald/Sources/BerryCase.swift": {
@@ -1574,7 +1574,7 @@
     },
     "ios/Packages/Emerald/Sources/BerryCaseReader.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2fb50843cddf18fab979e93973afcf16cb16c26f0684134b37f3f2259bb58981",
+      "sha256": "87c8ad0f6e7e97ab9d7fd3c57b0cf1b139d7059fc3dbe90bbdf2ea3a92a035a7",
       "source": "ios/Packages/Emerald/Sources/BerryCaseReader.h"
     },
     "ios/Packages/Emerald/Sources/BerryHUD.swift": {
@@ -1584,7 +1584,7 @@
     },
     "ios/Packages/Emerald/Sources/BerryPlant.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "43a360101eb204d6f6462ea1facf507988e047529042eade2a46b51d182c3225",
+      "sha256": "7b29678bd3163318cd38fa32736a3885ed434ca6f2adc96575f6f569d65e9507",
       "source": "ios/Packages/Emerald/Sources/BerryPlant.c"
     },
     "ios/Packages/Emerald/Sources/BerryPlant.swift": {
@@ -1594,7 +1594,7 @@
     },
     "ios/Packages/Emerald/Sources/BerryUpdate.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b38d41936e6d571d507172f1105130a736a034417b9a28e18e81cb33a948073e",
+      "sha256": "c4eb2ac0c549bdc31aacecd395ddf06f1a79552126b3eede68d07598d0f390b9",
       "source": "ios/Packages/Emerald/Sources/BerryUpdate.c"
     },
     "ios/Packages/Emerald/Sources/BerryUpdate.h": {
@@ -1609,7 +1609,7 @@
     },
     "ios/Packages/Emerald/Sources/BirchRating.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "1c5bb4985c55066ac48c65e0d4955336ef221e0e7e5bf08d1b4117c1901a39ab",
+      "sha256": "c724d2c3ede91e9f3753226a53e84a7bb42613acea1a1780ebbaeb43f6713481",
       "source": "ios/Packages/Emerald/Sources/BirchRating.h"
     },
     "ios/Packages/Emerald/Sources/BlastBurn.metal": {
@@ -1634,7 +1634,7 @@
     },
     "ios/Packages/Emerald/Sources/BootService.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0554cf7a060e6e4636b315bdf2a06df7a7477e4e3f4c9977f31022a5fbf30ee3",
+      "sha256": "d11d46f8e875812743109f95d7bfe2b6abb54376f6ed0ba070b0e7b07b52139c",
       "source": "ios/Packages/Emerald/Sources/BootService.c"
     },
     "ios/Packages/Emerald/Sources/BootService.h": {
@@ -1649,7 +1649,7 @@
     },
     "ios/Packages/Emerald/Sources/Braille.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d6e482d81f41730ee3f4d0c115a27760a018842d20be10d6f662a669624e3244",
+      "sha256": "1d5b678442fda260d4ea8d96290c6a543da705584b952ad474eaf1d863cf6d3a",
       "source": "ios/Packages/Emerald/Sources/Braille.c"
     },
     "ios/Packages/Emerald/Sources/Braille.h": {
@@ -1674,7 +1674,7 @@
     },
     "ios/Packages/Emerald/Sources/Broadcast.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "21be3be13566b9804f3d4840fe3da86ca43b6eb06f00c3cd632c82961c0bef66",
+      "sha256": "28e8e49a0538a0d423875d5dde269fec8e525d1367fdb42b2b105f15ae8f358b",
       "source": "ios/Packages/Emerald/Sources/Broadcast.swift"
     },
     "ios/Packages/Emerald/Sources/Burrow.swift": {
@@ -1714,12 +1714,12 @@
     },
     "ios/Packages/Emerald/Sources/Capture.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a10bfdc8af4f62901f8165f3feab9aea33f4c7d950b492f1551c3529607f7fde",
+      "sha256": "ba7ea0d902a393a64480e7174472962ca6d8fa636ae9d91ac9a60b1e2fe6762b",
       "source": "ios/Packages/Emerald/Sources/Capture.swift"
     },
     "ios/Packages/Emerald/Sources/CaptureReturn.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ce0f66121109ae520380eb449c8cc35cb4ec30a4338fd01df238323c9bdb0ed7",
+      "sha256": "0e7879a2a854e52991667d4a99c3168868da6ec48e2c0547d95ce00fdb2152ca",
       "source": "ios/Packages/Emerald/Sources/CaptureReturn.h"
     },
     "ios/Packages/Emerald/Sources/CaptureReturn.swift": {
@@ -1729,7 +1729,7 @@
     },
     "ios/Packages/Emerald/Sources/CartridgeText.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "9f8a215f88409a03aec39a82ff8e61afaf8a0efb377509e0a6a295deb1c86c37",
+      "sha256": "bf2477554ac974b6428ef4c4fdfa995de0c37445eb02888a270d4389d5e43706",
       "source": "ios/Packages/Emerald/Sources/CartridgeText.h"
     },
     "ios/Packages/Emerald/Sources/CascoonRig.swift": {
@@ -1774,12 +1774,12 @@
     },
     "ios/Packages/Emerald/Sources/ClockFace.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "1c8441a7739ce8f1d064335d352ccab157193f9e9589666cfcaffce8c50fcb4f",
+      "sha256": "de508c1c0d3d919058839200bed93b31bd46e33499b92f3c007bc29d089bbbba",
       "source": "ios/Packages/Emerald/Sources/ClockFace.swift"
     },
     "ios/Packages/Emerald/Sources/ClockReader.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "65e997d273c72276b849fd2b27aad1f7fe35518671e3e8f234f432764bf3c60c",
+      "sha256": "0262aea682c47f757e7dbd3a88cfca8a9f6e0e59943751a5d07493283801a072",
       "source": "ios/Packages/Emerald/Sources/ClockReader.c"
     },
     "ios/Packages/Emerald/Sources/ClockReader.h": {
@@ -1794,7 +1794,7 @@
     },
     "ios/Packages/Emerald/Sources/ConditionFX.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a13c236048c961ca5a6158adb304036f4d0b809b8e7f9cbf3920d38f903beee8",
+      "sha256": "63686b88432679391d67703a08d6dd6dc82d5df064d28ca4f167a9705859ba28",
       "source": "ios/Packages/Emerald/Sources/ConditionFX.c"
     },
     "ios/Packages/Emerald/Sources/ConditionFX.h": {
@@ -1809,7 +1809,7 @@
     },
     "ios/Packages/Emerald/Sources/ContestAppeal.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "df5e16cdea4d03a58c71e48ca20d297e17c38afc3e879bd1591d63d0510c723c",
+      "sha256": "79c89cd97eeba5e38811cb1efd49835696976b1b5a26c27ee7d787250f6276a6",
       "source": "ios/Packages/Emerald/Sources/ContestAppeal.c"
     },
     "ios/Packages/Emerald/Sources/ContestAppeal.h": {
@@ -1829,7 +1829,7 @@
     },
     "ios/Packages/Emerald/Sources/ContestEntry.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "9feddd9d7d2e35234bc53da5d0fc2a27b4668846cb89212c58fbd61507f8fe0a",
+      "sha256": "cba6623896cf98d0bfc033660459d8427f970deb1e2956d07b4812c67498e95d",
       "source": "ios/Packages/Emerald/Sources/ContestEntry.c"
     },
     "ios/Packages/Emerald/Sources/ContestEntry.h": {
@@ -1849,7 +1849,7 @@
     },
     "ios/Packages/Emerald/Sources/ContestGallery.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c1124a394e0e1b22c545318abde6eecfcce823c8f50088639a504545871599f2",
+      "sha256": "d5043252be10724310f832e8485d28cf5c1fdb8dddd8faf3f9b78b7395dbda63",
       "source": "ios/Packages/Emerald/Sources/ContestGallery.c"
     },
     "ios/Packages/Emerald/Sources/ContestGallery.h": {
@@ -1864,7 +1864,7 @@
     },
     "ios/Packages/Emerald/Sources/ContestPainting.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "965837f6436198b607419ff4a04fba99b8540472f4aff1fb6d8913590f22ec1a",
+      "sha256": "2a984c272ce72a28517f68eb93282be9599e6bb27605951150752534613e6ec1",
       "source": "ios/Packages/Emerald/Sources/ContestPainting.c"
     },
     "ios/Packages/Emerald/Sources/ContestPainting.h": {
@@ -1879,7 +1879,7 @@
     },
     "ios/Packages/Emerald/Sources/ContestResults.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6c7e56cafe1c44b2d4bb39be19b1f5ec133b9394a2bf84add4c6532aa29c999c",
+      "sha256": "2ec8a77f6e71f5ce500ca455d8e2ef81b449b6044302208dcfe924e975dacc48",
       "source": "ios/Packages/Emerald/Sources/ContestResults.c"
     },
     "ios/Packages/Emerald/Sources/ContestResults.h": {
@@ -1929,7 +1929,7 @@
     },
     "ios/Packages/Emerald/Sources/CurrentRide.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "67f5336787049af930860dca2f59607c9c34e819a5827852b35268267e4ff2c8",
+      "sha256": "84c8e9098df34ea0cbdb620efc3b9491adbc9e94a70466d16a501b91e7ce7302",
       "source": "ios/Packages/Emerald/Sources/CurrentRide.c"
     },
     "ios/Packages/Emerald/Sources/CurrentRide.h": {
@@ -1949,7 +1949,7 @@
     },
     "ios/Packages/Emerald/Sources/DayCare.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3af15227ca66e6a2a7c5f460088a0d86c204fc8eb6e2bbffc7a4bfe015c3792c",
+      "sha256": "ba8bb6525975ac5c8dde00f9b9f9c9b53a4c8d6892831a143933ed563a67139a",
       "source": "ios/Packages/Emerald/Sources/DayCare.c"
     },
     "ios/Packages/Emerald/Sources/DayCare.h": {
@@ -1979,7 +1979,7 @@
     },
     "ios/Packages/Emerald/Sources/Decorations.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3f942b1b980be96e4aeec06228087fac3554cffeea93c1866f9dc4bbf3e46577",
+      "sha256": "6c8768c848bbd69819c265ef1e94a6146239fdf90e4339d2248b77f567cd9973",
       "source": "ios/Packages/Emerald/Sources/Decorations.c"
     },
     "ios/Packages/Emerald/Sources/Decorations.h": {
@@ -2009,7 +2009,7 @@
     },
     "ios/Packages/Emerald/Sources/DexEntry.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d441b355260f442a1bf6777e050eabcc32f8ca2dad8d3f3c9af8b693f95332c6",
+      "sha256": "cf03941cd26c333eb3d06d30c97ca2c3b439620a8740e7c24531adbf9ac2d30e",
       "source": "ios/Packages/Emerald/Sources/DexEntry.c"
     },
     "ios/Packages/Emerald/Sources/DexEntry.h": {
@@ -2024,7 +2024,7 @@
     },
     "ios/Packages/Emerald/Sources/DexSearch.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f00c62bef2d350eca379403e7d06718bd1cec8fb9fa8bd40f2bd581ba5e2f4df",
+      "sha256": "7757c4f44a81ef1a8bd0e4278338521d273821ad3c822251ffc29c907b5cab52",
       "source": "ios/Packages/Emerald/Sources/DexSearch.c"
     },
     "ios/Packages/Emerald/Sources/DexSearch.h": {
@@ -2039,7 +2039,7 @@
     },
     "ios/Packages/Emerald/Sources/DexSize.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "7cc4ebb0846156cc122a37537f44cdac0fc2f79d27b6c4a9b85676ba6decb6ba",
+      "sha256": "10f23c9a4dccbb0e1c82c83db447173c49bd8cc335958fc541345e7229e7df99",
       "source": "ios/Packages/Emerald/Sources/DexSize.c"
     },
     "ios/Packages/Emerald/Sources/DexSize.h": {
@@ -2054,7 +2054,7 @@
     },
     "ios/Packages/Emerald/Sources/DexViewer.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2e24a0d00a90e1eb013dcc6ee0f4c076fa04363a4f071269aa213ef145f24d30",
+      "sha256": "060bdad63f53765c3e827fcae64973e528a4119344107d4dec3d9e38f1bf7746",
       "source": "ios/Packages/Emerald/Sources/DexViewer.c"
     },
     "ios/Packages/Emerald/Sources/DexViewer.h": {
@@ -2074,12 +2074,12 @@
     },
     "ios/Packages/Emerald/Sources/DialogueSession.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0a12be7207ad0db02b722af7663310f836517ba6078fb68ce0160f63f1868c93",
+      "sha256": "5876909d257535b3e9064bafa1f1cb175f268f067c9066ac6d4cd4925bbb715c",
       "source": "ios/Packages/Emerald/Sources/DialogueSession.swift"
     },
     "ios/Packages/Emerald/Sources/Diploma.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a8d0791c7901c10df178515ea45bec1a94abf9e4b7609da454fd5593de9cc9e3",
+      "sha256": "ad60121bedb48ef1984238683319a79ac1d718a10811f3e5c4ab4a809cb5a2f0",
       "source": "ios/Packages/Emerald/Sources/Diploma.c"
     },
     "ios/Packages/Emerald/Sources/Diploma.h": {
@@ -2114,7 +2114,7 @@
     },
     "ios/Packages/Emerald/Sources/DojoLight.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "209095cdda30e679085b0308945d70449b41420c68751c573d20bf07a884d2ee",
+      "sha256": "b991e5414d0f5f53010667cf0f2ed3b01228ed4ba746dbb3d73373327f2c2196",
       "source": "ios/Packages/Emerald/Sources/DojoLight.c"
     },
     "ios/Packages/Emerald/Sources/DojoLight.h": {
@@ -2134,7 +2134,7 @@
     },
     "ios/Packages/Emerald/Sources/Dome.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3b47fc751f6e9c159d0cc75ca15ea5bd3c64bdc24716c67e492721820110aaf8",
+      "sha256": "f405711b3e1eebc12199857e15d67d613c84a5fa24ca503362f0ec57379aba2a",
       "source": "ios/Packages/Emerald/Sources/Dome.c"
     },
     "ios/Packages/Emerald/Sources/Dome.h": {
@@ -2159,7 +2159,7 @@
     },
     "ios/Packages/Emerald/Sources/Duel.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "dfb32cf465554c2eddb44095aae504559dd4393658e78567f803513d96686a72",
+      "sha256": "d24042466c038f5cf6065a5412277dbe36c294dea59cf693bca092eae60caafe",
       "source": "ios/Packages/Emerald/Sources/Duel.swift"
     },
     "ios/Packages/Emerald/Sources/DustoxRig.swift": {
@@ -2169,7 +2169,7 @@
     },
     "ios/Packages/Emerald/Sources/EasyChat.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b38564d4a6d5b236ecc92a05b3dffe61e98a89ff00b80bfbf30a432be7ac7c8e",
+      "sha256": "1cfa75b21a46b4cf22bc43702c6fde3e21ae9b596b00d04c15bd8755578857f5",
       "source": "ios/Packages/Emerald/Sources/EasyChat.c"
     },
     "ios/Packages/Emerald/Sources/EasyChat.h": {
@@ -2187,6 +2187,21 @@
       "sha256": "acc48825dd3d2e8506a431d26e589c17a063ad144802e0d91a9c62cbef7bf9fb",
       "source": "ios/Packages/Emerald/Sources/EasyChatHUD.swift"
     },
+    "ios/Packages/Emerald/Sources/Edition.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "229d3b38fb69ed930ec836d2c0a8f7f5b030af1ebc6b6345e3fba657f3c6867c",
+      "source": "ios/Packages/Emerald/Sources/Edition.c"
+    },
+    "ios/Packages/Emerald/Sources/Edition.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "52e9b44e1bfca1da8b5e6715a4164dade7fd93ca469bb453274bcefd8d8f438e",
+      "source": "ios/Packages/Emerald/Sources/Edition.h"
+    },
+    "ios/Packages/Emerald/Sources/EditionData.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "fd3e58debafdc3038bf989140319844bb9c151667a4836b6f3e5cd28f6258e86",
+      "source": "ios/Packages/Emerald/Sources/EditionData.h"
+    },
     "ios/Packages/Emerald/Sources/ElectrikeRig.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "sha256": "4af7331e3be8cd22371c94624e7cc8802ea5393af6a471c382cd3fa0285658b9",
@@ -2194,7 +2209,7 @@
     },
     "ios/Packages/Emerald/Sources/Emerald.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a0a3907f0bf2e5b40786164c4256e7c0fe7b8662fc3499260cc9aedc96abd7f5",
+      "sha256": "fcc681daa3f78b97d2183d6cbba1a930d5e8d7d380a85fc558c10f1f645c0fec",
       "source": "ios/Packages/Emerald/Sources/Emerald.c"
     },
     "ios/Packages/Emerald/Sources/EmeraldPanels.swift": {
@@ -2209,17 +2224,17 @@
     },
     "ios/Packages/Emerald/Sources/Encounter.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f33d77056809a6ee2e933cc561bcd9333c6beb0f89e9bf4e9c2ebfbb809d008c",
+      "sha256": "883ec2541336a056c139263ce4b5044334b506e83d3f92199609e6393726f936",
       "source": "ios/Packages/Emerald/Sources/Encounter.swift"
     },
     "ios/Packages/Emerald/Sources/EncounterHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e0bc397be007436d4c11c0a0284777658660f93ea5fc293a927bcd5b01c22468",
+      "sha256": "272100a5d3e811e27c4108835afbf8743d246ae7519e1bee0c4b8a40c13b23b1",
       "source": "ios/Packages/Emerald/Sources/EncounterHUD.swift"
     },
     "ios/Packages/Emerald/Sources/Evolution.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ef2a24b8be90cfc1568acc848488097246c994162539c0e984be30d003489fbc",
+      "sha256": "8ba339014a15bed30dc1a45f19230d89d26159bb926689e7ec37dde6701d0016",
       "source": "ios/Packages/Emerald/Sources/Evolution.c"
     },
     "ios/Packages/Emerald/Sources/Evolution.h": {
@@ -2254,17 +2269,17 @@
     },
     "ios/Packages/Emerald/Sources/Factory.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "5897eb1b1636ea1fe812995771dfa8179e372e9c27c3c64943ac3fe0ed258afa",
+      "sha256": "759871cb876f571d3cc2e6c8702d8acc5cb6220c2d1852d9e8f743315bf94fb7",
       "source": "ios/Packages/Emerald/Sources/Factory.c"
     },
     "ios/Packages/Emerald/Sources/Factory.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6c083d5e259707347c5cb7b3f9ad4efa207db82767d0b58525679d88fdbbca36",
+      "sha256": "21e614e282ab9089c165a35759e4de62978b68b8b66a625315a75b1b085eda58",
       "source": "ios/Packages/Emerald/Sources/Factory.h"
     },
     "ios/Packages/Emerald/Sources/Factory.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0c042d637451c0e1cc0b86114acaa325579ccc5e1994776e408c6c0b4afa0266",
+      "sha256": "45fb2c2a3e63727e7f1373b5ff9f81ff3f2dd297523f346c3abf1df548e2dc04",
       "source": "ios/Packages/Emerald/Sources/Factory.swift"
     },
     "ios/Packages/Emerald/Sources/FactoryHUD.swift": {
@@ -2274,17 +2289,17 @@
     },
     "ios/Packages/Emerald/Sources/FallarborInterior.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3abe7ae31119e629f2973c986bea8a26d784767589fa4674bd03a338d7e34d53",
+      "sha256": "9d6b9daef6ae21af23a6daf11a754fb8edb687bec00afc268a5192c7eaf81325",
       "source": "ios/Packages/Emerald/Sources/FallarborInterior.swift"
     },
     "ios/Packages/Emerald/Sources/FallarborTent.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6c750c6c7b96eef6b676a23ba471df790062b304c7d6c28f49511990fe401d14",
+      "sha256": "1f22976a99dbe50647791aade1fcd14b47ffe5b3f605a1446116205c2974b5d8",
       "source": "ios/Packages/Emerald/Sources/FallarborTent.h"
     },
     "ios/Packages/Emerald/Sources/Feeding.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a6df83ec93bbc484bb1d2a0ccd2fd75a41b4592ab7fc2ad0190ab75c51277324",
+      "sha256": "b872beb627b9c9bca36637a60bf59c47cb1e6484b27905d67bde21901b4bd8e5",
       "source": "ios/Packages/Emerald/Sources/Feeding.c"
     },
     "ios/Packages/Emerald/Sources/Feeding.h": {
@@ -2299,7 +2314,7 @@
     },
     "ios/Packages/Emerald/Sources/FeedingHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d14e9426fb6d8b328e3c684c4f5664a21f9f8159273066e11c9a433a9a2560ac",
+      "sha256": "c428ef6414fb2142a404f2f64ed08606239b6a3be68837315a207b078c4c0176",
       "source": "ios/Packages/Emerald/Sources/FeedingHUD.swift"
     },
     "ios/Packages/Emerald/Sources/FeedingInk.swift": {
@@ -2319,12 +2334,12 @@
     },
     "ios/Packages/Emerald/Sources/FieldBloom.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0cbc7fe2e6e87725f25f7b737096eac939bcd48590ef3feef18a930abfaf0cfc",
+      "sha256": "36072ad48de0b799a769fee9337bf197e5043dedecba794ee4f720d83caa5fda",
       "source": "ios/Packages/Emerald/Sources/FieldBloom.c"
     },
     "ios/Packages/Emerald/Sources/FieldBloom.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "60c9a942f27542820684bf9ccc02854636e361d014a40471f9824325cec5506d",
+      "sha256": "90eecf647a6ae7dbb05bf12b6cfca66314cac2d0dc35aa799e1a35fdd1659f34",
       "source": "ios/Packages/Emerald/Sources/FieldBloom.h"
     },
     "ios/Packages/Emerald/Sources/FieldBloom.swift": {
@@ -2344,7 +2359,7 @@
     },
     "ios/Packages/Emerald/Sources/FieldHandoff.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "057fd7dc0f11812ae263c0341b06f95c1d9c8949297321ef84af990682958189",
+      "sha256": "6de05ba4bc7061ba85d4fc2a74a7a0abdcb9a799d126a63c39ca0a9516aa3923",
       "source": "ios/Packages/Emerald/Sources/FieldHandoff.swift"
     },
     "ios/Packages/Emerald/Sources/FieldLegend.swift": {
@@ -2359,7 +2374,7 @@
     },
     "ios/Packages/Emerald/Sources/Fishing.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c2ec869cdfaa82474be4df7e6e64a1ac334e9759416b134623eb0667231978e1",
+      "sha256": "9b3447dfc6cf6cf5a426a05874f4ae6ff98f4f69f50769bb4b00bcf4df2dac63",
       "source": "ios/Packages/Emerald/Sources/Fishing.c"
     },
     "ios/Packages/Emerald/Sources/Fishing.h": {
@@ -2399,12 +2414,12 @@
     },
     "ios/Packages/Emerald/Sources/FlyHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "46db09165bd5bb573e33b5e8fc28e0e3c330dafa89e37c0cc750387e92e24169",
+      "sha256": "7664d36c2aa830afd92f5779cf92dbc3236220ceee44083d8ef16819acac2c06",
       "source": "ios/Packages/Emerald/Sources/FlyHUD.swift"
     },
     "ios/Packages/Emerald/Sources/FlyMap.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "57b0d27732dba9aad489af5ceca34a2aabc4db36347882ddb30c19688a5cbd22",
+      "sha256": "2f2975aa91995edb297a8da80a561b2b71349e1d79c980441edf61afa60d9b9e",
       "source": "ios/Packages/Emerald/Sources/FlyMap.c"
     },
     "ios/Packages/Emerald/Sources/FlyMap.h": {
@@ -2439,7 +2454,7 @@
     },
     "ios/Packages/Emerald/Sources/FrontierPass.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e18f712e5040d37ada01003c5641cc15f744d671b9f25d40a104624433acc006",
+      "sha256": "46abbdc1c340c0ed39d38555b88c649855cbd256fd71972c5a11a6cb362d7e39",
       "source": "ios/Packages/Emerald/Sources/FrontierPass.c"
     },
     "ios/Packages/Emerald/Sources/FrontierPass.h": {
@@ -2459,12 +2474,12 @@
     },
     "ios/Packages/Emerald/Sources/FrontierPassHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "1db29f5650936b1704c2d296c38e8374980afe3360b013a45063282e81ba286d",
+      "sha256": "a5924682f708dab2ea0e80ffe997c6ac3f4978aa5a6269ccc9d6c92d4e648d7e",
       "source": "ios/Packages/Emerald/Sources/FrontierPassHUD.swift"
     },
     "ios/Packages/Emerald/Sources/FrontierRecords.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0741709207337049c2ada6235568895beb747887c866ceb7f3e8f99acc000862",
+      "sha256": "7770806aa93c998d4a60ccbd8a3adb1b8026dac42670e355260ace353f49ea60",
       "source": "ios/Packages/Emerald/Sources/FrontierRecords.c"
     },
     "ios/Packages/Emerald/Sources/FrontierRecords.h": {
@@ -2489,12 +2504,12 @@
     },
     "ios/Packages/Emerald/Sources/Game.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2bbf015729cd1e7171d5be511ddc3e93ad6afce09437773f6ece1ce321915d1a",
+      "sha256": "555cd34fdcd5b7552439086f7989b3a9a4772103848e96f5dd483151ca486b72",
       "source": "ios/Packages/Emerald/Sources/Game.h"
     },
     "ios/Packages/Emerald/Sources/GameCorner.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ddd232199cde7d17c6ce2f1bbf41de583fd00113b35ee81f9dbe8d6793514541",
+      "sha256": "e44724020d154dfb6b00d8533b87d7c75ca24e14967da980f5ea87c93a5ad72e",
       "source": "ios/Packages/Emerald/Sources/GameCorner.c"
     },
     "ios/Packages/Emerald/Sources/GameCorner.h": {
@@ -2504,7 +2519,7 @@
     },
     "ios/Packages/Emerald/Sources/GameCorner.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "15dbea37275c45420fdf8936939ac3e83c15ad6405df93743fc48cdac254f509",
+      "sha256": "0e7cc529d1d1ad2d8498791f7789936dac5d75cc369ca4726110250c8a577578",
       "source": "ios/Packages/Emerald/Sources/GameCorner.swift"
     },
     "ios/Packages/Emerald/Sources/GameCornerHUD.swift": {
@@ -2529,7 +2544,7 @@
     },
     "ios/Packages/Emerald/Sources/GlassWorkshop.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6abc0eef7af68b4302dee4b3163ffde161a56b4d7bacb6d21b0171c006af8105",
+      "sha256": "226b88fb87c15fbd9aac8188c4ae784090da4d89cf472f87585a2e76d3a18846",
       "source": "ios/Packages/Emerald/Sources/GlassWorkshop.c"
     },
     "ios/Packages/Emerald/Sources/GlassWorkshop.h": {
@@ -2544,7 +2559,7 @@
     },
     "ios/Packages/Emerald/Sources/GlassWorkshopHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d778388c41ff34d45795c347d954c530b9a8c3d44efb5a6bfccdfc106278adba",
+      "sha256": "d67c6e61866f69c1ad0efef63a3405f5ee6fac613772dd74c71f12068654d269",
       "source": "ios/Packages/Emerald/Sources/GlassWorkshopHUD.swift"
     },
     "ios/Packages/Emerald/Sources/GolbatRig.swift": {
@@ -2614,22 +2629,22 @@
     },
     "ios/Packages/Emerald/Sources/HallOfFame.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6d48032328ac8c86e04b546f4c625b5f13fd731ad05d689622aeeb86bfe34f3d",
+      "sha256": "ee4cedd3258e4250aedd0229392de9b5e65d3c681f84c5cacce195c26bcda606",
       "source": "ios/Packages/Emerald/Sources/HallOfFame.c"
     },
     "ios/Packages/Emerald/Sources/HallOfFame.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e7f3b157725781b21d507616d6c521706865c8ec8f4594d13e26d46a158ed804",
+      "sha256": "94593fd2aff58da7139932946d2f9c9274dfd8c275d9374b8e0dfd2cdebba9bd",
       "source": "ios/Packages/Emerald/Sources/HallOfFame.h"
     },
     "ios/Packages/Emerald/Sources/HallOfFame.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "bc41093688e0eaffc5d108576908523540df081adbc51bd5435a672f06c63a4c",
+      "sha256": "1d27f221fa1a3607b15a322e5213c72a342dae3987184f39f67c51799ea58db0",
       "source": "ios/Packages/Emerald/Sources/HallOfFame.swift"
     },
     "ios/Packages/Emerald/Sources/HallReplay.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "8578ebe4cc9f96d11d02b245738e0b4579ac287b131cc54575fffd2eb5c09059",
+      "sha256": "7e2ee2d9c26355a93c931d13fd8716284c3c3e10f535914d6739472242f8380d",
       "source": "ios/Packages/Emerald/Sources/HallReplay.c"
     },
     "ios/Packages/Emerald/Sources/HallReplay.h": {
@@ -2659,7 +2674,7 @@
     },
     "ios/Packages/Emerald/Sources/Hatch.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "675ce715741192ed9c8744edcc3cb72a07e78ec4e0a20f8ccf0ab2354c9bdadc",
+      "sha256": "91911d1313b909d91b6b4d93864214ca8aa5f6b0b51bb35df91e67ebd55f20e2",
       "source": "ios/Packages/Emerald/Sources/Hatch.c"
     },
     "ios/Packages/Emerald/Sources/Hatch.swift": {
@@ -2674,7 +2689,7 @@
     },
     "ios/Packages/Emerald/Sources/Healing.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fe80754bf38d9b336580710c00a62d5df8e81659a4adf5bf7fdd9c51f428dbdf",
+      "sha256": "7ee2ee1349d2ec215a49797fd5bc6ffb93231293fd5d827e97a5de957a2230e0",
       "source": "ios/Packages/Emerald/Sources/Healing.c"
     },
     "ios/Packages/Emerald/Sources/Healing.h": {
@@ -2689,7 +2704,7 @@
     },
     "ios/Packages/Emerald/Sources/HitResult.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4dbbaed04418f8bead90e00c04cf6459659e29b4848deb92a03f60c3b29dc0ae",
+      "sha256": "b7819578e648263462d50e5675da367ce62cbb9313d1ed8250f2391d638b93a7",
       "source": "ios/Packages/Emerald/Sources/HitResult.c"
     },
     "ios/Packages/Emerald/Sources/HitResult.h": {
@@ -2699,7 +2714,7 @@
     },
     "ios/Packages/Emerald/Sources/HitResult.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "833001e09bd293a6f351b78ff677db27b8a51a24f661bf96ef19e72b828c31da",
+      "sha256": "04dce6490303de23d24bc26185e518ecf21bdc3b6ff3772d3b367a8347d2ec8b",
       "source": "ios/Packages/Emerald/Sources/HitResult.swift"
     },
     "ios/Packages/Emerald/Sources/Horizon.swift": {
@@ -2709,7 +2724,7 @@
     },
     "ios/Packages/Emerald/Sources/HumanCatalog.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "8987dba02be06266d2e525e0fa350198ae8a4d687caeea625152677ffdbf5ea7",
+      "sha256": "1e175440ede6d8bed624cc43e8c0dca99621aca686aef38d112e32dad151628d",
       "source": "ios/Packages/Emerald/Sources/HumanCatalog.swift"
     },
     "ios/Packages/Emerald/Sources/HuntailRig.swift": {
@@ -2729,7 +2744,7 @@
     },
     "ios/Packages/Emerald/Sources/IceGym.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "7a93607dff2c5e3cb90b0be8b3f0f9959dc721aab666ecc7d6899b07350fd685",
+      "sha256": "5d3bf3462c1164d838f80a13a12f70c56aab14583048e0739aedf275542e563c",
       "source": "ios/Packages/Emerald/Sources/IceGym.c"
     },
     "ios/Packages/Emerald/Sources/IceGym.h": {
@@ -2749,7 +2764,7 @@
     },
     "ios/Packages/Emerald/Sources/IndexBook.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "762cfa342d729030573e5dbebd82a4489ab3071d6e7f05b74f038bd395531d78",
+      "sha256": "c159d23d45d2732bc0f4da68dc4e149aeca48d106185a2f115be6e7c0b121bc2",
       "source": "ios/Packages/Emerald/Sources/IndexBook.c"
     },
     "ios/Packages/Emerald/Sources/IndexBook.h": {
@@ -2759,17 +2774,17 @@
     },
     "ios/Packages/Emerald/Sources/IndexBook.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "aa98ef9301049f4b02cc53df6e68e06628ad5d147a8e37d393afa361bd587b44",
+      "sha256": "e1e32f2c9c64b47402dd3e20a722f45f8c9676579532c416d0ba6420f7126f6a",
       "source": "ios/Packages/Emerald/Sources/IndexBook.swift"
     },
     "ios/Packages/Emerald/Sources/IslandEvents.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4443206767fdd64801b32598d4c629e64fa468b8146b565cb691f947875ec244",
+      "sha256": "b609061c0ac01fdb6cfc3c20dfd6046b8b73772b159ed0f7897d530dbbf6d1ca",
       "source": "ios/Packages/Emerald/Sources/IslandEvents.h"
     },
     "ios/Packages/Emerald/Sources/IslandEvents.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "7e9515f4a4eea3931fbb4c9678bb7bea6040c24bf1842293f581a798370191eb",
+      "sha256": "034282f652beead392c30a678480d775d8c5959a80e92f683e5fbe2101c4376a",
       "source": "ios/Packages/Emerald/Sources/IslandEvents.swift"
     },
     "ios/Packages/Emerald/Sources/JirachiRig.swift": {
@@ -2784,7 +2799,7 @@
     },
     "ios/Packages/Emerald/Sources/Journey.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "26636ffc919da1a37501e9be279d041cfd56c8c559a81356c2d92f2775406239",
+      "sha256": "05808727dfc38083faa66778af00f74a58048ef20ebce4b91b0da2a1412a853f",
       "source": "ios/Packages/Emerald/Sources/Journey.swift"
     },
     "ios/Packages/Emerald/Sources/JourneyTrace.swift": {
@@ -2817,6 +2832,11 @@
       "sha256": "1748545573acf34fd80874b5e2e8197959e225cc5f84be00f583ae4638825e11",
       "source": "ios/Packages/Emerald/Sources/LanturnRig.swift"
     },
+    "ios/Packages/Emerald/Sources/Latin.h": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "7b14af29946f727fa52c1b8c06ffa50022903e95b89336cf832035eb852dd3ae",
+      "source": "ios/Packages/Emerald/Sources/Latin.h"
+    },
     "ios/Packages/Emerald/Sources/LatiosRig.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "sha256": "e309242dd7bcc1a01e9aa3cc592d293bbb9b8f3db13b7ad4bfe7923157534860",
@@ -2824,7 +2844,7 @@
     },
     "ios/Packages/Emerald/Sources/LearnMove.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fcc215402c247bb1a7173c852f8c48c68fd090e2bebd2b46c8fc710c5dd4ba30",
+      "sha256": "0ed5e8fd87b31dc840e15dbc73bffa6ec02e3288cbd8582df4027874ff6660c8",
       "source": "ios/Packages/Emerald/Sources/LearnMove.c"
     },
     "ios/Packages/Emerald/Sources/LearnMove.h": {
@@ -2834,7 +2854,7 @@
     },
     "ios/Packages/Emerald/Sources/LearnMove.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b60890ffe5f669386a83e09b131ab20267fedb0fe009e2bb982508eda04a1119",
+      "sha256": "d5b6a3bb3904c0347b027dfb638c6def79908d2659d34d9cb469322f25bc83a4",
       "source": "ios/Packages/Emerald/Sources/LearnMove.swift"
     },
     "ios/Packages/Emerald/Sources/LedgeRelief.swift": {
@@ -2874,7 +2894,7 @@
     },
     "ios/Packages/Emerald/Sources/LilycoveLady.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e357501f364fdb6a1729acfc2c61fddded54f7564a6bf0a6ff506db70e85f969",
+      "sha256": "eb520f4b25e5baca76469bed27af391d70df07ed25c679ad29f57eedfd6a975b",
       "source": "ios/Packages/Emerald/Sources/LilycoveLady.h"
     },
     "ios/Packages/Emerald/Sources/LinooneRig.swift": {
@@ -2884,7 +2904,7 @@
     },
     "ios/Packages/Emerald/Sources/LocationPlacard.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "912d44a1978714faa58a66c3589204b10a9e63d1c0ed9406859f1411958e756a",
+      "sha256": "960f83d06118b6e4d4d585c1a6c4888fc53d3c3f8078f60f339c344e474567f1",
       "source": "ios/Packages/Emerald/Sources/LocationPlacard.c"
     },
     "ios/Packages/Emerald/Sources/LocationPlacard.h": {
@@ -2949,7 +2969,7 @@
     },
     "ios/Packages/Emerald/Sources/MailPreview.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d8cb713bec227a85146ccc214659848832f39ccd96ba09ff9db8dab33856629d",
+      "sha256": "682854a2729fbb0356eeefb595bcf6ce06421b4c0f15d8328f3af3fbc0c17c66",
       "source": "ios/Packages/Emerald/Sources/MailPreview.c"
     },
     "ios/Packages/Emerald/Sources/MailPreview.h": {
@@ -2989,7 +3009,7 @@
     },
     "ios/Packages/Emerald/Sources/Market.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "bb6c16f548f655cff3c775e2b8855431ab99fb3f34f4b3926e37eede48573715",
+      "sha256": "5619b69607d4c7bf75b0a6a1c1925d7e2c42da151f1f7a1c31c5830f2f6eaf66",
       "source": "ios/Packages/Emerald/Sources/Market.c"
     },
     "ios/Packages/Emerald/Sources/Market.h": {
@@ -3014,7 +3034,7 @@
     },
     "ios/Packages/Emerald/Sources/MatchCall.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "5444c38dcdfc97b5648b8e8e8119913c3ea807a08aac3b0ca47dc191b938a3f8",
+      "sha256": "5d5d573308b9039cd52b82674160cd1a167976a9221cc83cd25032b54c0216dc",
       "source": "ios/Packages/Emerald/Sources/MatchCall.c"
     },
     "ios/Packages/Emerald/Sources/MatchCall.h": {
@@ -3029,12 +3049,12 @@
     },
     "ios/Packages/Emerald/Sources/MatchCallContacts.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2376e7826f0476095fe02b6cebd3f3f9a17c9a36291e358f9bc11721f08f0c84",
+      "sha256": "7e2dfe2b22a5bfee877319aefaee70925132c4396e6d6cc2a8504cc56ee393cc",
       "source": "ios/Packages/Emerald/Sources/MatchCallContacts.h"
     },
     "ios/Packages/Emerald/Sources/MauvilleMan.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "8fdb73fb0fdf628cc15ce3f7fc3ed1293a7d8f779a523a6f478477ee3b7ed88c",
+      "sha256": "2d0642eb37cc15fd2167ba30473eedecab969d4fc783f41575095a793dbe6594",
       "source": "ios/Packages/Emerald/Sources/MauvilleMan.c"
     },
     "ios/Packages/Emerald/Sources/MauvilleMan.h": {
@@ -3089,7 +3109,7 @@
     },
     "ios/Packages/Emerald/Sources/MirageTower.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "9c4d546a1c11febff1bf36b019b5b7c35a4fc55a65ff04ba09f783268f46bd3f",
+      "sha256": "78bf43d2b44416d3ac54860388825307fbf657bd92615db4b47ac786b64e4a8f",
       "source": "ios/Packages/Emerald/Sources/MirageTower.swift"
     },
     "ios/Packages/Emerald/Sources/MoveAdaptation.swift": {
@@ -3269,7 +3289,7 @@
     },
     "ios/Packages/Emerald/Sources/MoveDeleter.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "171181a9432cd8de728471c2c4b1d0d52040b5cfd7a470d585730747566eb642",
+      "sha256": "a65081d78f1909a86ca33822c1367e626da14ec4b5f643d20bcc3463f5ce2ad0",
       "source": "ios/Packages/Emerald/Sources/MoveDeleter.c"
     },
     "ios/Packages/Emerald/Sources/MoveDeleter.h": {
@@ -3889,7 +3909,7 @@
     },
     "ios/Packages/Emerald/Sources/MuseumDesk.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a8052ee2d989c5af6157b19064947315c222181d138394d3b463cf3691b17328",
+      "sha256": "532a392bed25526d0e4a29bf8df6d2d0754feace213c5c11e627eeaa76afe7cf",
       "source": "ios/Packages/Emerald/Sources/MuseumDesk.c"
     },
     "ios/Packages/Emerald/Sources/MuseumDesk.h": {
@@ -3904,7 +3924,7 @@
     },
     "ios/Packages/Emerald/Sources/MysteryGift.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "30d0737b4bd5849ca736d1c367b57fdeedcf7a583afce815fc4be57a1851ea8c",
+      "sha256": "27cf8c14c2fe5da06bc20717eb28f797e33241b3a81a66e0194fc40aa1206106",
       "source": "ios/Packages/Emerald/Sources/MysteryGift.c"
     },
     "ios/Packages/Emerald/Sources/MysteryGift.h": {
@@ -3919,7 +3939,7 @@
     },
     "ios/Packages/Emerald/Sources/NPCTrade.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "14a489f9c534ac521acc7228c2bbe0db5b3d5e4af3e6533845a6000598a1f57d",
+      "sha256": "a47d7a147fd50a63ca089c25137c463c8da57ca740de93842d2b41d42e82a0da",
       "source": "ios/Packages/Emerald/Sources/NPCTrade.c"
     },
     "ios/Packages/Emerald/Sources/NPCTrade.h": {
@@ -3949,12 +3969,12 @@
     },
     "ios/Packages/Emerald/Sources/NameRater.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "306b89b81c684c3c1cb2ef3277e766e933893d6b463b62bc258da5a1cfcc92ba",
+      "sha256": "520affd4021d312bb4aac4f026097d23ca80ccb8dcbc969f67a551da5032a59a",
       "source": "ios/Packages/Emerald/Sources/NameRater.h"
     },
     "ios/Packages/Emerald/Sources/NavPages.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "102202b3a7382ef929870b7a0b4d11f86bf5379fd43ce7fd487daca5e2fdac4a",
+      "sha256": "8b244750ff063fd73377c9a75bbc1c7acf1c058a461a3073155e3aae38d68b26",
       "source": "ios/Packages/Emerald/Sources/NavPages.c"
     },
     "ios/Packages/Emerald/Sources/NavPages.h": {
@@ -3964,7 +3984,7 @@
     },
     "ios/Packages/Emerald/Sources/NavPages.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "31a71dc7d88ce44510ad04d49dbfd71ca04f6bb9408df099d21af881d830162e",
+      "sha256": "b6179ba7e5b75d6abdebcf983e4634542fc80776066e65837750be3c7df414b3",
       "source": "ios/Packages/Emerald/Sources/NavPages.swift"
     },
     "ios/Packages/Emerald/Sources/Nidoran_MRig.swift": {
@@ -3999,7 +4019,7 @@
     },
     "ios/Packages/Emerald/Sources/Opening.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d0ea093c93052fb28a4e730a999d29b21e7da1d904d8c488938d83d4dc654a46",
+      "sha256": "0415f380eddef8c51e8da2b46f8d3b1c8c8e2dc08eaae7216d6a69b155a6419b",
       "source": "ios/Packages/Emerald/Sources/Opening.c"
     },
     "ios/Packages/Emerald/Sources/Opening.h": {
@@ -4009,7 +4029,7 @@
     },
     "ios/Packages/Emerald/Sources/Opening.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fc383863bec3c928db8ae953c07a4fd1269bc1d246074d37763f2b9fc01109d2",
+      "sha256": "548b9121f28f7a8123073a48d2ac3148a2bda44759b0ede1efb4c3bca109ac2d",
       "source": "ios/Packages/Emerald/Sources/Opening.swift"
     },
     "ios/Packages/Emerald/Sources/OpeningArt.swift": {
@@ -4024,7 +4044,7 @@
     },
     "ios/Packages/Emerald/Sources/OrbitGym.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ef1da1c6f292e9026276e436fd238f4fec5586d3d6b41deaa60b94e0562b7574",
+      "sha256": "c90ca60f64450f3b37b417c2113f3c689aa24e75219f1b897758c03bc6eb1dab",
       "source": "ios/Packages/Emerald/Sources/OrbitGym.c"
     },
     "ios/Packages/Emerald/Sources/OrbitGym.h": {
@@ -4054,7 +4074,7 @@
     },
     "ios/Packages/Emerald/Sources/PCItems.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "236f83bc636cf5c2ef784619f0e817100c199cab69f28ea4ee6c8adff5293a94",
+      "sha256": "6b6e80d1b0ee32c52a4ee4c63f91888473983b6e8222956ac72680688de0d16f",
       "source": "ios/Packages/Emerald/Sources/PCItems.c"
     },
     "ios/Packages/Emerald/Sources/PCItems.h": {
@@ -4064,7 +4084,7 @@
     },
     "ios/Packages/Emerald/Sources/PCItems.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "daa399d0462ad916f7ea2e63912e119d6be08e1afe91d07308be4af796b893db",
+      "sha256": "738af18dfd26d8c5c4552fd417d669aab5c1b6db6cb926bdfcba95b6a082f9dd",
       "source": "ios/Packages/Emerald/Sources/PCItems.swift"
     },
     "ios/Packages/Emerald/Sources/PackCache.swift": {
@@ -4094,12 +4114,12 @@
     },
     "ios/Packages/Emerald/Sources/PairEffects.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "513256a3937f37021fe097e92193f8b7221dcccf895acb953acc399961f420ee",
+      "sha256": "a6bd14648a13a1a8ae00e7bdd13f0093ee585f96568e2315bd76e9fe15e809ec",
       "source": "ios/Packages/Emerald/Sources/PairEffects.swift"
     },
     "ios/Packages/Emerald/Sources/PairedBattle.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a8001c02955ebf657c20bb0422b738c7781db45d4efcc017972b7a6dec0b274f",
+      "sha256": "1d63cf68a6659f1cd70c0dbd564bf80ede3d6765a98d751bbfe1ef5b5c119a58",
       "source": "ios/Packages/Emerald/Sources/PairedBattle.c"
     },
     "ios/Packages/Emerald/Sources/PairedBattle.h": {
@@ -4109,12 +4129,12 @@
     },
     "ios/Packages/Emerald/Sources/PairedBattle.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4c338f6c4881f039be42c2e43f30720d463fd44d6a00bf29a8d4eafe41a365ba",
+      "sha256": "c60738f9a0313ae8e0d264edc9bf15e0d87567321ef97a68a864ea77cf680bc9",
       "source": "ios/Packages/Emerald/Sources/PairedBattle.swift"
     },
     "ios/Packages/Emerald/Sources/PartnerSelect.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "185377e3cece934f9d13d728410cafc895b8ce754b65c90f306e3519f65fdb2e",
+      "sha256": "31df0ccea4aee80f41df9cbb6585ab24e8aeb566dec543a69b49156495c29ea7",
       "source": "ios/Packages/Emerald/Sources/PartnerSelect.c"
     },
     "ios/Packages/Emerald/Sources/PartnerSelect.h": {
@@ -4129,7 +4149,7 @@
     },
     "ios/Packages/Emerald/Sources/Party.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fcf73b0dec3694007ce6d0ba45e99ed4607e2e095077c5adee2f06f9c5959a1a",
+      "sha256": "0fce8cc52dfc914a792c403092f086ababac22b05b5be53e63ea66910a5f1806",
       "source": "ios/Packages/Emerald/Sources/Party.c"
     },
     "ios/Packages/Emerald/Sources/PartyHUD.swift": {
@@ -4149,17 +4169,17 @@
     },
     "ios/Packages/Emerald/Sources/PartyName.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "1bab73c1eb5eaeabdc0ce34d7beb117ecab91fd4f19dc9050c0803c89a893065",
+      "sha256": "7644e1b313f4f399d436caef11b28fb97b7b89d78dd9c9c0635ad596ef3ce75a",
       "source": "ios/Packages/Emerald/Sources/PartyName.h"
     },
     "ios/Packages/Emerald/Sources/PartyPartner.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "91ffb4a2b3832527920c1de2088ab07a06c06a4152e482661f1fd7198867f4c4",
+      "sha256": "a20ca94e5c7ed4f1e1fa1a325afcc63d2be033b1a0d2f94d2d6eaf3e0576f594",
       "source": "ios/Packages/Emerald/Sources/PartyPartner.h"
     },
     "ios/Packages/Emerald/Sources/PartyRecovery.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "5f532e756dbef50cade4298e6f3320894c8c03da4579941c19ad3d25767f2492",
+      "sha256": "6d998788fe919a207281ca8b8d716789f709d6bca775ddbe9f058b4c7756a831",
       "source": "ios/Packages/Emerald/Sources/PartyRecovery.h"
     },
     "ios/Packages/Emerald/Sources/PartyRoster.h": {
@@ -4169,7 +4189,7 @@
     },
     "ios/Packages/Emerald/Sources/PartySummary.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "6f7647306e2280f6721c7ba609ded9042a6acf970f5bb1e1178b64cbcda300d5",
+      "sha256": "e0b5c168ccbda189b860dc698b59ce4f02e72fda14e8ab6e4ca32e8809f8d282",
       "source": "ios/Packages/Emerald/Sources/PartySummary.c"
     },
     "ios/Packages/Emerald/Sources/PartySummary.h": {
@@ -4214,7 +4234,7 @@
     },
     "ios/Packages/Emerald/Sources/PoisonWalk.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "678a470301a0dfe1b5cdc79be58fb5f66710b4640443da89dbc9e65d6cabeb26",
+      "sha256": "f13d90522a3b82571fcb8393881fa00ff786a4c4665960f334455def98946dea",
       "source": "ios/Packages/Emerald/Sources/PoisonWalk.h"
     },
     "ios/Packages/Emerald/Sources/PoisonWalk.swift": {
@@ -4229,7 +4249,7 @@
     },
     "ios/Packages/Emerald/Sources/PowderJar.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c27110357148de4ba2293c9ff2d7207db6f9761595e44387bb307c97891d2909",
+      "sha256": "4981683eb78c4e790ba6678e31dd3619f8ba2c21e0aa0be89af66ac014ce15e4",
       "source": "ios/Packages/Emerald/Sources/PowderJar.c"
     },
     "ios/Packages/Emerald/Sources/PowderJar.h": {
@@ -4239,7 +4259,7 @@
     },
     "ios/Packages/Emerald/Sources/PowderJar.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "cb8966fa31e1db1a7d70bd46b5337b2ebf54efa299df70d468b977666903ce93",
+      "sha256": "f04918c972d148c96188eb26c3510cae17d2c41c9cbb6d5d3201f87b777f68c0",
       "source": "ios/Packages/Emerald/Sources/PowderJar.swift"
     },
     "ios/Packages/Emerald/Sources/PowderJarHUD.swift": {
@@ -4264,7 +4284,7 @@
     },
     "ios/Packages/Emerald/Sources/PyramidBag.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3502abb68d7b49e620cb31b1fc1288b1ad3eda62cf18236fd49fb378e5b684e8",
+      "sha256": "27025f1f65281b7c266a1e3351521002e74f15e053e58a498741360c44d2e000",
       "source": "ios/Packages/Emerald/Sources/PyramidBag.h"
     },
     "ios/Packages/Emerald/Sources/PyramidFloor.swift": {
@@ -4274,7 +4294,7 @@
     },
     "ios/Packages/Emerald/Sources/PyramidGrid.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4aeb3845087c32dcad171eceef46bd6774ba5eba735e039b515e8b091808163a",
+      "sha256": "f277fb3c19928204199528dd3a151c576bfda684bc980b69d8c398d5a9264dae",
       "source": "ios/Packages/Emerald/Sources/PyramidGrid.h"
     },
     "ios/Packages/Emerald/Sources/PyramidMesh.swift": {
@@ -4324,7 +4344,7 @@
     },
     "ios/Packages/Emerald/Sources/RecordedBattle.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4d48607e096fd005f9f494475da3a5a9cf3e70cabe39aef2d5d28ba912e37be1",
+      "sha256": "3b653c54e1e4eccec408320f812d1af91633c59f8f7180f7ef46fd164f2210fa",
       "source": "ios/Packages/Emerald/Sources/RecordedBattle.h"
     },
     "ios/Packages/Emerald/Sources/RegiceRig.swift": {
@@ -4334,7 +4354,7 @@
     },
     "ios/Packages/Emerald/Sources/Region.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "617058f8c89db1079ac98cfdc8cd8ee1ac71ed45ca371605f82a5b41dc291e82",
+      "sha256": "000a0cbac202d27671851f179ac8a0c0f7e5b0c11157ee1ef45792231b071603",
       "source": "ios/Packages/Emerald/Sources/Region.c"
     },
     "ios/Packages/Emerald/Sources/Region.swift": {
@@ -4379,7 +4399,7 @@
     },
     "ios/Packages/Emerald/Sources/RoadDeck.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "279dbc22085bc53a5f578e288852db39faa2a745193453434bfa0a1dd856ada5",
+      "sha256": "205ff4bd175152e662116f6dda7d4f2d9697bd86c45ff57d779ff2c24c1dfdc9",
       "source": "ios/Packages/Emerald/Sources/RoadDeck.c"
     },
     "ios/Packages/Emerald/Sources/RoadDeck.h": {
@@ -4414,7 +4434,7 @@
     },
     "ios/Packages/Emerald/Sources/RouletteDial.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d91909ccd4d920e60e73ff57a3e9b9099e777c06bd943e3f2a1672c12f125429",
+      "sha256": "777d5a64f77519e5fdc686b98e79b21f46411fa8f7bb319698e2bb21318a41ae",
       "source": "ios/Packages/Emerald/Sources/RouletteDial.swift"
     },
     "ios/Packages/Emerald/Sources/RouletteHUD.swift": {
@@ -4429,12 +4449,12 @@
     },
     "ios/Packages/Emerald/Sources/SafariBattle.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3046ca1c1d607fedbe86b51f3d4e8ef0d41c4b609fbd405993f1ae3636b134ab",
+      "sha256": "f276620756714c7751625ac7829b52608e178a75da288cabf43e4fe17e270080",
       "source": "ios/Packages/Emerald/Sources/SafariBattle.h"
     },
     "ios/Packages/Emerald/Sources/SafariBattle.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ad101163e4b1783d56482ff5ef3f48f97e78196e46f3d99955615a95af03c8d9",
+      "sha256": "94f71a104cd2db1dd0d73ad85cfe613bf06ea276208cf13537c18c9822acd1ef",
       "source": "ios/Packages/Emerald/Sources/SafariBattle.swift"
     },
     "ios/Packages/Emerald/Sources/SalamenceRig.swift": {
@@ -4444,7 +4464,7 @@
     },
     "ios/Packages/Emerald/Sources/SavePrompt.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "e04bc7cd25eac35170e24666102c91a99b88f2861fc23b34ef5929cef4b280ac",
+      "sha256": "0991fb4475c3ed525893a1aea98870038fb9beceacb4cfa9b4f8157457711de9",
       "source": "ios/Packages/Emerald/Sources/SavePrompt.c"
     },
     "ios/Packages/Emerald/Sources/SavePrompt.h": {
@@ -4469,7 +4489,7 @@
     },
     "ios/Packages/Emerald/Sources/SecretBaseField.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "830f460f08e9d9ff35ac9cf48fe75dce93ee4206befe4f561668e13acfdb8a7f",
+      "sha256": "0763a612b9101bb97b1a68658ff75a1895d8512d2bcbfaadb0bf6b7425689ef4",
       "source": "ios/Packages/Emerald/Sources/SecretBaseField.swift"
     },
     "ios/Packages/Emerald/Sources/SeedotRig.swift": {
@@ -4479,7 +4499,7 @@
     },
     "ios/Packages/Emerald/Sources/SellMenu.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b22c57f88cec8dcc6c9dee1bf4cc0559aaa5b6bad76ac1dce513d5845a1a6a2c",
+      "sha256": "65df62150a0d67a91fdb4f46cdb33f0e6a03661a7f03ee5b6d4377b704204982",
       "source": "ios/Packages/Emerald/Sources/SellMenu.c"
     },
     "ios/Packages/Emerald/Sources/SellMenu.h": {
@@ -4494,7 +4514,7 @@
     },
     "ios/Packages/Emerald/Sources/Session.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "98727a8dce96f5647f4878621778e7fce4da9eef1a03ce4201dfe3c1c24743d9",
+      "sha256": "ce6ba6b0634387e02179536ef9c6569f1aca2711f83c0eca72c518250981bc44",
       "source": "ios/Packages/Emerald/Sources/Session.swift"
     },
     "ios/Packages/Emerald/Sources/SeviperRig.swift": {
@@ -4514,7 +4534,7 @@
     },
     "ios/Packages/Emerald/Sources/ShoalCave.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4b1f2078642e3179d3b77a94d68b760e8abf7d7e48893ed4de184b7ec491da67",
+      "sha256": "559f44810d202d445eb1bf076a676ca9f4e4a107b6b836d32e47f1c92f1ec1f2",
       "source": "ios/Packages/Emerald/Sources/ShoalCave.h"
     },
     "ios/Packages/Emerald/Sources/ShoalCave.swift": {
@@ -4539,7 +4559,7 @@
     },
     "ios/Packages/Emerald/Sources/SizeJudge.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "1bc0242e1deffd7df4f4f49d1edfce864746565c0e3132817ea189c2ae4f28bf",
+      "sha256": "85182847f0dc94da1ec88f9e7ff7be09d48923b9131657f6ab05a0ea7015b9f1",
       "source": "ios/Packages/Emerald/Sources/SizeJudge.h"
     },
     "ios/Packages/Emerald/Sources/SkarmoryRig.swift": {
@@ -4564,12 +4584,12 @@
     },
     "ios/Packages/Emerald/Sources/SlateportTent.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c21c1c5da6240bccba73105a6f3b48a94fc8db40b8db5b47f691b2c1d01f242c",
+      "sha256": "635f2ec6171b96d666b5deaff886771e4798a55e5e612337493d78edadea1864",
       "source": "ios/Packages/Emerald/Sources/SlateportTent.h"
     },
     "ios/Packages/Emerald/Sources/SlotBonus.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "d138719cc9e30eb48115aa0d39c42548d2e971ffa5a8deb35389416655c7a2d2",
+      "sha256": "a1a41f55e9e0333ee05cbf6cf83ff7b94b67b9c8f56b41766cf808a282e7900b",
       "source": "ios/Packages/Emerald/Sources/SlotBonus.swift"
     },
     "ios/Packages/Emerald/Sources/SlotMachine.swift": {
@@ -4579,7 +4599,7 @@
     },
     "ios/Packages/Emerald/Sources/SlotMachineHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "3d82bff4edd5b2d2a407e3b50c3b63a4a6449e4ecc7b9e941d003f3c08090090",
+      "sha256": "8ae88f3fe5562c3a8f1cd59df0963f044d708ca67f8abaad844276e6619f8afa",
       "source": "ios/Packages/Emerald/Sources/SlotMachineHUD.swift"
     },
     "ios/Packages/Emerald/Sources/SlotPayout.swift": {
@@ -4634,22 +4654,22 @@
     },
     "ios/Packages/Emerald/Sources/Start.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "bb2f584a67c88d578e808c7d659189510f08e7d88ffa2dde7667a132de432e03",
+      "sha256": "ff85ab006ad848952f1775f9c68f17b240c8757f91b16161b6f467fd68245f76",
       "source": "ios/Packages/Emerald/Sources/Start.c"
     },
     "ios/Packages/Emerald/Sources/StartHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fd7f50004caa9c2868f9468152f46123125b9d47ab673d990394c4b2a42b6b39",
+      "sha256": "4db60ff1189d98aed6c0f0d4bb6346c1de540e351e89c658bf4a679d58157e86",
       "source": "ios/Packages/Emerald/Sources/StartHUD.swift"
     },
     "ios/Packages/Emerald/Sources/StartMenu.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "69e313d53de6b512f4cff066ec59aa8a55f4246c364688be906fc50bc8eb8911",
+      "sha256": "5c2b2068a2304c00457772c4dc8d0fc8253b1eca75473843af30075dce49ec63",
       "source": "ios/Packages/Emerald/Sources/StartMenu.swift"
     },
     "ios/Packages/Emerald/Sources/StartReturn.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "a84f2294678f1a778babfeeca48498d4ac993d317745daa641b7b235b5f37688",
+      "sha256": "f5ff020a9d5fbaa196503533e5bd3325b9ee57a284cef991db6fb1fe40136a70",
       "source": "ios/Packages/Emerald/Sources/StartReturn.h"
     },
     "ios/Packages/Emerald/Sources/StaryuRig.swift": {
@@ -4674,7 +4694,7 @@
     },
     "ios/Packages/Emerald/Sources/Storage.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "08a9670920242a99d692fca1d34ad0574e8eda394adca843a88c1116d9199cc0",
+      "sha256": "9704290f54ca4975f205fcc1208a7ad39c0fee417366be5d9272dd7fd6d66825",
       "source": "ios/Packages/Emerald/Sources/Storage.c"
     },
     "ios/Packages/Emerald/Sources/Storage.h": {
@@ -4684,12 +4704,12 @@
     },
     "ios/Packages/Emerald/Sources/Storage.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "be3b4e60b6272aafe02f9bd8bb4af3ab555a1e1143913d6cfc4a97505f986ffd",
+      "sha256": "a6f036f4809f413a4f155b358cb82881d2e25466b60eff8a8460f969c7966837",
       "source": "ios/Packages/Emerald/Sources/Storage.swift"
     },
     "ios/Packages/Emerald/Sources/StorageGroup.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f90e218fd31ac539d0a6807255bc298e977d03eea7624d5afb9a83fae246fc76",
+      "sha256": "3744605e9e4411924f4cf1a878e13b15ea62d13614f653f8faa1f689d595116d",
       "source": "ios/Packages/Emerald/Sources/StorageGroup.h"
     },
     "ios/Packages/Emerald/Sources/StorageHUD.swift": {
@@ -4704,7 +4724,7 @@
     },
     "ios/Packages/Emerald/Sources/StoreLift.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "02a5d97ff07c55ad1d021c635f32eaff2e87f4e74cc7b0beb7e18828cfcadb63",
+      "sha256": "f542e4b9bd820fb5a5edcff0b69af1db580851671776b77e356d99583be05e6e",
       "source": "ios/Packages/Emerald/Sources/StoreLift.c"
     },
     "ios/Packages/Emerald/Sources/StoreLift.h": {
@@ -4814,7 +4834,7 @@
     },
     "ios/Packages/Emerald/Sources/TeachReader.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ddd4da8170e505ac648a8e54bae3dfcfb299f14c7555567d5a6136a6173cbaab",
+      "sha256": "678c2e4f3da485ddaf89e926e342d0f593606133e02824f397baee27527d8239",
       "source": "ios/Packages/Emerald/Sources/TeachReader.h"
     },
     "ios/Packages/Emerald/Sources/TentacoolRig.swift": {
@@ -4829,7 +4849,7 @@
     },
     "ios/Packages/Emerald/Sources/Tidal.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "154b0da81f9b05f10ee19c295b218e2836a03157edc6132e9df9cbf7942914d3",
+      "sha256": "570f36213c504adbbc85024bb8d1e216600760d9eeda4cb3e520343d394e8929",
       "source": "ios/Packages/Emerald/Sources/Tidal.h"
     },
     "ios/Packages/Emerald/Sources/TorchicRig.swift": {
@@ -4884,12 +4904,12 @@
     },
     "ios/Packages/Emerald/Sources/TowerMultiParty.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4c3a801f746671023a0b700be19ae5779ec7a2fb4504c6b9c673bf5c2de4232b",
+      "sha256": "7bc218abe320567251dd82ce7fbcef00a0cb6a2653e404529c8eb83c2a19eddc",
       "source": "ios/Packages/Emerald/Sources/TowerMultiParty.h"
     },
     "ios/Packages/Emerald/Sources/TrainerCard.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "39abc54589ce73abd64b402f6d3a22702f14992ec30c5b6372a0df9a41bcb169",
+      "sha256": "91eb2b70d6de3e82973fcf48e55b03efd5f6e0e689623b084ff5f7b37a3b58a1",
       "source": "ios/Packages/Emerald/Sources/TrainerCard.c"
     },
     "ios/Packages/Emerald/Sources/TrainerCard.h": {
@@ -4904,17 +4924,17 @@
     },
     "ios/Packages/Emerald/Sources/TrainerCardHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "9a4ed4f85d6024cd86fc4eb981cc209f2188b7952852312dd97a1a30a231f626",
+      "sha256": "49a6864833caeee1c39c7fd723bfa82471bbbbb18d0662075556f30db6536be7",
       "source": "ios/Packages/Emerald/Sources/TrainerCardHUD.swift"
     },
     "ios/Packages/Emerald/Sources/TrainerHill.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ae4bd771442a460646e54b09ef5b77cab981236fabec9b70a2d80dd122850f1e",
+      "sha256": "20fdd1cad6ca7d6316daa44840209840b4e76541ff263191b2129acf55855387",
       "source": "ios/Packages/Emerald/Sources/TrainerHill.c"
     },
     "ios/Packages/Emerald/Sources/TrainerHill.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c1a3ce0acaeac3abe22896e1c1d203c372c58aa5eb562f978ecbfe60243a0f5a",
+      "sha256": "91dcecbeb7b001babf58aa334b3649e668844b786a59f810d9482f4f32d442f2",
       "source": "ios/Packages/Emerald/Sources/TrainerHill.h"
     },
     "ios/Packages/Emerald/Sources/TrainerHill.swift": {
@@ -4924,7 +4944,7 @@
     },
     "ios/Packages/Emerald/Sources/TrainerHillBattle.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "bd8cbbde43da44a66b03323355e3c669df133b28976c411a3a113c6f3e6df6a1",
+      "sha256": "29218d4d56847b2306c53da93762114adff35d7c797b84fa49bcd8a054b2bce3",
       "source": "ios/Packages/Emerald/Sources/TrainerHillBattle.h"
     },
     "ios/Packages/Emerald/Sources/TrainerHillFloor.swift": {
@@ -4949,7 +4969,7 @@
     },
     "ios/Packages/Emerald/Sources/TransformBoard.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "62b0b01be216c2dfec7c4b12a4d5c362bc329efdeede510b746d7526d8c5d568",
+      "sha256": "484c7f27b197b5afb0d62d36c80369ef51d3fc8867d27282554c7e4237e4623e",
       "source": "ios/Packages/Emerald/Sources/TransformBoard.c"
     },
     "ios/Packages/Emerald/Sources/TransformCurtain.swift": {
@@ -4969,7 +4989,7 @@
     },
     "ios/Packages/Emerald/Sources/TransformReader.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ee3504bf95841493ffd4f1c3f75e760dff8d90fb83245e69adce93ef4ef066bb",
+      "sha256": "9d9f16c91c7e9fc6e0ff6b0a1b4d10cdf3ebf14fea002618c06b3c3e2191864f",
       "source": "ios/Packages/Emerald/Sources/TransformReader.c"
     },
     "ios/Packages/Emerald/Sources/TransformReader.h": {
@@ -4989,7 +5009,7 @@
     },
     "ios/Packages/Emerald/Sources/TrickFloor.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fc12d5346a2c72dd51ecc496f2e63de93e01c70c28e697b43bb1e0957bb626c5",
+      "sha256": "86819057e2e7bb30b3451a974234ade34f62ec6ba74f9e57e2c741cf606be44d",
       "source": "ios/Packages/Emerald/Sources/TrickFloor.h"
     },
     "ios/Packages/Emerald/Sources/TrickFloor.swift": {
@@ -5004,7 +5024,7 @@
     },
     "ios/Packages/Emerald/Sources/TunnelExit.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "616d4e85f18f83b30bf04f097da6e3a44c2611af1ef18aaa0830e7fe687b645f",
+      "sha256": "278a08a705e091357e270a00355322a711bdf6defb39b76d1e203924c7dd05a4",
       "source": "ios/Packages/Emerald/Sources/TunnelExit.c"
     },
     "ios/Packages/Emerald/Sources/TunnelExit.h": {
@@ -5029,7 +5049,7 @@
     },
     "ios/Packages/Emerald/Sources/Tutorial.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "cef870d8c159140af5aa470cafa1cabaf350858de2113572f64f92a415a81599",
+      "sha256": "4b3b5a8ce91d1b146cdae0639be5917efcec0669c6f955a4b56e1c9c25527cff",
       "source": "ios/Packages/Emerald/Sources/Tutorial.c"
     },
     "ios/Packages/Emerald/Sources/Tutorial.h": {
@@ -5044,22 +5064,22 @@
     },
     "ios/Packages/Emerald/Sources/Vending.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "95259427baf5d2a9b1481d8ba9f20742c551cb6eed9eddd6772ad61803da8205",
+      "sha256": "eb3dac942dde88ff8930d18d6da993f21d8ea6153fd9f6b7d86ad6fb2bbcc7b2",
       "source": "ios/Packages/Emerald/Sources/Vending.h"
     },
     "ios/Packages/Emerald/Sources/Verdanturf.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "774881c7c563a84ccdc2b9bbb02c89133c96efd0e70850182a956a609217bfad",
+      "sha256": "ed8ba34a494c61ac927e5487be3f2e59ed5f98a3184d230d7f348b87361b0422",
       "source": "ios/Packages/Emerald/Sources/Verdanturf.c"
     },
     "ios/Packages/Emerald/Sources/Verdanturf.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "b745ef681ad188a7c372dfa2925b361db6e7184832141a11c9fd94515caa5d78",
+      "sha256": "316c559535536d7669e72aafcfb93fb2f7626729019a2fb8d733c203b1938346",
       "source": "ios/Packages/Emerald/Sources/Verdanturf.h"
     },
     "ios/Packages/Emerald/Sources/Verdanturf.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "cce22c574396efbf966cb26c14589af1d4d601a2a4c9d5af74d7acaf2174bfb5",
+      "sha256": "65694e313b012dca4999152308fa93e6c5ea3e0f3312cbee8db1d9d768fd1184",
       "source": "ios/Packages/Emerald/Sources/Verdanturf.swift"
     },
     "ios/Packages/Emerald/Sources/VigorothRig.swift": {
@@ -5099,12 +5119,12 @@
     },
     "ios/Packages/Emerald/Sources/WaldaRead.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "5377ff438410f87beb7485add78d9a44efbd85a236538bc66da5d1a66a2cea46",
+      "sha256": "ce3a974dbe212b00f71013003240185d8f22dab776f2f01ff2ba9482e7bdab61",
       "source": "ios/Packages/Emerald/Sources/WaldaRead.h"
     },
     "ios/Packages/Emerald/Sources/WallyIntro.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4429bd512faa4817db55b82852828b957cdfb6bf9a38fa89c640a559054b86b3",
+      "sha256": "961334dca205860257c1e1718cd0ec35b10210da035323bc442c44b3b66459d9",
       "source": "ios/Packages/Emerald/Sources/WallyIntro.c"
     },
     "ios/Packages/Emerald/Sources/WallyIntro.h": {
@@ -5129,7 +5149,7 @@
     },
     "ios/Packages/Emerald/Sources/Waterfall.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "20c21e774ddb4ca0ff9973bdba2b456a1a0292f7b6d0157af5a51c2904fcd87f",
+      "sha256": "95e5eebb43a555f7ed7e2a345af8a3933e2328eb4085232c473513a5933fc141",
       "source": "ios/Packages/Emerald/Sources/Waterfall.c"
     },
     "ios/Packages/Emerald/Sources/Waterfall.h": {
@@ -5202,10 +5222,25 @@
       "sha256": "c561f0cda7ab46a0bee7d8da1d68db60ff2a9a535c249fe3dcb6164f436dd511",
       "source": "ios/Packages/Emerald/Tests/Caught.c"
     },
+    "ios/Packages/Emerald/Tests/Editions.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "9bc0f8506fa4a4d45496b7c122eea6dc5c97ed4712c21a048666670fd6940c41",
+      "source": "ios/Packages/Emerald/Tests/Editions.c"
+    },
+    "ios/Packages/Emerald/Tests/Ending.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "4f3ecd887d11ea877865da9025a9c5e65182016d4bd4dbffa0e727a8b756bde5",
+      "source": "ios/Packages/Emerald/Tests/Ending.c"
+    },
     "ios/Packages/Emerald/Tests/ItemStorage.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
       "sha256": "58dc79e38b17ed5e44129b5c3b07ee28cf57828bb933ce5ecd4c98b86f8c1ba1",
       "source": "ios/Packages/Emerald/Tests/ItemStorage.c"
+    },
+    "ios/Packages/Emerald/Tests/RegionalText.c": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "6b152afeb086faeeeba48b334ff1b2a206061d4390f87a61585dcbc70594eb88",
+      "source": "ios/Packages/Emerald/Tests/RegionalText.c"
     },
     "ios/Packages/Emerald/Tests/RoomFixturesProbe.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
@@ -5449,7 +5484,7 @@
     },
     "ios/Tests/test_emerald.py": {
       "license": "MIT",
-      "sha256": "7ec0b720161b6f23afde7f66e2390021d3fd20873bd2b42d72390f14157d4962",
+      "sha256": "7d2852565d16a2ec50dcf3326c2a46ed2fba6cac083e9cdbce0082e5d1f7bab5",
       "source": "ios/Tests/test_emerald.py"
     },
     "ios/Tests/test_move_cues.py": {
@@ -5467,6 +5502,11 @@
       "sha256": "a859bc3517dc9714458ced1ad1b4e02bed6c5e43316f2f16143485c15ea4794e",
       "source": "ios/Tests/test_region_stream.py"
     },
+    "ios/Tests/test_regions.py": {
+      "license": "MIT",
+      "sha256": "06cfc69049e8968f7c2b3352f0904fdedba1559ba0a09db42983bb28c9da2517",
+      "source": "ios/Tests/test_regions.py"
+    },
     "ios/Tests/test_release.py": {
       "license": "MIT",
       "sha256": "cdc6372ec71b1cdf7e04796b0d1208806e786014f029c72f072f64c180091029",
@@ -5474,7 +5514,7 @@
     },
     "ios/Tests/test_scene_recovery.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c7bb1864aaa2a5545767275ad7d6b2abd0fc37b4ef8bd37e8b57514a1e6f036c",
+      "sha256": "e2f7431555a35c7b0d520171608fd7a8793541ff96d54c49f6614e98499bf40d",
       "source": "ios/Tests/test_scene_recovery.py"
     },
     "ios/Tests/test_session.py": {
@@ -5489,13 +5529,28 @@
     },
     "ios/Tools/EMERALD-MODELS.md": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0ccf68ec8e9fdb6a9faee9afa23120510b8363dc726d4b04268929c566d31d72",
+      "sha256": "6cc7c21b0d648320009dc3d062fbc26fd4465b5b6da79f1f1903e52e958c0f9e",
       "source": "ios/Tools/EMERALD-MODELS.md"
     },
     "ios/Tools/PACKS.md": {
       "license": "MIT",
       "sha256": "f7801223b79eacebad551b5c491574645b7d2291f08b270f696ce8b5004f0060",
       "source": "ios/Tools/PACKS.md"
+    },
+    "ios/Tools/REGIONS.md": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "c2e20a82aab853880be0c9abb5d4297caade8275863b2452c4de24d07757e9fc",
+      "source": "ios/Tools/REGIONS.md"
+    },
+    "ios/Tools/RegionProbe.swift": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "561e49960edc1a811a4b919a65342667b6889bf4e96a5c457e6c27b28ef856f5",
+      "source": "ios/Tools/RegionProbe.swift"
+    },
+    "ios/Tools/build_region_check.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "aa1e0a268781ca8fd8caff75805c4b778c9cd84aaecae4c66bff3a6be62f594a",
+      "source": "ios/Tools/build_region_check.py"
     },
     "ios/Tools/checkModels.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
@@ -5556,6 +5611,26 @@
       "license": "MIT",
       "sha256": "49b6056b9d9da7f1e168bad8ee5d252464d0c107dc81ffa97114f55cc9135fab",
       "source": "ios/Tools/prism_pack.py"
+    },
+    "ios/Tools/region_probe.html.in": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "c6c4657780af8ea86f08590b547455724f9ab10230d2eadca58873f60ad85f4d",
+      "source": "ios/Tools/region_probe.html.in"
+    },
+    "ios/Tools/region_reference.json": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "078dd902d4fc9efd721bec68eabdb89cfd24c5d8fa746aec67fdb26ad997c646",
+      "source": "ios/Tools/region_reference.json"
+    },
+    "ios/Tools/region_symbols.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "2de0083971a922131a1bd2576b9005424393619a2f4b6d9251e726e6cc974c2d",
+      "source": "ios/Tools/region_symbols.py"
+    },
+    "ios/Tools/regions.py": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "aa81039bbe7d586f70eade8242e725c430563730e7386d1c858d8cac178c4ded",
+      "source": "ios/Tools/regions.py"
     },
     "notices/blip_buf-LGPL-2.1.txt": {
       "license": "LGPL-2.1-or-later",

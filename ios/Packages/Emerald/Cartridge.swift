@@ -40,6 +40,100 @@ struct Reading: Encodable {
     }
 }
 
+// Only the terrain reader can use these profiles. The full game adapter has
+// additional RAM, callback, text and pack requirements and its own exact gate.
+struct EmeraldLayout {
+    let code: String
+    let groups, layouts: Int // file offsets
+    let banks: [Int: TileKey.Bank]
+    var speciesNames: Int { Self.releases[code]!.2 }
+
+    // The offline terrain checker recognizes additional editions.
+    static let supported = releases.filter { ["BPEE", "BPEF"].contains($0.key) }
+    static let digests = Set(supported.values.map { $0.0 })
+
+    // Regional identities and table locations documented in REGIONS.md.
+    private static let releases: [String: (String, Int, Int, Int)] = [
+        "BPEE": ("f3ae088181bf583e55daf962a92bb46f4f1d07b7", 0x486578, 0x3185c8, 0x31977c),
+        "BPES": ("fe1558a3dcb0360ab558969e09b690888b846dd9", 0x489bd4, 0x31e82c, 0x31f9e0),
+        "BPEF": ("ca666651374d89ca439007bed54d839eb7bd14d0", 0x48b464, 0x3200f8, 0x3212ac),
+        "BPED": ("61c2eb2b380b1a75f0c94b767a2d4c26cd7ce4e3", 0x4982a8, 0x32cf38, 0x32e0ec),
+        "BPEI": ("1692db322400c3141c5de2db38469913ceb1f4d4", 0x4832bc, 0x317f8c, 0x319140),
+        "BPEJ": ("d7cf8f156ba9c455d164e1ea780a6bf1945465c2", 0x45e998, 0x2ea31c, 0x2eacc4),
+    ]
+
+    static func identify(_ bytes: Data) throws -> EmeraldLayout {
+        guard bytes.startIndex == 0, bytes.count == 1 << 24,
+              let code = String(data: bytes[0xac..<0xb0], encoding: .ascii),
+              let (hash, groups, species, moves) = releases[code],
+              Insecure.SHA1.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == hash,
+              code != "BPEE" || digest(bytes) == TerrainCartridge.revision else {
+            throw TerrainError("Unknown Emerald revision. Use an unmodified, unzipped retail .gba.")
+        }
+        return try resolve(bytes, code: code, groups: groups, species: species, moves: moves)
+    }
+
+    // The layout pointer table is indexed by layout ID minus one. Locate
+    // it by the town's pointer, then require independent maps to agree.
+    static func resolve(_ bytes: Data, code: String, groups: Int, species: Int, moves: Int) throws -> EmeraldLayout {
+        func value(_ i: Int, _ count: Int = 4) throws -> Int {
+            guard i >= 0, i <= bytes.count - count else { throw TerrainError("Truncated table") }
+            return (0..<count).reduce(0) { $0 | (Int(bytes[i + $1]) << (8 * $1)) }
+        }
+        func pointer(_ i: Int) throws -> Int {
+            let p = try value(i) - 0x08000000
+            guard bytes.indices.contains(p) else { throw TerrainError("Invalid ROM pointer at \(i)") }
+            return p
+        }
+        guard try pointer(0x144) == species, try pointer(0x148) == moves else {
+            throw TerrainError("Game Freak name tables disagree with regional profile")
+        }
+        typealias Site = TerrainCartridge.Site
+        func layout(_ site: Site) throws -> (Int, Int) {
+            let h = try pointer(pointer(groups + 4 * site.group) + 4 * site.number)
+            let id = try value(h + 18, 2)
+            guard (1...441).contains(id) else { throw TerrainError("Bad layout ID for \(site.id)") }
+            return (id, try pointer(h))
+        }
+        let anchors = try [Site.town, .rustboro, .lab, .truck, .woods].map(layout)
+        var word = UInt32(anchors[0].1 + 0x08000000).littleEndian
+        let needle = withUnsafeBytes(of: &word) { Data($0) }
+        var start = 0, matches = [Int]()
+        while let hit = bytes.range(of: needle, in: start..<bytes.count) {
+            start = hit.lowerBound + 1
+            let base = hit.lowerBound - 4 * (anchors[0].0 - 1)
+            if base >= 0, base % 4 == 0, base + 441 * 4 <= bytes.count,
+               anchors.allSatisfy({ (try? pointer(base + 4 * ($0.0 - 1))) == $0.1 }) {
+                matches.append(base)
+            }
+        }
+        guard matches.count == 1 else { throw TerrainError("Missing or ambiguous layout table") }
+
+        // Identify tilesets by their role in known maps, independent of
+        // linker order. Shared tilesets must resolve consistently.
+        var banks = [Int: TileKey.Bank]()
+        let roles: [(Site, TileKey.Bank, TileKey.Bank)] = [
+            (.town, .general, .petalburg), (.rustboro, .general, .rustboro),
+            (.westHome, .building, .home), (.lab, .building, .lab),
+            (.truck, .general, .truck), (.oldaleClinic, .building, .center),
+            (.rustboroGym, .building, .stone), (.petalburgGym, .building, .hall),
+        ]
+        let optionalRoles: [(Site, TileKey.Bank, TileKey.Bank)] =
+            Site.safari.map { ($0, .general, .lilycove) } + Site.cottages.map { ($0, .building, .cottage) }
+        for (site, primary, secondary) in roles + optionalRoles {
+            let (id, base) = try layout(site)
+            guard try pointer(matches[0] + 4 * (id - 1)) == base else { throw TerrainError("Layout mismatch") }
+            for (side, bank) in [primary, secondary].enumerated() {
+                let set = try pointer(base + 16 + side * 4)
+                guard banks[set] == nil || banks[set] == bank else { throw TerrainError("Conflicting tilesets") }
+                banks[set] = bank
+            }
+        }
+        guard Set(banks.values).count == banks.count else { throw TerrainError("Ambiguous tileset bank") }
+        return EmeraldLayout(code: code, groups: groups, layouts: matches[0], banks: banks)
+    }
+}
+
 struct TerrainCartridge {
     // Enable the field presentation on the badge journey. Both headers
     // and links come from the player's cartridge.
@@ -70,10 +164,10 @@ struct TerrainCartridge {
     static let revision = "a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af"
     private let bytes: Data
 
+    let region: EmeraldLayout
+
     init(_ data: Data) throws {
-        guard data.count == 1 << 24, digest(data) == Self.revision else {
-            throw TerrainError("unsupported BPEE revision")
-        }
+        region = try EmeraldLayout.identify(data)
         bytes = data
     }
 
@@ -94,10 +188,10 @@ struct TerrainCartridge {
 
     func load(_ site: Site, edits: [Point: UInt16] = [:]) throws -> Reading {
         let id = site.id
-        let header = try pointer(pointer(0x486578 + site.group * 4) + 4 * site.number)
+        let header = try pointer(pointer(region.groups + site.group * 4) + 4 * site.number)
         let layout = try read(header + 18, 2)
         let base = try pointer(header)
-        guard (1...441).contains(layout), try pointer(0x481dd4 + 4 * (layout - 1)) == base else {
+        guard (1...441).contains(layout), try pointer(region.layouts + 4 * (layout - 1)) == base else {
             throw TerrainError("\(id) layout mismatch")
         }
         let width = try read(base), height = try read(base + 4)
@@ -120,10 +214,10 @@ struct TerrainCartridge {
             let collision = (word >> 10) & 3, elevation = word >> 12
             let attr = try read(attributes[side] + 2 * (code & 511), 2)
             let behavior = attr & 255, layer = attr >> 12
-            let key = try TileKey(tileset: sets[side], code: code, safari: Site.safari.contains(site), cottage: Site.cottages.contains(site))
+            let key = try TileKey(bank: region.banks[sets[side]], code: code, safari: Site.safari.contains(site), cottage: Site.cottages.contains(site))
             guard let kind = key.resolve(behavior: behavior, collision: collision, layer: layer) else {
                 let source = border ? "border" : edit == nil ? "grid" : "edit"
-                throw TerrainError("BPEE \(id) layout \(layout) \(source) (\(p.x),\(p.z)) unknown \(key.label), behavior \(behavior), layer \(layer)")
+                throw TerrainError("\(region.code) \(id) layout \(layout) \(source) (\(p.x),\(p.z)) unknown \(key.label), behavior \(behavior), layer \(layer)")
             }
             for n in [layout, code] { trace.append(contentsOf: [UInt8(n & 255), UInt8(n >> 8)]) }
             trace.append(contentsOf: [UInt8(collision), UInt8(elevation)])

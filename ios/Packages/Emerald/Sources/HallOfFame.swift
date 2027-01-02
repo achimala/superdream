@@ -265,19 +265,12 @@ struct HallFinale {
       mark = path
       return
     }
-    let tiles = withUnsafeBytes(of: s.letters) { Array($0.bindMemory(to: UInt16.self)) }
-    let strokes = withUnsafeBytes(of: s.strokes) { Array($0.bindMemory(to: UInt32.self)) }
+    let ink = withUnsafeBytes(of: s.ink) { Array($0) }
     let path = CGMutablePath()
     for y in 0..<40 {
       var start: Int?
       for x in 0...192 {
-        let tile = x == 192 ? 0 : Int(tiles[y / 8 * 24 + x / 8])
-        var lit = false
-        if tile != 0 {
-          let row = y % 8 ^ (tile & 2048 == 0 ? 0 : 7)
-          let col = x % 8 ^ (tile & 1024 == 0 ? 0 : 7)
-          lit = (strokes[((tile & 1023) - 80) * 8 + row] >> (4 * col)) & 15 >= 10
-        }
+        let lit = x < 192 && ink[y * 24 + x / 8] & (1 << (x % 8)) != 0
         if lit && start == nil { start = x }
         if !lit, let left = start {
           path.addRect(CGRect(x: left, y: y, width: x - left, height: 1))

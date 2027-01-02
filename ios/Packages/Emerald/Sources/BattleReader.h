@@ -1,3 +1,4 @@
+#include "Edition.h"
 #ifndef BATTLE_READER_H
 #define BATTLE_READER_H
 
@@ -45,14 +46,14 @@ static inline const CaveFight *caveEncounter(const GameReadPort *c) {
       {0x6718, 0x08537818, 0x0823b04c, BattleStormWild, 404},
       {0x6918, 0x08537880, 0x0823b11d, BattleDroughtWild, 405},
   };
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC())
     return 0;
   unsigned save = c->word(0x03005d8c);
   if (save < 0x02000000 || save > 0x0203fffa || (save & 3))
     return 0;
   unsigned map = c->half(save + 4), events = c->word(0x0203731c);
   for (unsigned i = 0; i < sizeof rooms / sizeof *rooms; ++i)
-    if (map == rooms[i].location && events == rooms[i].events)
+    if (map == rooms[i].location && events == emeraldAddress(rooms[i].events))
       return &rooms[i];
   return 0;
 }
@@ -63,7 +64,7 @@ static inline bool caveScript(const GameReadPort *c, unsigned pc) {
     return false;
   // Suspended script instructions during a statue's cry or the weather
   // guardian's approach. Do not absorb an arbitrary menu lock in the room.
-  unsigned back = room->wait - pc;
+  unsigned back = emeraldAddress(room->wait) - pc;
   if (room->flags == BattleGolemWild)
     return back == 24 || back == 22 || back == 14 || back == 13 || back == 7;
   return back == 28 || back == 27 || back == 19 || back == 18 || back == 7;
@@ -71,7 +72,7 @@ static inline bool caveScript(const GameReadPort *c, unsigned pc) {
 
 static inline unsigned caveOpponent(const GameReadPort *c, unsigned flags) {
   const CaveFight *room = caveEncounter(c);
-  if (!room || room->flags != flags || room->wait != c->word(0x03000e48))
+  if (!room || room->flags != flags || emeraldAddress(room->wait) != c->word(0x03000e48))
     return 0;
   return room->species;
 }
@@ -140,10 +141,10 @@ static inline bool challengeDouble(unsigned flags) {
 static inline bool challengeRoster(const GameReadPort *c, unsigned flags,
                                    int map, unsigned id, unsigned size) {
   unsigned save = c->word(0x03005d8c);
-  if (c->crc32 != 0x1f1c08fb || (save & 3) || save < 0x02000000 ||
+  if (c->crc32 != emeraldCRC() || (save & 3) || save < 0x02000000 ||
       save > 0x02040000 - 0x153c || c->half(save + 4) != (unsigned)map ||
-      c->word(FacilityTrainerPool) != 0x085d5acc ||
-      c->word(0x0203bc8c) != 0x085d97bc)
+      c->word(FacilityTrainerPool) != emeraldAddress(0x085d5acc) ||
+      c->word(0x0203bc8c) != emeraldAddress(0x085d97bc))
     return false;
   unsigned mode = c->half(save + 0x1538), facility = c->half(save + 0x153a);
   if (flags == BattleTowerMulti) {
@@ -332,7 +333,7 @@ typedef struct {
 // action taps until the local AI positions report selectionDone.
 static inline bool battleChoosingOrders(unsigned alive) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || c->word(0x03005d04) != 0x0803be75)
+  if (!c || c->word(0x03005d04) != emeraldAddress(0x0803be75))
     return false;
   unsigned flags = c->word(0x02022fec);
   if (flags != BattleTowerMulti && flags != BattlePalaceDouble &&

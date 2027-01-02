@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "Healing.h"
 #include "Game.h"
@@ -19,11 +20,11 @@ enum {
 static bool counter(const GameReadPort *c) {
     unsigned save = word(c, 0x03005d8c), caller = word(c, script + 12);
     if ((save & 3) || save < 0x02000000 || save > 0x0203fff8 ||
-        word(c, 0x02037318) != 0x08426f48) return false;
+        word(c, 0x02037318) != emeraldAddress(0x08426f48)) return false;
     switch (half(c, save + 4)) {
-        case 0x0202: return caller == 0x081fc024; // Oldale
-        case 0x0408: return caller == 0x08207a06; // Petalburg
-        case 0x050b: return caller == 0x08214d80; // Rustboro
+        case 0x0202: return caller == emeraldAddress(0x081fc024); // Oldale
+        case 0x0408: return caller == emeraldAddress(0x08207a06); // Petalburg
+        case 0x050b: return caller == emeraldAddress(0x08214d80); // Rustboro
         default: return false;
     }
 }
@@ -63,7 +64,7 @@ static bool member(const GameReadPort *c, unsigned p, HealingSlot *out) {
 static bool machine(const GameReadPort *c, HealingState *s) {
     unsigned task = tasks;
     for (; task < tasks + 16 * 40; task += 40)
-        if (byte(c, task + 4) == 1 && word(c, task) == 0x080b61e5) break;
+        if (byte(c, task + 4) == 1 && word(c, task) == emeraldAddress(0x080b61e5)) break;
     if (task == tasks + 16 * 40) {
         // The task is destroyed before waitfieldeffect resumes the script.
         s->phase = HealingRelease;
@@ -73,7 +74,7 @@ static bool machine(const GameReadPort *c, HealingState *s) {
     unsigned slot = half(c, task + 20);
     if (slot >= 64 || half(c, task + 10) != (unsigned)s->count) return false;
     unsigned p = sprites + slot * 68;
-    if (!(byte(c, p + 62) & 1) || word(c, p + 28) != 0x080b64c1) return false;
+    if (!(byte(c, p + 62) & 1) || word(c, p + 28) != emeraldAddress(0x080b64c1)) return false;
     int phase = half(c, p + 46), timer = half(c, p + 48);
     int index = half(c, p + 50), cycles = half(c, p + 52);
     if (phase < 2) {
@@ -96,26 +97,26 @@ static bool machine(const GameReadPort *c, HealingState *s) {
 }
 
 static bool readState(const GameReadPort *c, HealingState *s, HealingSlot *slots) {
-    if (!c || !c->advanced || word(c, 0x030022c4) != 0x08085e5d ||
+    if (!c || !c->advanced || word(c, 0x030022c4) != emeraldAddress(0x08085e5d) ||
         !byte(c, 0x03000f2c)) return false;
     unsigned pc = word(c, script + 8);
-    if (pc != intake && pc != turn && pc != effect && pc != facePlayer &&
-        pc != restore && pc != thanks) return false;
+    if (pc != emeraldAddress(intake) && pc != emeraldAddress(turn) && pc != emeraldAddress(effect) && pc != emeraldAddress(facePlayer) &&
+        pc != emeraldAddress(restore) && pc != emeraldAddress(thanks)) return false;
     uint32_t crc = c->crc32;
-    if (crc != 0x1f1c08fb || !counter(c)) return false;
-    bool nested = pc != intake && pc != thanks;
+    if (crc != emeraldCRC() || !counter(c)) return false;
+    bool nested = pc != emeraldAddress(intake) && pc != emeraldAddress(thanks);
     if (byte(c, script) != (nested ? 2 : 1) ||
-        (nested && word(c, script + 16) != 0x08271978)) return false;
+        (nested && word(c, script + 16) != emeraldAddress(0x08271978))) return false;
 
     FieldDialogue line;
     if (!fieldDialogueRead(&line, s->text, sizeof(s->text)) || line.choice != -1) return false;
     s->count = byte(c, 0x020244e9);
     if (s->count < 1 || s->count > 6) return false;
-    if (pc == restore) {
+    if (pc == emeraldAddress(restore)) {
         s->phase = HealingCommit;
         return true;
     }
-    if (pc == thanks) {
+    if (pc == emeraldAddress(thanks)) {
         // Only the first line, through its clear-page wait. From the very
         // first glyph of the next page the ordinary DialogueHUD owns input.
         unsigned cursor = word(c, printer);
@@ -123,10 +124,10 @@ static bool readState(const GameReadPort *c, HealingState *s, HealingSlot *slots
         s->phase = HealingThanks;
         s->waiting = line.waiting;
         s->needsRelease = line.waiting && (half(c, 0x030022ec) & 1);
-    } else if (pc == effect) {
+    } else if (pc == emeraldAddress(effect)) {
         s->placed = s->count;
         if (!machine(c, s)) return false;
-    } else if (pc == facePlayer) {
+    } else if (pc == emeraldAddress(facePlayer)) {
         s->phase = HealingRelease;
         s->placed = s->count;
         s->ticks = 30;
@@ -136,7 +137,7 @@ static bool readState(const GameReadPort *c, HealingState *s, HealingSlot *slots
     // The exact center sign from line two of the cartridge greeting.
     char *title = s->title;
     for (unsigned i = 0; i < 14; ++i) {
-        unsigned code = byte(c, 0x082726eb + 26 + i);
+        unsigned code = byte(c, emeraldAddress(0x082726eb) + 26 + i);
         if (code == 0) *title++ = ' ';
         else if (code == 0x1b && i == 3) { *title++ = (char)0xc3; *title++ = (char)0xa9; }
         else if (code >= 0xbb && code <= 0xd4) *title++ = 'A' + code - 0xbb;

@@ -105,10 +105,7 @@ final class PairEffects {
       spread = state.aim.nonzeroBitCount > 1
       let side: Float = source % 2 == 0 ? 1 : -1
       lane = Lane(PairedBattle.marks[source], PairedBattle.marks[target], side)
-      let slot = user.moves.first { $0.id == state.move }
-      guard let label = slot.map({ Duel.text($0.name) }) ?? Duel.calledMove(state.move),
-        let style = BattleBeat.Move.printed(label[...])
-      else { return nil }
+      guard let style = BattleBeat.Move.cartridge(move) else { return nil }
       beat = BattleBeat(move: style, side: side)
       beat.razorGathering = move == 13 && source == target
       beat.channelCurse(user.species)

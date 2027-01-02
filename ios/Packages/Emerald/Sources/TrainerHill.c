@@ -1,8 +1,9 @@
+#include "Edition.h"
 #include "Game.h"
 #include "BagText.h"
 
 static unsigned hillSave(const GameReadPort *c) {
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !c->advanced || c->crc32 != emeraldCRC())
     return 0;
   unsigned p = c->word(0x03005d8c);
   return !(p & 3) && p >= 0x02000000 && p <= 0x0203c000 ? p : 0;
@@ -33,7 +34,7 @@ bool hillFloorRead(int map, uint16_t *cells, uint8_t *traits, uint8_t *styles) {
       regionMap() != map)
     return false;
   unsigned index = (map - 0x3d1a) >> 8, layout = c->word(0x02037318);
-  if (layout != 0x0847c8f4 + 0x2c0 * index || !hillTemplates(c, p) ||
+  if (layout != emeraldAddress(0x0847c8f4) + 0x2c0 * index || !hillTemplates(c, p) ||
       c->half(p + 0x32) != 415 + index || c->half(0x0203732a) != 415 + index ||
       c->word(0x03005dc0) != 31 || c->word(0x03005dc4) != 35 ||
       c->word(0x03005dc8) != 0x02032318)
@@ -59,21 +60,21 @@ bool hillBoardRead(HillBoard *out) {
   const GameReadPort *c = gameReadFrame();
   unsigned p = hillSave(c);
   if (!p || !out || c->half(p + 4) != 0x3c1a ||
-      c->word(0x03000e48) != 0x0826838f || c->word(0x030022c4) != 0x0813c8ed ||
+      c->word(0x03000e48) != emeraldAddress(0x0826838f) || c->word(0x030022c4) != emeraldAddress(0x0813c8ed) ||
       c->word(0x02020004) != 0x1a010200 || c->word(0x02020008) != 0x00140f12)
     return false;
   unsigned fn = c->word(0x03005e00);
-  if (c->byte(0x03005e04) != 1 || (fn != 0x0813c5bd && fn != 0x0813c5ed &&
-                                   fn != 0x0813c62d && fn != 0x0813c665))
+  if (c->byte(0x03005e04) != 1 || (fn != emeraldAddress(0x0813c5bd) && fn != emeraldAddress(0x0813c5ed) &&
+                                   fn != emeraldAddress(0x0813c62d) && fn != emeraldAddress(0x0813c665)))
     return false;
-  HillBoard board = {.ready = fn == 0x0813c5ed};
+  HillBoard board = {.ready = fn == emeraldAddress(0x0813c5ed)};
   // 081d5cxx prints four saved bests in cartridge order.
-  if (!menuText(c, 0x085ef88a, 24, board.title, sizeof board.title))
+  if (!menuText(c, emeraldAddress(0x085ef88a), 24, board.title, sizeof board.title))
     return false;
   for (unsigned i = 0; i < 4; ++i) {
     board.times[i] = c->word(p + 0x3718 + 4 * i);
     if (board.times[i] > 215999 ||
-        !menuText(c, c->word(0x0862a660 + 4 * i), 32, board.courses[i], 32))
+        !menuText(c, c->word(emeraldAddress(0x0862a660) + 4 * i), 32, board.courses[i], 32))
       return false;
   }
   *out = board;

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 
 #include "BagText.h"
@@ -13,9 +14,9 @@ static int vendingBalance(void) {
       half(save + 4) != 0x150d)
     return -1;
   unsigned pc = word(0x03000e48), caller = word(0x03000e4c);
-  bool receipt = (pc == 0x08271330 || pc == 0x08271331) &&
-                 caller >= 0x082202dc && caller < 0x0822045e;
-  if (!(receipt || pc == 0x082202ab || pc == 0x0822043c) ||
+  bool receipt = (pc == emeraldAddress(0x08271330) || pc == emeraldAddress(0x08271331)) &&
+                 caller >= emeraldAddress(0x082202dc) && caller < emeraldAddress(0x0822045e);
+  if (!(receipt || pc == emeraldAddress(0x082202ab) || pc == emeraldAddress(0x0822043c)) ||
       word(0x02020010) != 0x0a010100 || word(0x02020014) != 0x00080f02 ||
       word(bg0) != 0xe215e214 || word(bg0 + 3 * 64 + 20) != 0xe21ce21b)
     return -1;
@@ -30,11 +31,11 @@ static int vendingBalance(void) {
 // gStringVar4. Restore both printed lines from the original message
 // operand and keep the price comparison visible next to the question.
 static bool vendingPrompt(char *text, size_t capacity, int balance) {
-  if (balance < 0 || byte(0x08220296) != 0x67)
+  if (balance < 0 || byte(emeraldAddress(0x08220296)) != 0x67)
     return false;
   unsigned label = 0;
   for (unsigned i = 0; i < 4; ++i)
-    label |= byte(0x08220297 + i) << (8 * i);
+    label |= byte(emeraldAddress(0x08220297) + i) << (8 * i);
   if (label < 0x08000000 || label > 0x09000000 - 80)
     return false;
   unsigned line = 0;

@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "HitResult.h"
 #include "BattleReader.h"
@@ -23,7 +24,7 @@ static int resultKind(int id) {
 
 static int message(const GameReadPort *c, const BattleFrame *f) {
     // waitmessage, or the explicit pause following the protection string.
-    if ((f->opcode != 0x12 && f->script != 0x082db558) ||
+    if ((f->opcode != 0x12 && f->script != emeraldAddress(0x082db558)) ||
         !f->text[0] || f->waitDuration <= f->waitElapsed) return 0;
     if (f->printerOwner >= 0) {
         const BattleBattler *b = &f->battlers[f->printerOwner];
@@ -42,13 +43,13 @@ static int strikes(const GameReadPort *c, unsigned pc) {
     // Both loops update HP before criticalmessage. The common loop adds
     // one AFTER clearing the message, the three-kick loop BEFORE damage.
     // Never expose gMultiHitCounter (the planned hits remaining).
-    bool common = pc >= 0x082d8dfd && pc <= 0x082d8e90;
-    bool triple = pc >= 0x082d9718 && pc <= 0x082d97d4;
+    bool common = pc >= emeraldAddress(0x082d8dfd) && pc <= emeraldAddress(0x082d8e90);
+    bool triple = pc >= emeraldAddress(0x082d9718) && pc <= emeraldAddress(0x082d97d4);
     if ((!common && !triple) || c->word(0x0202447c) != 0x010101fd ||
         c->byte(0x02024481) != 0xff) return 0;
     int n = c->byte(0x02024480);
-    if (common && pc >= 0x082d8e43 && pc <= 0x082d8e4d) ++n;
-    if (triple && pc >= 0x082d974e && pc < 0x082d9771) --n;
+    if (common && pc >= emeraldAddress(0x082d8e43) && pc <= emeraldAddress(0x082d8e4d)) ++n;
+    if (triple && pc >= emeraldAddress(0x082d974e) && pc < emeraldAddress(0x082d9771)) --n;
     return n > 0 && n <= (common ? 5 : 3) ? n : 0;
 }
 

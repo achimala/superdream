@@ -163,7 +163,7 @@
         count = 0
         step += 1
         if step != stop.steps.count { continue }
-        var ok = journeyAt(stop.area, stop.x, stop.z, stop.callback)
+        var ok = journeyAt(stop.area, stop.x, stop.z, Int32(emeraldAddress(UInt32(stop.callback))))
         if stop.name == "whiteOut" {
           var f = BattleFrame()
           ok = ok && battleRead(&f) && f.outcome == BattleLost && f.waiting

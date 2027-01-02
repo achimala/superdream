@@ -11,16 +11,16 @@ struct Broadcast {
   mutating func sample() {
     glass = nil
     guard let g = gameReadFrame()?.pointee, g.advanced,
-      g.crc32 == 0x1f1c_08fb, regionMap() >= 0
+      g.crc32 == emeraldCRC(), regionMap() >= 0
     else { return }
     let layout = g.word(0x0203_7318)
     // Building's 002/003 and the house tileset's 21e all have behaviour
     // 86. On loading a show the game replaces either resting tile with 003.
-    guard g.word(layout + 16) == 0x083d_f884 else { return }
+    guard g.word(layout + 16) == emeraldAddress(0x083d_f884) else { return }
     let resting: UInt32
     switch g.word(layout + 20) {
-    case 0x083d_faf4, 0x083d_fde4: resting = 2  // Littleroot and Mystery Events
-    case 0x083d_fb6c: resting = 0x21e
+    case emeraldAddress(0x083d_faf4), emeraldAddress(0x083d_fde4): resting = 2  // Littleroot and Mystery Events
+    case emeraldAddress(0x083d_fb6c): resting = 0x21e
     default: return
     }
     // The layout is immutable. Only poll cells that could be a TV rather

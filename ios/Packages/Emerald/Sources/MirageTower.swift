@@ -19,7 +19,7 @@ struct MirageTower {
   mutating func sample(_ map: Int32, _ phase: RegionPhase) -> RegionPhase {
     self = Self()
     guard map == 0x6118 || map == 0x1a00, let g = gameReadFrame()?.pointee,
-      g.crc32 == 0x1f1c_08fb
+      g.crc32 == emeraldCRC()
     else { return phase }
     let pc = g.word(0x0300_0e48)
     tick = Float(g.word(0x0300_22e0) % 4096)
@@ -33,14 +33,14 @@ struct MirageTower {
     if map == 0x6118 {
       guard gameLocked() else { return phase }
       switch pc {
-      case 0x0823_ade2:
+      case emeraldAddress(0x0823_ade2):
         scripted = true
-        if let shake = task(0x0813_95bd) {
+        if let shake = task(emeraldAddress(0x0813_95bd)) {
           shaking = min(1, Float(g.half(shake + 4)) / 6)
         }
-      case 0x0823_ade6:
+      case emeraldAddress(0x0823_ade6):
         scripted = true
-        if task(0x081b_e9c1) != nil { sprites(g, interior: true) }
+        if task(emeraldAddress(0x081b_e9c1)) != nil { sprites(g, interior: true) }
       default: break
       }
     } else {
@@ -50,23 +50,23 @@ struct MirageTower {
       let z = g.half(save + 2)
       // The normal entrance is an actual door on the tower layout. The
       // collapse instead loads the empty desert and builds a temporary BG.
-      if g.word(0x0203_7318) == 0x083f_8324 {
+      if g.word(0x0203_7318) == emeraldAddress(0x083f_8324) {
         let door = 0x0203_2318 + 2 * ((58 + 7) * 55 + 19 + 7)
         if g.half(UInt32(door)) & 0x3ff == 0x3e4 && abs(Int(x) - 19) < 13 && abs(Int(z) - 58) < 15 {
           height = 1
         }
-      } else if x == 19 && z == 59 && g.word(0x0203_7318) == 0x0847_0bd8 {
+      } else if x == 19 && z == 59 && g.word(0x0203_7318) == emeraldAddress(0x0847_0bd8) {
         // VAR 40CB is set immediately before the summit warp. The load
         // script hides the trainer before the frame script takes the lock.
         let step = g.half(save + 0x139c + 2 * 0xcb)
         if step == 1 {
           switch pc {
-          case 0, 0x081f_0e61, 0x081f_0e65, 0x081f_0e68, 0x081f_0e72, 0x081f_0e7d, 0x081f_0e84:
+          case 0, emeraldAddress(0x081f_0e61), emeraldAddress(0x081f_0e65), emeraldAddress(0x081f_0e68), emeraldAddress(0x081f_0e72), emeraldAddress(0x081f_0e7d), emeraldAddress(0x081f_0e84):
             anchor = hiddenTrainer(g, x, z)
             guard anchor != nil || (pc != 0 && gameLocked()) else { return phase }
             scripted = true
             height = 1
-            if pc == 0x081f_0e72, anchor != nil {
+            if pc == emeraldAddress(0x081f_0e72), anchor != nil {
               // Object 45 is the substitute trainer. Its map tile never
               // moves. It outlives the offset task by one grounded frame.
               for i in 0..<16 {
@@ -80,24 +80,24 @@ struct MirageTower {
                 descent = min(1, Float(g.half(s + 38)) / 96)
               }
             }
-          case 0x081f_0e88 where gameLocked():
+          case emeraldAddress(0x081f_0e88) where gameLocked():
             scripted = true
             // Completed and newly shedding rows of the 96-row tower.
-            if let p = task(0x081b_ed51) {
+            if let p = task(emeraldAddress(0x081b_ed51)) {
               let bottom = min(96, g.half(p + 4))
               let front = min(96, g.half(p + 6))
               height = 1 - Float(bottom) / 96
               erosion = min(1, max(0, Float(front) - Float(bottom)) / 24)
               shaking = erosion * 0.55
             }
-          case 0x081f_0e8c where gameLocked():
+          case emeraldAddress(0x081f_0e8c) where gameLocked():
             scripted = true
-            if task(0x081b_f029) != nil { sprites(g, interior: false) }
+            if task(emeraldAddress(0x081b_f029)) != nil { sprites(g, interior: false) }
           default: break
           }
-        } else if step == 2 && gameLocked() && pc == 0x0827_1330 && g.byte(0x0300_0e40) == 1 {
+        } else if step == 2 && gameLocked() && pc == emeraldAddress(0x0827_1330) && g.byte(0x0300_0e40) == 1 {
           let caller = g.word(0x0300_0e4c)
-          scripted = caller == 0x081f_0ea5 || caller == 0x081f_0eaf
+          scripted = caller == emeraldAddress(0x081f_0ea5) || caller == emeraldAddress(0x081f_0eaf)
         }
       }
     }
@@ -125,7 +125,7 @@ struct MirageTower {
     func signed(_ address: UInt32) -> Float { Float(Int16(truncatingIfNeeded: g.half(address))) }
     for i in 0..<64 {
       let s = 0x0202_0630 + UInt32(68 * i)
-      guard g.byte(s + 62) & 5 == 1, g.word(s + 28) == (interior ? 0x081b_ead9 : 0x081b_f249) else {
+      guard g.byte(s + 62) & 5 == 1, g.word(s + 28) == (interior ? emeraldAddress(0x081b_ead9) : emeraldAddress(0x081b_f249)) else {
         continue
       }
       let dx = (signed(s + 32) + signed(s + 36) - 120) / 16

@@ -69,7 +69,7 @@ struct FieldHandoff {
 
   private var noSafariBalls: Bool {
     guard let c = gameReadFrame()?.pointee else { return false }
-    return c.advanced && c.crc32 == 0x1f1c_08fb && c.word(0x0202_2fec) == BattleSafari
+    return c.advanced && c.crc32 == emeraldCRC() && c.word(0x0202_2fec) == BattleSafari
       && c.byte(0x0202_433a) == BattleNoBalls && c.byte(0x0203_a04c) == 0
       && c.word(0x0202_4068) == 0
   }
@@ -80,15 +80,15 @@ struct FieldHandoff {
   mutating func holdSafariExit() -> Bool {
     guard battleBridge, phase == RegionBattleEnd || (safariExit && phase == RegionLoad && age < 16),
       noSafariBalls, let c = gameReadFrame()?.pointee,
-      c.word(0x0300_5d04) == 0x0803_df71,
+      c.word(0x0300_5d04) == emeraldAddress(0x0803_df71),
       c.word(0x0203_22e4) == 0x00ff_0017, c.word(0x0203_22e8) == 0x0005_0002,
       c.byte(0x0300_26f8) <= 9
     else { return false }
     switch c.word(0x0300_22c4) {
-    case 0x0808_5fcd:
-      guard phase == RegionBattleEnd, c.word(0x0300_22c8) == 0x080f_c191 else { return false }
-    case 0x0813_7201, 0x0808_5ffd:
-      guard safariExit, c.word(0x0300_22c8) == 0x0808_5ffd else { return false }
+    case emeraldAddress(0x0808_5fcd):
+      guard phase == RegionBattleEnd, c.word(0x0300_22c8) == emeraldAddress(0x080f_c191) else { return false }
+    case emeraldAddress(0x0813_7201), emeraldAddress(0x0808_5ffd):
+      guard safariExit, c.word(0x0300_22c8) == emeraldAddress(0x0808_5ffd) else { return false }
     default: return false
     }
     age = safariExit ? age + 1 : 1

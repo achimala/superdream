@@ -1,3 +1,4 @@
+#include "Edition.h"
 // BPEE. A braillemessage creates its own BG0 window. No field printer,
 // substitutions or font lookup: sample six semantic points per live cell.
 #include "Game.h"
@@ -16,17 +17,17 @@ enum {
 static bool reading(int map, unsigned pc) {
   switch (map) {
   case desert:
-    return pc == 0x0822d9eb || pc == 0x0822d9ff;
+    return pc == emeraldAddress(0x0822d9eb) || pc == emeraldAddress(0x0822d9ff);
   case tomb:
-    return pc == 0x08239043 || pc == 0x08239057;
+    return pc == emeraldAddress(0x08239043) || pc == emeraldAddress(0x08239057);
   case island:
-    return pc == 0x08238f42; // both branches join at waitbuttonpress
+    return pc == emeraldAddress(0x08238f42); // both branches join at waitbuttonpress
   case underwater:
-    return pc == 0x08239103;
+    return pc == emeraldAddress(0x08239103);
   case outer:
-    return pc >= 0x08239173 && pc <= 0x082391f4;
+    return pc >= emeraldAddress(0x08239173) && pc <= emeraldAddress(0x082391f4);
   case inner:
-    return pc == 0x082391ff || (pc >= 0x0823925c && pc <= 0x0823928e);
+    return pc == emeraldAddress(0x082391ff) || (pc >= emeraldAddress(0x0823925c) && pc <= emeraldAddress(0x0823928e));
   default:
     return false;
   }
@@ -96,7 +97,7 @@ static unsigned task(const GameReadPort *c, unsigned fn) {
 // The inner wall script stops for music, the earthquake, then three
 // individual rumbles. Yield to ordinary dialogue at the following msgbox.
 static bool chamber(const GameReadPort *c, BrailleState *s) {
-  switch (s->script) {
+  switch (emeraldKey(s->script)) {
   case 0x0823921b:
   case 0x08239222:
   case 0x08239225:
@@ -116,13 +117,13 @@ static bool chamber(const GameReadPort *c, BrailleState *s) {
   default:
     return false;
   }
-  s->shaking = task(c, 0x08179779) != 0;
+  s->shaking = task(c, emeraldAddress(0x08179779)) != 0;
   return true;
 }
 
 bool brailleRead(BrailleState *s, int previousMap, bool closing, bool opening) {
   const GameReadPort *c = gameReadFrame();
-  if (!s || !c || c->word(0x030022c4) != 0x08085e5d)
+  if (!s || !c || c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return false;
   if (!closing && !opening && !gameLocked())
     return false;
@@ -134,7 +135,7 @@ bool brailleRead(BrailleState *s, int previousMap, bool closing, bool opening) {
   *s = (BrailleState){.frame = c->frame, .script = pc, .map = map};
   // The wait ends before the visible BG upload is cleared. Only carry
   // that last tilemap from a previously identified wait on the same map.
-  if (reading(map, pc) && gameLocked() && c->word(script + 4) == 0x0809ac99 &&
+  if (reading(map, pc) && gameLocked() && c->word(script + 4) == emeraldAddress(0x0809ac99) &&
       c->byte(pc - 1) == 0x6d && c->byte(pc) == 0xda &&
       (map == island || c->byte(pc - 6) == 0x78)) {
     s->waiting = c->byte(script + 1) == 2;
@@ -155,7 +156,7 @@ bool brailleRead(BrailleState *s, int previousMap, bool closing, bool opening) {
       c->half(0x02032318 + 2 * ((y + 7) * (width + 15) + x + 7)) & 0x3ff;
   if (tile == 0x233) {
     s->opening = (opening && previousMap == map && !gameLocked()) ||
-                 (gameLocked() && map == island && pc == 0x08238ee8);
+                 (gameLocked() && map == island && pc == emeraldAddress(0x08238ee8));
     if (s->opening)
       return true;
   }
@@ -163,34 +164,34 @@ bool brailleRead(BrailleState *s, int previousMap, bool closing, bool opening) {
     return false;
   // Rock Smash, Flash and Dig share the party call. Check the selected
   // move AND its split task continuation, including Dig's puzzle position.
-  unsigned move = map == desert ? 0x08179835
-                  : map == tomb ? 0x08179919
-                                : 0x08135761;
+  unsigned move = map == desert ? emeraldAddress(0x08179835)
+                  : map == tomb ? emeraldAddress(0x08179919)
+                                : emeraldAddress(0x08135761);
   if (c->word(0x0203ceec) != move)
     return false;
   unsigned save = c->word(0x03005d8c);
   if (map == outer &&
       (c->half(save) < 9 || c->half(save) > 11 || c->half(save + 2) != 3))
     return false;
-  unsigned t = task(c, 0x0813552d);
+  unsigned t = task(c, emeraldAddress(0x0813552d));
   if (!t)
-    t = task(c, 0x08135579);
+    t = task(c, emeraldAddress(0x08135579));
   if (!t)
-    t = task(c, 0x0813561d);
+    t = task(c, emeraldAddress(0x0813561d));
   if (!t)
-    return tile == 0x235 && task(c, 0x081b5751);
+    return tile == 0x235 && task(c, emeraldAddress(0x081b5751));
   unsigned continuation = (c->half(t + 24) << 16) | c->half(t + 26);
-  if (continuation != (map == outer ? 0x081357bd : move + 28))
+  if (continuation != (map == outer ? emeraldAddress(0x081357bd) : move + 28))
     return false;
   // A subsequent Dig at an already open wall belongs to normal travel.
   if (tile == 0x233) {
-    s->opening = c->word(t) == 0x0813561d && previousMap == map;
+    s->opening = c->word(t) == emeraldAddress(0x0813561d) && previousMap == map;
     return s->opening;
   }
   // Same signed partner-show scroll as TunnelExit. Drive the strike
   // from the live sweep, including a resume part way through the call.
-  unsigned show = task(c, 0x080b88b5);
-  if (show && c->word(t) == 0x08135579) {
+  unsigned show = task(c, emeraldAddress(0x080b88b5));
+  if (show && c->word(t) == emeraldAddress(0x08135579)) {
     s->scroll = -(int16_t)c->half(show + 10);
     if (s->scroll < 0 || s->scroll > 1376)
       return false;

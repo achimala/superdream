@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Game.h"
 #include "BagText.h"
 
@@ -13,8 +14,8 @@ static unsigned task(const GameReadPort *g, unsigned callback) {
 // floor order, as do the first five actions in list 57.
 bool storeLiftRead(StoreLiftState *s, StoreLiftRow rows[6]) {
   const GameReadPort *g = gameReadFrame();
-  if (!s || !rows || !g || !g->advanced || g->crc32 != 0x1f1c08fb ||
-      g->word(0x030022c4) != 0x08085e5d || !gameLocked() ||
+  if (!s || !rows || !g || !g->advanced || g->crc32 != emeraldCRC() ||
+      g->word(0x030022c4) != emeraldAddress(0x08085e5d) || !gameLocked() ||
       regionMap() != 0x160d || (g->half(0x04000000) & 0x187) != 0x100 ||
       g->half(0x04000008) != 0x1f08 || (g->byte(0x02037fdb) & 128))
     return false;
@@ -23,10 +24,10 @@ bool storeLiftRead(StoreLiftState *s, StoreLiftRow rows[6]) {
   if (from < 4 || from > 8)
     return false;
   *s = (StoreLiftState){.origin = 8 - from, .destination = -1, .cursor = -1};
-  if (pc == 0x082207f8) {
+  if (pc == emeraldAddress(0x082207f8)) {
     // Motor is shared with Battle Tower. Special 0x114 waits here while
     // VAR_0x8006 and the outgoing dynamic warp describe the new stop.
-    unsigned motor = task(g, 0x08139af5), to = g->half(0x020375e4);
+    unsigned motor = task(g, emeraldAddress(0x08139af5)), to = g->half(0x020375e4);
     if (!motor || to < 4 || to > 8 || from == to ||
         g->half(g->word(0x03005d8c) + 20) != ((to + 12) << 8 | 13))
       return false;
@@ -37,7 +38,7 @@ bool storeLiftRead(StoreLiftState *s, StoreLiftRow rows[6]) {
     s->progress = (float)tick / total;
   } else {
     const unsigned bg = 0x0600f800, printer = 0x020201b0;
-    if (g->word(0x02020010) != 0x08011500 ||
+    if (g->word(0x02020010) != emeraldAddress(0x08011500) ||
         g->word(0x02020014) != 0x00080f04 || g->word(bg + 40) != 0xe215e214 ||
         g->half(bg + 5 * 64 + 58) != 0xe21c ||
         !emeraldPrinterText(s->message, sizeof s->message))
@@ -45,16 +46,16 @@ bool storeLiftRead(StoreLiftState *s, StoreLiftRow rows[6]) {
     bool message = g->word(bg + 14 * 64) == 0xf203f201 &&
                    g->word(bg + 15 * 64 + 4) == 0xf195f194 &&
                    g->word(bg + 19 * 64) == 0xfa03fa01;
-    if (pc == 0x08220642) {
+    if (pc == emeraldAddress(0x08220642)) {
       bool printing = g->byte(printer + 27);
-      if (g->byte(0x0202001c) != 255 || (printing && !task(g, 0x08098155)) ||
+      if (g->byte(0x0202001c) != 255 || (printing && !task(g, emeraldAddress(0x08098155))) ||
           (!message && (!printing || s->message[0])))
         return false;
       s->advance = printing && g->byte(printer + 28) == 2;
     } else {
-      unsigned multi = task(g, 0x080e2059);
+      unsigned multi = task(g, emeraldAddress(0x080e2059));
       if (!message || g->byte(printer + 27) ||
-          pc != 0x0822068f + 12 * s->origin || g->byte(pc - 6) != 0x70 ||
+          pc != emeraldAddress(0x0822068f) + 12 * s->origin || g->byte(pc - 6) != 0x70 ||
           g->byte(pc - 3) != 57 || g->byte(pc - 2) != s->origin ||
           g->half(0x020375f0) != 255 || g->word(0x0202001c) != 0x05010100 ||
           g->word(0x02020020) != 0x00640f0c || g->half(0x0203cd94) != 0x0205 ||
@@ -76,7 +77,7 @@ bool storeLiftRead(StoreLiftState *s, StoreLiftRow rows[6]) {
     }
   }
 
-  unsigned entry = 0x0858b760 + 57 * 8, actions = g->word(entry);
+  unsigned entry = emeraldAddress(0x0858b760) + 57 * 8, actions = g->word(entry);
   if (g->word(entry + 4) != 6 || actions < 0x08000000 || actions > 0x08ffffd0)
     return false;
   for (unsigned i = 0; i < 6; i++) {

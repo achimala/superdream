@@ -117,8 +117,8 @@ struct Capture {
     // Safari refreshes the ball count between the printer and the throw.
     let ready =
       safari
-      ? (pc == 0x082d_bd81 || pc == 0x082d_bd83)
-      : pc == (wally ? 0x082d_bd7d : 0x082d_bd79) && f.opcode == 0xef
+      ? (pc == emeraldAddress(0x082d_bd81) || pc == emeraldAddress(0x082d_bd83))
+      : pc == (wally ? emeraldAddress(0x082d_bd7d) : emeraldAddress(0x082d_bd79)) && f.opcode == 0xef
     if ready,
       player.command == BattlePrint || player.command == BattleIdle
     {
@@ -133,7 +133,7 @@ struct Capture {
       let code = player.argument
       guard same, var next = old, f.executing & 1 != 0, f.attacker == 0, f.target == 1,
         f.menu == BattleNoCursor, f.outcome == BattleOngoing, (0...4).contains(code),
-        pc == (code == 4 ? (wally ? 0x082dbdca : 0x082dbd84) : 0x082dbdd4)
+        pc == (code == 4 ? (wally ? emeraldAddress(0x082dbdca) : emeraldAddress(0x082dbd84)) : emeraldAddress(0x082dbdd4))
       else { return false }
       switch next.phase {
       case .ready:
@@ -150,13 +150,13 @@ struct Capture {
 
     // Re-enter safely after the original Pokédex or naming screen. Only
     // the cartridge's success branch can keep the foe off the field.
-    let success = wally ? (pc == 0x082dbdca || pc == 0x082dbdcd || pc == 0x082dbdd3)
-      : (0x082dbd84...0x082dbdc9).contains(pc)
+    let success = wally ? (pc == emeraldAddress(0x082dbdca) || pc == emeraldAddress(0x082dbdcd) || pc == emeraldAddress(0x082dbdd3))
+      : (emeraldAddress(0x082dbd84)...emeraldAddress(0x082dbdc9)).contains(pc)
     if success || f.outcome == BattleCaught {
       var next = Capture(f, .caught)
       if same, let old, case .caught = old.phase { next.origin = old.origin }
       state = next
-    } else if same, var next = old, pc == 0x082dbdd4 || pc == 0x082dbdd9 {
+    } else if same, var next = old, pc == emeraldAddress(0x082dbdd4) || pc == emeraldAddress(0x082dbdd9) {
       switch next.phase {
       case .ball(let code), .escape(let code):
         next.phase = .escape(code)

@@ -33,7 +33,7 @@ final class SlotGuide: UIView {
   required init?(coder: NSCoder) { fatalError() }
   func show(_ sprites: [Int: UIImage]) {
     // The view can be constructed before mount. Keep only the heading break.
-    text.text = cartridgeText(0x085e_f750, until: 0xfe) + "\n" + cartridgeText(0x085e_f75a)
+    text.text = cartridgeText(emeraldAddress(0x085e_f750), until: 0xfe) + "\n" + cartridgeText(0x085e_f75a)
     for (i, row) in rows.enumerated() {
       for (j, image) in row.0.enumerated() { image.image = sprites[entries[i].0[j]] }
     }

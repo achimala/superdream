@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "TransformReader.h"
 #include <math.h>
@@ -167,7 +168,7 @@ struct TransformBoard *transformBoard(struct TransformGlance *glance, float x, f
             int way = byte(c, list), off = (int)word(c, list + 4);
             unsigned group = byte(c, list + 8), number = byte(c, list + 9);
             if (way < 1 || way > 4 || group >= 34) continue;
-            unsigned header = word(c, word(c, 0x08486578 + 4 * group) + 4 * number);
+            unsigned header = word(c, word(c, emeraldAddress(0x08486578) + 4 * group) + 4 * number);
             if (!rom(header)) continue;
             unsigned next = word(c, header);
             Place place = {0}, *from = b->places + p;

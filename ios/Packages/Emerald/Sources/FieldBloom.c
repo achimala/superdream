@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald. Only the Party field callbacks own these effects.
 // The last selected move and gFieldEffectArguments both survive completion.
 #include "Game.h"
@@ -28,18 +29,18 @@ static float blend(const GameReadPort *c) {
 
 static bool response(const GameReadPort *c, BloomFrame *f, unsigned actor,
                      unsigned sprite, unsigned slot, unsigned mon) {
-  unsigned t = task(c, command);
+  unsigned t = task(c, emeraldAddress(command));
   if (!t)
-    t = task(c, show);
+    t = task(c, emeraldAddress(show));
   if (!t)
-    t = task(c, finish);
+    t = task(c, emeraldAddress(finish));
   if (!t || c->byte(actor + 28) != 57)
     return false;
   // The shared hand gesture stores its callback high half first in data[8:9].
   unsigned callback = (c->half(t + 24) << 16) | c->half(t + 26);
-  if (callback != (f->teleport ? 0x0817c94d : 0x08159f5d))
+  if (callback != (f->teleport ? emeraldAddress(0x0817c94d) : emeraldAddress(0x08159f5d)))
     return false;
-  if (c->word(t) == command) {
+  if (c->word(t) == emeraldAddress(command)) {
     unsigned key = c->byte(sprite + 43), left = c->byte(sprite + 44) & 63;
     if (c->word(effect) != slot || key > 4 || left > (key == 4 ? 7 : 3))
       return false;
@@ -51,15 +52,15 @@ static bool response(const GameReadPort *c, BloomFrame *f, unsigned actor,
   }
   f->phase = BloomPartner;
   f->progress = 1;
-  if (c->word(t) == finish)
+  if (c->word(t) == emeraldAddress(finish))
     return true;
   if (c->word(effect + 4) != c->word(mon + 4) ||
       c->word(effect + 8) != c->word(mon))
     return false;
-  unsigned child = task(c, outdoors);
+  unsigned child = task(c, emeraldAddress(outdoors));
   bool cave = !child;
   if (cave)
-    child = task(c, indoors);
+    child = task(c, emeraldAddress(indoors));
   if (!child)
     return true; // one frame between shutter release and finish
   int scroll = -(int16_t)c->half(child + (cave ? 10 : 18));
@@ -71,7 +72,7 @@ static bool response(const GameReadPort *c, BloomFrame *f, unsigned actor,
 }
 
 static bool teleport(const GameReadPort *c, BloomFrame *f, unsigned sprite) {
-  unsigned t = task(c, 0x080b7fdd);
+  unsigned t = task(c, emeraldAddress(0x080b7fdd));
   if (t) {
     unsigned state = c->half(t + 8), turns = c->half(t + 12),
              rise = c->half(t + 16);
@@ -93,7 +94,7 @@ static bool teleport(const GameReadPort *c, BloomFrame *f, unsigned sprite) {
     }
     return true;
   }
-  t = task(c, 0x080b8251);
+  t = task(c, emeraldAddress(0x080b8251));
   if (!t)
     return false;
   unsigned state = c->half(t + 8);
@@ -125,15 +126,15 @@ bool fieldBloomRead(BloomFrame *out) {
   if (!out)
     return false;
   *out = (BloomFrame){.opacity = 1};
-  if (!c || c->word(party + 4) != 0x080860c9 || c->byte(party + 12))
+  if (!c || c->word(party + 4) != emeraldAddress(0x080860c9) || c->byte(party + 12))
     return false;
   unsigned move = c->word(0x0203ceec), cb = c->word(0x030022c4);
-  if (move != BloomUseScent && move != BloomUseTeleport)
+  if (move != emeraldAddress(BloomUseScent) && move != emeraldAddress(BloomUseTeleport))
     return false;
-  BloomFrame f = {.teleport = move == BloomUseTeleport, .opacity = 1};
-  if (cb != 0x08085e5d) {
-    if (!f.teleport || c->word(0x03005dac) != 0x080b8201 ||
-        (cb != 0x08085fcd && cb != 0x08137201 && cb != 0x08085ffd))
+  BloomFrame f = {.teleport = move == emeraldAddress(BloomUseTeleport), .opacity = 1};
+  if (cb != emeraldAddress(0x08085e5d)) {
+    if (!f.teleport || c->word(0x03005dac) != emeraldAddress(0x080b8201) ||
+        (cb != emeraldAddress(0x08085fcd) && cb != emeraldAddress(0x08137201) && cb != emeraldAddress(0x08085ffd)))
       return false;
     *out = (BloomFrame){.phase = BloomLoad, .teleport = true};
     return true;
@@ -157,7 +158,7 @@ bool fieldBloomRead(BloomFrame *out) {
   f.z = c->half(actor + 18) - 7;
   if (f.face < 1 || f.face > 4)
     return false;
-  if (task(c, 0x081b5751)) {
+  if (task(c, emeraldAddress(0x081b5751))) {
     f.phase = BloomReturn;
     f.opacity = 1 - blend(c);
   } else {
@@ -166,8 +167,8 @@ bool fieldBloomRead(BloomFrame *out) {
         if (!teleport(c, &f, sprite))
           return false;
       } else {
-        unsigned cloud = task(c, 0x08159fed);
-        if (!cloud && !task(c, 0x0815a091))
+        unsigned cloud = task(c, emeraldAddress(0x08159fed));
+        if (!cloud && !task(c, emeraldAddress(0x0815a091)))
           return false;
         if (c->byte(fade + 2) != 31)
           return false;

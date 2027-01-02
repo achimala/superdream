@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "GameRead.h"
 #include "SlateportTent.h"
@@ -30,27 +31,27 @@ static inline bool factoryLocalChallenge(const GameReadPort *c, bool rental) {
 // trade board. A Summary return can use the same callbacks, but only
 // the corridor has an active field to hold.
 static inline bool factoryCorridor(const GameReadPort *c, bool rental) {
-  if (c->crc32 != 0x1f1c08fb || !c->byte(0x03000f2c) ||
-      c->word(0x030022c8) != 0x08085ffd || !factoryLocalChallenge(c, rental))
+  if (c->crc32 != emeraldCRC() || !c->byte(0x03000f2c) ||
+      c->word(0x030022c8) != emeraldAddress(0x08085ffd) || !factoryLocalChallenge(c, rental))
     return false;
   if (c->half(c->word(0x03005d8c) + 4) == SlateportTentCorridor)
     return true; // factoryLocalChallenge validated the Tent's script and pool.
-  return c->word(0x03000e48) == (rental ? 0x08259b74 : 0x08259dfd);
+  return c->word(0x03000e48) == (rental ? emeraldAddress(0x08259b74) : emeraldAddress(0x08259dfd));
 }
 
 static inline bool factoryBoardSetup(const GameReadPort *c, unsigned callback) {
-  bool rental = callback == 0x0819a515;
-  return (rental || callback == 0x0819dc1d) && factoryCorridor(c, rental) &&
+  bool rental = callback == emeraldAddress(0x0819a515);
+  return (rental || callback == emeraldAddress(0x0819dc1d)) && factoryCorridor(c, rental) &&
          c->byte(0x030026f8) <= (rental ? 10 : 15);
 }
 
 static inline bool factorySummary(const GameReadPort *c, unsigned p) {
   unsigned back = c->word(p + 4), list = c->word(p);
-  if (back == 0x0819a515)
+  if (back == emeraldAddress(0x0819a515))
     return factoryLocalChallenge(c, true) && c->byte(p + 0x40bc) == 1 &&
            c->byte(p + 0x40bf) == 5 && list >= 0x02000000 &&
            list <= 0x02040000 - 600 && list == c->word(0x0203ce3c);
-  return back == 0x0819dc1d && factoryLocalChallenge(c, false) &&
+  return back == emeraldAddress(0x0819dc1d) && factoryLocalChallenge(c, false) &&
          c->byte(p + 0x40bc) == 0 && c->byte(p + 0x40bf) == 2 &&
          list == 0x020244ec;
 }

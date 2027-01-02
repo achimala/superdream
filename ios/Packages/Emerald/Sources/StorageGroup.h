@@ -1,3 +1,4 @@
+#include "Edition.h"
 // Private to Storage.c. BPEE's box input dispatcher (080CF0CC) uses
 // pc+21ff to choose normal, extend (A held), or move rectangle input.
 #include "PartyRoster.h"
@@ -82,7 +83,7 @@ static bool groupCells(const GameReadPort *c, unsigned p, StorageCell *cells) {
       StorageCell *cell = cells + s.groupStart + y * 6 + x;
       unsigned species = 412;
       if (byte(c, record + 19) & 4) {
-        if (!label(c, textEgg, cell->movingName, sizeof(cell->movingName)))
+        if (!label(c, emeraldAddress(textEgg), cell->movingName, sizeof(cell->movingName)))
           return false;
       } else if (growthData(c, record, &species) < 0 || !species ||
                  species > 411 || !monName(c, record, cell->movingName))

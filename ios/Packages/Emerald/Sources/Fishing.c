@@ -1,10 +1,11 @@
+#include "Edition.h"
 #include "Fishing.h"
 #include "BagText.h"
 
 // English BPEE. The registered shortcut and Bag Use both create the same
 // field task. Its data[15] chooses the rod even with another item registered.
 static unsigned fieldTask(const GameReadPort *g, unsigned function) {
-  if (!g || g->crc32 != 0x1f1c08fb || g->word(0x030022c4) != 0x08085e5d)
+  if (!g || g->crc32 != emeraldCRC() || g->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return 0;
   for (unsigned t = 0x03005e00; t < 0x03006080; t += 40)
     if (g->byte(t + 4) == 1 && g->word(t) == function)
@@ -15,16 +16,16 @@ static unsigned fieldTask(const GameReadPort *g, unsigned function) {
 // Only consulted after the fishing task releases a landed catch. The battle
 // starter precedes the usual battle-pan callback by one or more field frames.
 bool fishingBattleStart(void) {
-  return fieldTask(gameReadFrame(), 0x080b05f1) != 0;
+  return fieldTask(gameReadFrame(), emeraldAddress(0x080b05f1)) != 0;
 }
 
 static bool result(const GameReadPort *g, FishingFrame *f) {
   // The result printer runs directly from ROM. Unlike the instant bite
   // message it pauses at FC 09. Follow the cursor through that wait.
   unsigned cursor = g->word(0x020201b0);
-  unsigned start = f->step == 10 ? g->word(0x0808cca4) : g->word(0x0808ce00);
-  if (f->step != 10 && cursor >= g->word(0x0808ce70))
-    start = g->word(0x0808ce70);
+  unsigned start = f->step == 10 ? g->word(emeraldAddress(0x0808cca4)) : g->word(emeraldAddress(0x0808ce00));
+  if (f->step != 10 && cursor >= g->word(emeraldAddress(0x0808ce70)))
+    start = g->word(emeraldAddress(0x0808ce70));
   if (cursor < start || cursor - start > 32 ||
       !menuTextUntil(g, start, 32, f->message, sizeof(f->message), 0xfc))
     return false;
@@ -47,7 +48,7 @@ bool fishingRead(FishingFrame *out) {
     return false;
   *out = (FishingFrame){0};
   const GameReadPort *g = gameReadFrame();
-  unsigned d = fieldTask(g, 0x0808c8c1);
+  unsigned d = fieldTask(g, emeraldAddress(0x0808c8c1));
   if (!d)
     return false;
   unsigned index = g->byte(0x02037594), slot = g->byte(0x02037595);
@@ -71,7 +72,7 @@ bool fishingRead(FishingFrame *out) {
                     .timer = g->half(d + 2),
                     .dots = g->half(d + 4),
                     .pulls = g->half(d + 24),
-                    .limit = g->half(g->word(0x0808cbd8) + 2 * rod),
+                    .limit = g->half(g->word(emeraldAddress(0x0808cbd8)) + 2 * rod),
                     .mounted = mounted,
                     .costume = costume};
   if (mounted) {
@@ -80,10 +81,10 @@ bool fishingRead(FishingFrame *out) {
     if (mon <= 411 && (mon <= 251 || mon >= 277))
       f.partner = mon;
   }
-  if (!menuText(g, 0x085839a0 + 44 * (262 + rod), 14, f.rod, sizeof(f.rod)))
+  if (!menuText(g, emeraldAddress(0x085839a0) + 44 * (262 + rod), 14, f.rod, sizeof(f.rod)))
     return false;
   if (step == 7 &&
-      !menuText(g, g->word(0x0808cba0), 24, f.message, sizeof(f.message)))
+      !menuText(g, g->word(emeraldAddress(0x0808cba0)), 24, f.message, sizeof(f.message)))
     return false;
   if (step == 14) {
     unsigned sprite = 0x02020630 + 68 * slot;
@@ -99,7 +100,7 @@ bool fishingRead(FishingFrame *out) {
 // rod function installed by the item handler (literal at 080fd448).
 bool fishingBagReturn(void) {
   const GameReadPort *g = gameReadFrame();
-  if (!g || g->word(0x0203a0f4) != 0x080fd469 || !fieldTask(g, 0x080fd13d))
+  if (!g || g->word(0x0203a0f4) != emeraldAddress(0x080fd469) || !fieldTask(g, emeraldAddress(0x080fd13d)))
     return false;
   unsigned item = g->half(0x0203ce7c);
   return item >= 262 && item <= 264;

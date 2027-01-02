@@ -1,8 +1,9 @@
+#include "Latin.h"
 #pragma once
 #include "GameRead.h"
 #include <string.h>
 
-// Shared name encoding for English trainer names and party nicknames.
+// Shared name encoding for trainer names and party nicknames.
 // Ten UTF-8 symbols of at most three bytes fit the caller's 32-byte slot.
 static bool readPartyName(const GameReadPort *c, unsigned address, unsigned length, char *out) {
     if (length > 10 || address < 0x02000000 || address > 0x02040000 - length) return false;
@@ -19,7 +20,6 @@ static bool readPartyName(const GameReadPort *c, unsigned address, unsigned leng
             const char *text;
             switch (b) {
                 case 0: text = " "; break;
-                case 0x1b: text = "é"; break;
                 case 0xab: text = "!"; break;
                 case 0xac: text = "?"; break;
                 case 0xad: text = "."; break;
@@ -30,7 +30,9 @@ static bool readPartyName(const GameReadPort *c, unsigned address, unsigned leng
                 case 0xb6: text = "♀"; break;
                 case 0xb8: text = ","; break;
                 case 0xba: text = "/"; break;
-                default: return false;
+                default:
+                    text = latinGlyph(b);
+                    if (!text) return false;
             }
             memcpy(out, text, strlen(text));
             out += strlen(text);

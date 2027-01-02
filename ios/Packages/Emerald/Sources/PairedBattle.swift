@@ -279,7 +279,7 @@ final class PairedBattle {
       .trimmingCharacters(in: .whitespaces)
     switch Int(f.menu) {
     case BattleActionCursor:
-      let titles = ["Fight", "Bag", "Pokémon", "Run"]
+      let titles = FieldMenuLabels.current.commands
       let icons = ["burst.fill", "backpack.fill", "arrow.triangle.2.circlepath", "figure.run"]
       var detail = f.flags == BattlePalaceDouble ? "Fight · Auto move" : ""
       // Review only the player's committed command, never expose AI choices.
@@ -309,7 +309,7 @@ final class PairedBattle {
         return Option(index: i, title: Duel.text(m.name).capitalized, detail: "\(m.pp)/\(m.maxPP) PP",
                       symbol: "", type: Int(m.type))
       }
-      var prompt = "Choose a move"
+      var prompt = FieldMenuLabels.current.chooseMove
       if f.reorder.active, let held = moves.first(where: { $0.index == Int(f.moveSlot) }) {
         prompt = "Swap \(held.title) with…"
       }
@@ -331,8 +331,8 @@ final class PairedBattle {
     case BattleYesNoCursor:
       return Page(mode: .prompt, owner: owner, cursor: cursor, title: text,
         options: [
-          Option(index: 0, title: "Yes", detail: "", symbol: "checkmark"),
-          Option(index: 1, title: "No", detail: "", symbol: "xmark"),
+          Option(index: 0, title: FieldMenuLabels.current.yes, detail: "", symbol: "checkmark"),
+          Option(index: 1, title: FieldMenuLabels.current.no, detail: "", symbol: "xmark"),
         ], canBack: true)
     default:
       if let box = Duel.Growth(f) {

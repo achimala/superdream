@@ -1,3 +1,4 @@
+#include "Latin.h"
 #pragma once
 #include "GameRead.h"
 #include <string.h>
@@ -17,7 +18,6 @@ static bool menuTextUntil(const GameReadPort *c, unsigned p, unsigned max, char 
         else if (b >= 161 && b <= 170) ch[0] = '0' + b - 161;
         else switch (b) {
             case 0: case 0xfe: case 0x77: s = " "; break;
-            case 0x1b: s = "é"; break;
             case 0x2d: s = "&"; break;
             case 0x2e: s = "+"; break;
             case 0x35: s = "="; break;
@@ -55,7 +55,9 @@ static bool menuTextUntil(const GameReadPort *c, unsigned p, unsigned max, char 
                 if (i + 2 >= max || c->byte(p+i+1) != 0x11) return false;
                 i += 2;
                 s = " "; break;
-            default: return false;
+            default:
+                s = latinGlyph(b);
+                if (!s) return false;
         }
         if (!s) s = ch;
         size_t n = strlen(s);

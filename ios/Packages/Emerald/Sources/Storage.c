@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev 0. Only decode windows with an active, matching task.
 #include "GameRead.h"
 #include "Storage.h"
@@ -51,9 +52,9 @@ enum {
 // The Bag also reloads the field before restoring the action window.
 // Require the PC-specific return target even when the callback is shared.
 static bool depositTransition(const GameReadPort *c, unsigned cb) {
-    if (cb == bagSetup || cb == depositDone)
-        return word(c, bag+4) == depositDone && byte(c, bag+8) == 6;
-    return (cb == 0x080860c9 || cb == 0x080860f5) && word(c, fieldReturn) == depositField;
+    if (cb == emeraldAddress(bagSetup) || cb == emeraldAddress(depositDone))
+        return word(c, bag+4) == emeraldAddress(depositDone) && byte(c, bag+8) == 6;
+    return (cb == emeraldAddress(0x080860c9) || cb == emeraldAddress(0x080860f5)) && word(c, fieldReturn) == emeraldAddress(depositField);
 }
 
 static unsigned owner(const GameReadPort *c) {
@@ -61,30 +62,30 @@ static unsigned owner(const GameReadPort *c) {
     unsigned cb = word(c, callback);
     // Between tasks the setup/return callback itself owns the screen.
     // Never carry a PC page across a generic party or field transition.
-    bool itemPC = c->advanced && c->crc32 == 0x1f1c08fb && byte(c, 0x03000f2c);
+    bool itemPC = c->advanced && c->crc32 == emeraldCRC() && byte(c, 0x03000f2c);
     if (itemPC && depositTransition(c, cb)) return callback;
-    if (cb == readerDone || cb == rosterDone) return callback;
-    if (cb == 0x080860c9 || cb == 0x080860f5) {
+    if (cb == emeraldAddress(readerDone) || cb == emeraldAddress(rosterDone)) return callback;
+    if (cb == emeraldAddress(0x080860c9) || cb == emeraldAddress(0x080860f5)) {
         unsigned returning = word(c, fieldReturn);
-        if (returning == 0x0816b921 || returning == 0x0816bb49) return callback;
+        if (returning == emeraldAddress(0x0816b921) || returning == emeraldAddress(0x0816bb49)) return callback;
         for (unsigned task = tasks; task < tasks + 40*16; task += 40) {
             if (!byte(c, task+4)) continue;
             unsigned fn = word(c, task);
-            if (fn == mailReturn) return callback;
-            if (itemPC && fn == depositReturn) return task;
+            if (fn == emeraldAddress(mailReturn)) return callback;
+            if (itemPC && fn == emeraldAddress(depositReturn)) return task;
         }
         return 0;
     }
-    if (cb == letterReader || cb == letterSetup) {
+    if (cb == emeraldAddress(letterReader) || cb == emeraldAddress(letterSetup)) {
         unsigned p = word(c, 0x0203a134);
-        if (!ram(p, 0x22c) || word(c, p+0x20c) != readerDone) return 0;
-        return cb == letterSetup ? callback : p;
+        if (!ram(p, 0x22c) || word(c, p+0x20c) != emeraldAddress(readerDone)) return 0;
+        return cb == emeraldAddress(letterSetup) ? callback : p;
     }
-    if (cb == rosterSetup && word(c, partyMenu+4) == rosterDone) return callback;
-    if (cb == roster && word(c, partyMenu+4) == rosterDone)
+    if (cb == emeraldAddress(rosterSetup) && word(c, partyMenu+4) == emeraldAddress(rosterDone)) return callback;
+    if (cb == emeraldAddress(roster) && word(c, partyMenu+4) == emeraldAddress(rosterDone))
         return byte(c, tasks+4) ? tasks : 0;
-    if (cb == browser) return byte(c, tasks+4) ? tasks : 0;
-    if (cb != field || !byte(c, 0x03000f2c)) return 0;
+    if (cb == emeraldAddress(browser)) return byte(c, tasks+4) ? tasks : 0;
+    if (cb != emeraldAddress(field) || !byte(c, 0x03000f2c)) return 0;
     for (unsigned task = tasks; task < tasks + 40*16; task += 40) {
         if (!byte(c, task+4)) continue;
         switch (word(c, task)) {
@@ -150,17 +151,17 @@ static bool busy(StorageState *s) {
 
 static bool inbox(const GameReadPort *c, unsigned task, StorageState *s, StorageAction *actions) {
     unsigned id = half(c, task+18);
-    if (id >= 16 || word(c, windows+12) != 0x08010100) return false;
+    if (id >= 16 || word(c, windows+12) != emeraldAddress(0x08010100)) return false;
     unsigned list = tasks + 40*id;
     unsigned count = byte(c, mailbox+5);
     // Moving the final letter leaves a live, one-row CANCEL list.
-    if (count > 10 || word(c, list) != 0x081ae459) return false;
+    if (count > 10 || word(c, list) != emeraldAddress(0x081ae459)) return false;
     // On cancel/result the windows precede the input task by several
     // frames. Keep the old page locked until we can observe a neutral
     // frame on the new task. A field return has its own longer fade.
-    if (word(c, task) == mailReturn) s->ready = false;
-    else if (word(c, task) != inboxMenu) return busy(s);
-    if (word(c, windows+24) != 0x08011500 || !byte(c, list+4) ||
+    if (word(c, task) == emeraldAddress(mailReturn)) s->ready = false;
+    else if (word(c, task) != emeraldAddress(inboxMenu)) return busy(s);
+    if (word(c, windows+24) != emeraldAddress(0x08011500) || !byte(c, list+4) ||
         half(c, list+20) != count+1 || half(c, list+22) != byte(c, mailbox+4) ||
         half(c, list+32) != half(c, mailbox+2) || half(c, list+34) != half(c, mailbox))
         return false;
@@ -176,7 +177,7 @@ static bool inbox(const GameReadPort *c, unsigned task, StorageState *s, Storage
     s->count = count+1;
     s->cursor = half(c, mailbox+2) + half(c, mailbox);
     return s->cursor < s->count && word(c, names+count*8+4) == 0xfffffffe &&
-        label(c, textMailbox, s->boxName, sizeof(s->boxName)) &&
+        label(c, emeraldAddress(textMailbox), s->boxName, sizeof(s->boxName)) &&
         label(c, word(c, names+count*8), actions[count].label, sizeof(actions[0].label));
 }
 
@@ -187,7 +188,7 @@ static bool letter(const GameReadPort *c, unsigned p, StorageState *s) {
     int style = byte(c, p+0x21a);
     if (!mail || mail != mailAt(c, half(c, mailbox)+half(c, mailbox+2)) ||
         style != (int)half(c, mail+32)-121 || byte(c, p+0x218) != 1 ||
-        word(c, p+0x228) != 0x0859f458u + style*12 ||
+        word(c, p+0x228) != emeraldAddress(0x0859f458u) + style*12 ||
         !pcText(c, p+0x200, 12, s->nickname, sizeof(s->nickname), Expanded)) return false;
     int lines = byte(c, word(c, p+0x228));
     if (lines < 1 || lines > 8) return false;
@@ -202,15 +203,15 @@ static bool letter(const GameReadPort *c, unsigned p, StorageState *s) {
     s->mode = StorageLetter;
     s->option = StorageMailboxOption;
     s->wallpaper = style;
-    s->ready &= word(c, p+0x210) == 0x08121cc1;
+    s->ready &= word(c, p+0x210) == emeraldAddress(0x08121cc1);
     return used > 0;
 }
 
 // Window 6 usually prints from ROM. TAKE's Bag warning, like the field
 // printer, uses an expanded copy. In both cases FC 09 waits for A/B.
 static bool mailAlert(const GameReadPort *c, StorageState *s, unsigned text, unsigned window) {
-    bool take = text == textMailboxFull || text == textTakeBagFull;
-    unsigned t = printer+window*36, start = window && text != textTakeBagFull ? text : str4;
+    bool take = text == emeraldAddress(textMailboxFull) || text == emeraldAddress(textTakeBagFull);
+    unsigned t = printer+window*36, start = window && text != emeraldAddress(textTakeBagFull) ? text : str4;
     unsigned cursor = word(c, t), length = 0;
     unsigned active = byte(c, t+27);
     if (byte(c, t+4) != window || byte(c, t+5) != 1 || active > 1) return false;
@@ -225,16 +226,16 @@ static bool mailAlert(const GameReadPort *c, StorageState *s, unsigned text, uns
         // front of the finished Bag warning, but takes no input yet.
         unsigned i = 0;
         if (!active) {
-            while (i < 18 && byte(c, start+i) == byte(c, textChoose+i)) i++;
+            while (i < 18 && byte(c, start+i) == byte(c, emeraldAddress(textChoose)+i)) i++;
             if (i != 18) i = 0;
         }
         for (; i < length+3; i++)
             if (byte(c, start+i) != byte(c, text+i)) return false;
     }
     if (!menuTextUntil(c, text, length+1, s->prompt, sizeof(s->prompt), 0xfc) ||
-        !label(c, textMailbox, s->boxName, sizeof(s->boxName))) return false;
+        !label(c, emeraldAddress(textMailbox), s->boxName, sizeof(s->boxName))) return false;
     s->mode = StorageAlert;
-    s->option = take || text == textFull || text == textHeld ? StorageRefusedOption : StorageMailboxOption;
+    s->option = take || text == emeraldAddress(textFull) || text == emeraldAddress(textHeld) ? StorageRefusedOption : StorageMailboxOption;
     s->ready &= active && byte(c, t+28) == 1 && cursor == start+length+2;
     return true;
 }
@@ -243,24 +244,24 @@ static bool mailAlert(const GameReadPort *c, StorageState *s, unsigned text, uns
 // message task. Claim only the two refusals of MAIL -> TAKE, never another
 // held item, a success, a battle switch or the YES/NO menu itself.
 static bool takeMailAlert(const GameReadPort *c, StorageState *s) {
-    if (!c || word(c, callback) != roster || word(c, partyMenu+4) != partyToField ||
-        !byte(c, tasks+4) || word(c, tasks) != partyMessage ||
+    if (!c || word(c, callback) != emeraldAddress(roster) || word(c, partyMenu+4) != emeraldAddress(partyToField) ||
+        !byte(c, tasks+4) || word(c, tasks) != emeraldAddress(partyMessage) ||
         byte(c, partyMenu+12) || byte(c, partyMenu+15)) return false;
     unsigned data = word(c, partyMenu), count = byte(c, 0x020244e9), slot = byte(c, partyMenu+13);
-    if (!ram(data, 24) || word(c, data) != chooseRecipient || slot >= count || count > 6 ||
+    if (!ram(data, 24) || word(c, data) != emeraldAddress(chooseRecipient) || slot >= count || count > 6 ||
         byte(c, data+23) != 3 || byte(c, data+15) != 8 || byte(c, data+16) != 7 ||
         byte(c, data+17) != 9 || word(c, windows+72) != 0x1c0f0102 ||
         !ram(word(c, windows+80), 32)) return false;
     unsigned mon = party + 100*slot, mail = heldMail(c, mon);
     if (!mail || (byte(c, mon+19)&7) != 2) return false;
     s->ready = !(byte(c, 0x02037fdb) & 128) && !half(c, 0x030022ec);
-    if (!mailAlert(c, s, textMailboxFull, 6) && !mailAlert(c, s, textTakeBagFull, 6)) return false;
+    if (!mailAlert(c, s, emeraldAddress(textMailboxFull), 6) && !mailAlert(c, s, emeraldAddress(textTakeBagFull), 6)) return false;
     s->area = 1;
     s->slot = slot;
     unsigned paper = half(c, mail+32);
     s->wallpaper = paper-121;
     return monName(c, mon, s->nickname) &&
-        menuText(c, itemTable+paper*44, 14, s->heldItem, sizeof(s->heldItem));
+        menuText(c, emeraldAddress(itemTable)+paper*44, 14, s->heldItem, sizeof(s->heldItem));
 }
 
 bool storageVisible(void) {
@@ -275,19 +276,19 @@ static bool recipient(const GameReadPort *c, StorageState *s, StorageAction *act
     unsigned count = byte(c, 0x020244e9), cursor = byte(c, partyMenu+13);
     unsigned fn = word(c, tasks), data = word(c, partyMenu);
     if (!count || count > 6 || (cursor >= count && cursor != 7) ||
-        !ram(data, 24) || word(c, data) != chooseRecipient ||
+        !ram(data, 24) || word(c, data) != emeraldAddress(chooseRecipient) ||
         word(c, windows+72) != 0x1c0f0102 || !ram(word(c, windows+80), 32)) return false;
     s->option = StorageMailboxOption;
     s->slot = half(c, mailbox)+half(c, mailbox+2);
-    if (fn == leaveRoster || (fn == giveResult && !byte(c, printer+6*36+27))) return busy(s);
-    if (fn == giveResult) {
+    if (fn == emeraldAddress(leaveRoster) || (fn == emeraldAddress(giveResult) && !byte(c, printer+6*36+27))) return busy(s);
+    if (fn == emeraldAddress(giveResult)) {
         if (cursor >= count) return false;
-        return mailAlert(c, s, textHeld, 6) || mailAlert(c, s, textGiven, 6);
+        return mailAlert(c, s, emeraldAddress(textHeld), 6) || mailAlert(c, s, emeraldAddress(textGiven), 6);
     }
     unsigned rows = word(c, partyRows);
     unsigned mail = mailAt(c, s->slot);
-    if (fn != chooseRecipient || !ram(rows, 6*16) || !mail ||
-        !sender(c, mail, s->nickname) || !label(c, textMailbox, s->boxName, sizeof(s->boxName)) ||
+    if (fn != emeraldAddress(chooseRecipient) || !ram(rows, 6*16) || !mail ||
+        !sender(c, mail, s->nickname) || !label(c, emeraldAddress(textMailbox), s->boxName, sizeof(s->boxName)) ||
         !menuText(c, str4, 64, s->prompt, sizeof(s->prompt)))
         return false;
     s->wallpaper = half(c, mail+32)-121;
@@ -301,9 +302,9 @@ static bool recipient(const GameReadPort *c, StorageState *s, StorageAction *act
         unsigned icon = sprites + 68*byte(c, row+9), held = sprites + 68*byte(c, row+10);
         if (byte(c, row+8) != i || !activeSprite(c, icon) || !activeSprite(c, held) ||
             !(byte(c, mon+19)&2)) return false;
-        if (word(c, icon+12) == word(c, 0x0857bca8+412*4)) {
+        if (word(c, icon+12) == word(c, emeraldAddress(0x0857bca8)+412*4)) {
             if ((byte(c, mon+19)&7) != 6 ||
-                !label(c, textEgg, actions[i].label, sizeof(actions[i].label))) return false;
+                !label(c, emeraldAddress(textEgg), actions[i].label, sizeof(actions[i].label))) return false;
             actions[i].id = StorageRecipientEgg;
             continue;
         }
@@ -312,50 +313,50 @@ static bool recipient(const GameReadPort *c, StorageState *s, StorageAction *act
         actions[i].id = byte(c, held+62)&4 ? StorageRecipientFree : StorageRecipientHeld;
         snprintf(actions[i].label, sizeof(actions[i].label), "%s    Lv. %u", name, level);
     }
-    return label(c, 0x085e8cf7, actions[count].label, sizeof(actions[0].label));
+    return label(c, emeraldAddress(0x085e8cf7), actions[count].label, sizeof(actions[0].label));
 }
 
 static bool personalPage(const GameReadPort *c, StorageState *s, StorageAction *actions) {
     s->mode = StoragePersonal;
     s->count = 3;
     for (int i = 0; i < s->count; i++) {
-        int id = byte(c, 0x085dfed8+i);
-        if (!label(c, word(c, 0x085dfeb4+8*id), actions[i].label, sizeof(actions[i].label)))
+        int id = byte(c, emeraldAddress(0x085dfed8)+i);
+        if (!label(c, word(c, emeraldAddress(0x085dfeb4)+8*id), actions[i].label, sizeof(actions[i].label)))
             return false;
     }
-    return label(c, 0x0827681a, s->prompt, sizeof(s->prompt));
+    return label(c, emeraldAddress(0x0827681a), s->prompt, sizeof(s->prompt));
 }
 
 static bool mailOperation(const GameReadPort *c, unsigned task, StorageState *s, StorageAction *actions) {
     unsigned fn = word(c, task);
     if (word(c, windows) != 0x1b0f0200) return false;
-    if (fn == inboxSetup) return busy(s);
-    if (fn == mailPrinter && word(c, afterPrint) == personalQuestion) {
+    if (fn == emeraldAddress(inboxSetup)) return busy(s);
+    if (fn == emeraldAddress(mailPrinter) && word(c, afterPrint) == emeraldAddress(personalQuestion)) {
         if (word(c, printer) < str4 || word(c, printer) > str4+27) return false;
         for (int i = 0; i < 27; i++)
-            if (byte(c, str4+i) != byte(c, 0x0827681a+i)) return false;
+            if (byte(c, str4+i) != byte(c, emeraldAddress(0x0827681a)+i)) return false;
         s->ready = false;
         return personalPage(c, s, actions);
     }
     s->option = StorageMailboxOption;
     // B / NO rebuilds the list before changing the task callback.
-    if (fn == mailReturn || word(c, windows+12) == 0x08010100)
+    if (fn == emeraldAddress(mailReturn) || word(c, windows+12) == emeraldAddress(0x08010100))
         return inbox(c, task, s, actions);
-    if (fn == mailReadFade || fn == mailGiveFade || fn == mailSelect ||
-        (fn == inboxMenu && byte(c, windows+12) == 255 && byte(c, windows+24) == 255))
+    if (fn == emeraldAddress(mailReadFade) || fn == emeraldAddress(mailGiveFade) || fn == emeraldAddress(mailSelect) ||
+        (fn == emeraldAddress(inboxMenu) && byte(c, windows+12) == 255 && byte(c, windows+24) == 255))
         return busy(s);
-    if (fn == inboxMenu) return false;
-    if (fn == mailPrinter) {
+    if (fn == emeraldAddress(inboxMenu)) return false;
+    if (fn == emeraldAddress(mailPrinter)) {
         if (word(c, printer) < str4 || word(c, printer) > str4+100 || byte(c, printer+4))
             return false;
         unsigned after = word(c, afterPrint);
-        if (!byte(c, printer+27) && after == mailActions && word(c, windows+12) == 0x09010100)
+        if (!byte(c, printer+27) && after == emeraldAddress(mailActions) && word(c, windows+12) == 0x09010100)
             return busy(s);
         if (!byte(c, printer+27)) return false;
-        if (after == mailEmpty) return mailAlert(c, s, textEmpty, 0);
-        if (after == mailResult)
-            return mailAlert(c, s, textFull, 0) || mailAlert(c, s, textErased, 0);
-        fn = after == mailWarning ? mailErase : mailMenu;
+        if (after == emeraldAddress(mailEmpty)) return mailAlert(c, s, emeraldAddress(textEmpty), 0);
+        if (after == emeraldAddress(mailResult))
+            return mailAlert(c, s, emeraldAddress(textFull), 0) || mailAlert(c, s, emeraldAddress(textErased), 0);
+        fn = after == emeraldAddress(mailWarning) ? emeraldAddress(mailErase) : emeraldAddress(mailMenu);
         s->ready = false;
     }
     s->slot = half(c, mailbox) + half(c, mailbox+2);
@@ -364,21 +365,21 @@ static bool mailOperation(const GameReadPort *c, unsigned task, StorageState *s,
         !pcText(c, str4, 96, s->prompt, sizeof(s->prompt), Expanded)) return false;
     s->species = half(c, mail+30);
     s->wallpaper = half(c, mail+32)-121;
-    bool erase = fn == mailErase;
+    bool erase = fn == emeraldAddress(mailErase);
     s->mode = erase ? StorageErase : StorageActions;
     s->count = erase ? 2 : 4;
-    if (word(c, task) != mailPrinter) {
+    if (word(c, task) != emeraldAddress(mailPrinter)) {
         if (word(c, windows+12) != 0x09010100 || (erase && word(c, windows+24) != 0x05091500) ||
             (int)byte(c, menu+4) != s->count-1 || byte(c, menu+5) != (erase ? 2 : 1)) return false;
         s->cursor = byte(c, menu+2);
         if (s->cursor >= s->count) return false;
     }
     if (erase) {
-        return label(c, 0x085eae62, actions[0].label, sizeof(actions[0].label)) &&
-            label(c, 0x085eae66, actions[1].label, sizeof(actions[1].label));
+        return label(c, emeraldAddress(0x085eae62), actions[0].label, sizeof(actions[0].label)) &&
+            label(c, emeraldAddress(0x085eae66), actions[1].label, sizeof(actions[1].label));
     }
     for (int i = 0; i < s->count; i++)
-        if (!label(c, word(c, 0x085dff04+8*i), actions[i].label, sizeof(actions[i].label)))
+        if (!label(c, word(c, emeraldAddress(0x085dff04)+8*i), actions[i].label, sizeof(actions[i].label)))
             return false;
     return true;
 }
@@ -393,12 +394,12 @@ static bool terminal(const GameReadPort *c, StorageState *s, StorageAction *acti
     bool hall = byte(c, flags + 0x864/8) & (1 << (0x864%8));
     bool lanette = byte(c, flags + 0x8ab/8) & (1 << (0x8ab%8));
     s->count = hall ? 4 : 3;
-    const unsigned question = 0x0827266f, string4 = 0x02021fc4;
+    const unsigned question = emeraldAddress(0x0827266f), string4 = 0x02021fc4;
     if (word(c, windows+16) != 0x00640f00u + 2*s->count ||
         !label(c, question, s->prompt, sizeof(s->prompt))) return false;
     // On return the Hall viewer has expanded its numbered title through
     // byte 20 of string4. The terminal rewrites only the player label.
-    bool fromHall = hall && word(c, 0x03000e48) == 0x08271e64;
+    bool fromHall = hall && word(c, 0x03000e48) == emeraldAddress(0x08271e64);
     for (int i = fromHall ? 21 : 13; i < 29; i++)
       if (byte(c, string4 + i) != byte(c, question + i))
         return false;
@@ -410,9 +411,9 @@ static bool terminal(const GameReadPort *c, StorageState *s, StorageAction *acti
     }
     if (!length || byte(c, string4+length) != 0xb4) return false;
     s->mode = StorageTerminal;
-    return label(c, word(c, 0x0858bb70 + 4*lanette), actions[0].label, sizeof(actions[0].label)) &&
-        (!hall || label(c, 0x085eb18b, actions[2].label, sizeof(actions[2].label))) &&
-        label(c, 0x085eb198, actions[s->count-1].label, sizeof(actions[0].label));
+    return label(c, word(c, emeraldAddress(0x0858bb70) + 4*lanette), actions[0].label, sizeof(actions[0].label)) &&
+        (!hall || label(c, emeraldAddress(0x085eb18b), actions[2].label, sizeof(actions[2].label))) &&
+        label(c, emeraldAddress(0x085eb198), actions[s->count-1].label, sizeof(actions[0].label));
 }
 
 static bool itemsPage(const GameReadPort *c, StorageState *s, StorageAction *actions) {
@@ -420,8 +421,8 @@ static bool itemsPage(const GameReadPort *c, StorageState *s, StorageAction *act
     s->count = 4;
     if (s->cursor < 0 || s->cursor >= s->count) return false;
     for (int i = 0; i < s->count; i++)
-        if (!label(c, word(c, 0x085dfedc+8*i), actions[i].label, sizeof(actions[i].label))) return false;
-    return label(c, word(c, 0x085dfea4+4*s->cursor), s->prompt, sizeof(s->prompt));
+        if (!label(c, word(c, emeraldAddress(0x085dfedc)+8*i), actions[i].label, sizeof(actions[i].label))) return false;
+    return label(c, word(c, emeraldAddress(0x085dfea4)+4*s->cursor), s->prompt, sizeof(s->prompt));
 }
 
 static bool fieldMenu(const GameReadPort *c, unsigned task, StorageState *s, StorageAction *actions) {
@@ -430,27 +431,27 @@ static bool fieldMenu(const GameReadPort *c, unsigned task, StorageState *s, Sto
         !ram(word(c, windows+20), 32) || byte(c, menu+1) != 1) return false;
     s->cursor = byte(c, menu+2);
     s->ready = !(byte(c, 0x02037fdb) & 128) && !half(c, 0x030022ec);
-    if (fn == choices) {
+    if (fn == emeraldAddress(choices)) {
         if (!terminal(c, s, actions)) return false;
-    } else if (fn == systemMenu) {
+    } else if (fn == emeraldAddress(systemMenu)) {
         int stage = half(c, task+8);
         if (stage < 2 || stage > 4 || s->cursor > 4 || s->cursor != (int)half(c, task+10) ||
             word(c, windows+16) != 0x00010f0a) return false;
         s->mode = StorageSystem;
         s->count = 5;
         s->ready &= stage != 4;
-        unsigned table = 0x085716c0;
+        unsigned table = emeraldAddress(0x085716c0);
         unsigned prompt = word(c, table+8*s->cursor+4);
         if (stage == 3) {
             // The menu is still drawn behind the single-party / full-party warning.
             if (s->cursor > 1) return false;
             s->mode = StorageNotice;
-            prompt = s->cursor ? 0x085ebc89 : 0x085ebcad;
+            prompt = s->cursor ? emeraldAddress(0x085ebc89) : emeraldAddress(0x085ebcad);
         }
         if (!label(c, prompt, s->prompt, sizeof(s->prompt))) return false;
         for (int i = 0; i < s->count; i++)
             if (!label(c, word(c, table+8*i), actions[i].label, sizeof(actions[i].label))) return false;
-    } else if (fn == personalMenu) {
+    } else if (fn == emeraldAddress(personalMenu)) {
         if (word(c, windows+16) != 0x00010f06 || !personalPage(c, s, actions)) return false;
     } else {
         return word(c, windows+16) == 0x00010f08 && byte(c, menu+4) == 3 &&
@@ -490,7 +491,7 @@ static bool popup(const GameReadPort *c, unsigned p, StorageState *s, StorageAct
     for (int i = 0; i < s->count; i++) {
         unsigned item = p + 0xc74 + 8*i;
         unsigned id = word(c, item+4);
-        if (id > 38 || word(c, item) != word(c, 0x0857ba80+4*id) ||
+        if (id > 38 || word(c, item) != word(c, emeraldAddress(0x0857ba80)+4*id) ||
             !label(c, word(c, item), actions[i].label, sizeof(actions[i].label))) return false;
         actions[i].id = id;
     }
@@ -502,13 +503,13 @@ static bool popup(const GameReadPort *c, unsigned p, StorageState *s, StorageAct
 static bool moveItems(const GameReadPort *c, unsigned p, unsigned fn, StorageState *s) {
     unsigned item = half(c, p+0xce6);
     if (item && s->species) {
-        if (item > 376 || !menuText(c, itemTable+item*44, 14, s->heldItem, sizeof(s->heldItem)))
+        if (item > 376 || !menuText(c, emeraldAddress(itemTable)+item*44, 14, s->heldItem, sizeof(s->heldItem)))
             return false;
     }
-    if (fn == itemInfo) {
+    if (fn == emeraldAddress(itemInfo)) {
         if (!item || !*s->heldItem) return false;
         snprintf(s->nickname, sizeof(s->nickname), "%.31s", s->heldItem);
-        return label(c, word(c, itemTable+item*44+20), s->prompt, sizeof(s->prompt));
+        return label(c, word(c, emeraldAddress(itemTable)+item*44+20), s->prompt, sizeof(s->prompt));
     }
     if (s->mode != StorageBrowse) return true;
     for (int i = 0; i < 3; i++) {
@@ -516,7 +517,7 @@ static bool moveItems(const GameReadPort *c, unsigned p, unsigned fn, StorageSta
         if (!byte(c, icon+12) || byte(c, icon+10) != 2) continue;
         unsigned carried = half(c, p+0x2234);
         return carried && carried <= 376 &&
-            menuText(c, itemTable+carried*44, 14, s->carriedItem, sizeof(s->carriedItem));
+            menuText(c, emeraldAddress(itemTable)+carried*44, 14, s->carriedItem, sizeof(s->carriedItem));
     }
     return true;
 }
@@ -557,7 +558,7 @@ static bool releaseFlight(const GameReadPort *c, unsigned p, unsigned stage, Sto
             if (!move || move > 354) return false;
             if (!(mask & 1)) continue;
             char name[16];
-            if (!menuText(c, 0x0831977c+13*move, 13, name, sizeof(name))) return false;
+            if (!menuText(c, emeraldAddress(0x0831977c)+13*move, 13, name, sizeof(name))) return false;
             int n = snprintf(s->hmMoves+used, sizeof(s->hmMoves)-used, "%s%s", used ? " and " : "", name);
             if (n < 0 || (size_t)n >= sizeof(s->hmMoves)-used) return false;
             used += n;
@@ -568,7 +569,7 @@ static bool releaseFlight(const GameReadPort *c, unsigned p, unsigned stage, Sto
     // affine matrix as the live icon, even after a restore mid-animation.
     unsigned obj = slotSprite(c, p, s->area, s->carrying ? -1 : s->slot);
     if (!validSprite(c, obj) || half(c, obj+46) != (unsigned)s->species ||
-        word(c, obj+16) != 0x0857291c || (half(c, obj)&0x300) != 0x100) return false;
+        word(c, obj+16) != emeraldAddress(0x0857291c) || (half(c, obj)&0x300) != 0x100) return false;
     if (!(byte(c, obj+62)&4)) {
         unsigned matrix = (half(c, obj+2) >> 9) & 31;
         unsigned inverse = half(c, 0x07000006 + matrix*32);
@@ -592,13 +593,13 @@ static bool browserPage(const GameReadPort *c, StorageState *s, StorageAction *a
     unsigned fn = word(c, tasks), stage = byte(c, p);
     unsigned display = half(c, 0x04000000);
     if (display != 0x1f40) {
-      if (display != 0x1e40 || fn != navigate || !groupTask(c, p, stage))
+      if (display != 0x1e40 || fn != emeraldAddress(navigate) || !groupTask(c, p, stage))
         return false;
       s->navigating = byte(c, p + boxInput) == 1;
       s->ready = false;
       return true;
     }
-    switch (fn) {
+    switch (emeraldKey(fn)) {
         case navigate:
           if (stage == 9 || (stage == 7 && byte(c, p + boxInput) == 1)) {
             if (!groupTask(c, p, stage))
@@ -614,8 +615,8 @@ static bool browserPage(const GameReadPort *c, StorageState *s, StorageAction *a
             else if (stage != 2 && stage != 5 && stage != 7 && stage != 8) return false;
             break;
         case monMenu: case titleMenu: case wallpaperMenu:
-            if (stage == 2 || (fn == wallpaperMenu && stage == 4)) s->mode = StorageActions;
-            else if (fn == monMenu && stage == 6) s->mode = StorageAlert;
+            if (stage == 2 || (fn == emeraldAddress(wallpaperMenu) && stage == 4)) s->mode = StorageActions;
+            else if (fn == emeraldAddress(monMenu) && stage == 6) s->mode = StorageAlert;
             else if (stage > 5) return false;
             break;
         case markMenu:
@@ -624,7 +625,7 @@ static bool browserPage(const GameReadPort *c, StorageState *s, StorageAction *a
             break;
         case deposit: case boxMenu:
             if (stage == 1) s->mode = StoragePicker;
-            else if (fn == deposit && stage == 4) s->mode = StorageAlert;
+            else if (fn == emeraldAddress(deposit) && stage == 4) s->mode = StorageAlert;
             else if (stage > 3) return false;
             break;
         case withdraw:
@@ -707,7 +708,7 @@ static bool browserPage(const GameReadPort *c, StorageState *s, StorageAction *a
         if (s->level > 100) return false;
     }
     int box = byte(c, data);
-    if (s->mode != StorageBrowse && s->mode != StorageBusy && fn != itemInfo &&
+    if (s->mode != StorageBrowse && s->mode != StorageBusy && fn != emeraldAddress(itemInfo) &&
         !menuText(c, p+0x2190, 128, s->prompt, sizeof(s->prompt)) &&
         !pcText(c, p+0x2190, 128, s->prompt, sizeof(s->prompt), Expanded))
         return false;
@@ -753,9 +754,9 @@ bool storageRead(StorageState *out, StorageAction actions[StorageRows]) {
         out->cursor = 1;
         return itemsPage(c, out, actions);
     }
-    if (fn == itemsSetup || fn == listSetup || fn == depositFade || fn == depositReturn) {
-        if (fn == listSetup) out->cursor = 2 * half(c, task+14);
-        else if (fn != itemsSetup) out->cursor = 1;
+    if (fn == emeraldAddress(itemsSetup) || fn == emeraldAddress(listSetup) || fn == emeraldAddress(depositFade) || fn == emeraldAddress(depositReturn)) {
+        if (fn == emeraldAddress(listSetup)) out->cursor = 2 * half(c, task+14);
+        else if (fn != emeraldAddress(itemsSetup)) out->cursor = 1;
         return itemsPage(c, out, actions);
     }
     out->ready = !(byte(c, 0x02037fdb) & 128) && !half(c, 0x030022ec);
@@ -774,7 +775,7 @@ bool storageRead(StorageState *out, StorageAction actions[StorageRows]) {
 
 bool storageGrid(StorageCell cells[30]) {
     const GameReadPort *c = gameReadFrame();
-    if (!cells || !c || word(c, callback) != browser || word(c, tasks) != navigate) return false;
+    if (!cells || !c || word(c, callback) != emeraldAddress(browser) || word(c, tasks) != emeraldAddress(navigate)) return false;
     unsigned p = word(c, pcState), data = word(c, storage);
     if (!ram(p, 0x2250) || byte(c, p) || !ram(data, 0x83d0) || byte(c, data) >= 14) return false;
     memset(cells, 0, sizeof(*cells)*30);
@@ -795,7 +796,7 @@ bool storageGrid(StorageCell cells[30]) {
         // Move Items dims every icon without an attached item.
         cells[i].holdingItem = byte(c, p+1) == 3 && (half(c, obj)&0xc00) == 0;
         if (cells[i].species == 412) {
-            if (!label(c, textEgg, cells[i].nickname, sizeof(cells[i].nickname))) return false;
+            if (!label(c, emeraldAddress(textEgg), cells[i].nickname, sizeof(cells[i].nickname))) return false;
         } else if (!monName(c, record, cells[i].nickname)) return false;
     }
     return byte(c, p + boxInput) != 2 || groupCells(c, p, cells);
@@ -803,7 +804,7 @@ bool storageGrid(StorageCell cells[30]) {
 
 bool storageIcon(int slot, int species, uint32_t pixels[1024]) {
     const GameReadPort *c = gameReadFrame();
-    if (!pixels || !c || word(c, callback) != browser) return false;
+    if (!pixels || !c || word(c, callback) != emeraldAddress(browser)) return false;
     unsigned p = word(c, pcState);
     if (!ram(p, 0x2250)) return false;
     unsigned obj = slotSprite(c, p, byte(c, position), slot);
@@ -814,8 +815,8 @@ bool storageIcon(int slot, int species, uint32_t pixels[1024]) {
 // palette while its small grid icon is shrinking or entirely hidden.
 bool storageReleasePortrait(int species, uint32_t pixels[4096]) {
     const GameReadPort *c = gameReadFrame();
-    if (!pixels || !c || word(c, callback) != browser || !byte(c, tasks+4) ||
-        word(c, tasks) != release) return false;
+    if (!pixels || !c || word(c, callback) != emeraldAddress(browser) || !byte(c, tasks+4) ||
+        word(c, tasks) != emeraldAddress(release)) return false;
     unsigned p = word(c, pcState);
     if (!ram(p, 0x2250) || !species || (int)half(c, p+0xce4) != species) return false;
     unsigned obj = word(c, p+0x2240);
@@ -827,12 +828,12 @@ bool waldaReward(WaldaDesign *out) {
   if (!out)
     return false;
   *out = (WaldaDesign){0};
-  if (!c || !c->advanced || c->word(0x030022c4) != 0x08085e5d)
+  if (!c || !c->advanced || c->word(0x030022c4) != emeraldAddress(0x08085e5d))
     return false;
   // Only the reward explanation, after the father's reaction. The
   // standard message script also runs on refusal and failed attempts.
   unsigned pc = c->word(0x03000e48);
-  return c->byte(0x03000e40) == 1 && c->word(0x03000e4c) == 0x0821521f &&
-         (pc == 0x08271330 || pc == 0x08271331) && waldaFather(c) &&
+  return c->byte(0x03000e40) == 1 && c->word(0x03000e4c) == emeraldAddress(0x0821521f) &&
+         (pc == emeraldAddress(0x08271330) || pc == emeraldAddress(0x08271331)) && waldaFather(c) &&
          waldaDesign(c, out);
 }

@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev 0. Ordinary speech, including the stories themselves,
 // stays with the field printer. These specials have their own input tasks.
 #include "Game.h"
@@ -79,7 +80,7 @@ static bool choice(const GameReadPort *c, MauvilleState *s, MauvilleRow *rows,
 // not indices into the 36 descriptors. A zero ends the occupied prefix.
 static bool legends(const GameReadPort *c, unsigned man, MauvilleState *s,
                     MauvilleRow *rows) {
-  unsigned t = task(c, 0x081212fd);
+  unsigned t = task(c, emeraldAddress(0x081212fd));
   if (!t || c->word(0x0203a12c) != man)
     return false;
   if (!c->half(t + 8))
@@ -89,30 +90,30 @@ static bool legends(const GameReadPort *c, unsigned man, MauvilleState *s,
   s->mode = MauvilleTales;
   unsigned i = 0;
   while (i < 4 && c->byte(man + 4 + i)) {
-    unsigned id = c->byte(man + 4 + i), entry = 0x0859f048;
-    while (entry < 0x0859f288 && c->byte(entry) != id)
+    unsigned id = c->byte(man + 4 + i), entry = emeraldAddress(0x0859f048);
+    while (entry < emeraldAddress(0x0859f288) && c->byte(entry) != id)
       entry += 16;
-    if (entry == 0x0859f288 || !menuText(c, c->word(entry + 4), 48,
+    if (entry == emeraldAddress(0x0859f288) || !menuText(c, c->word(entry + 4), 48,
                                          rows[i].label, sizeof rows[i].label))
       return false;
     i++;
   }
-  return i && choice(c, s, rows, i, 0x085eb7ea) && printed(c, s);
+  return i && choice(c, s, rows, i, emeraldAddress(0x085eb7ea)) && printed(c, s);
 }
 
 static bool offers(const GameReadPort *c, unsigned man, MauvilleState *s,
                    MauvilleRow *rows) {
-  if (!task(c, 0x08133c49))
+  if (!task(c, emeraldAddress(0x08133c49)))
     return false;
   s->mode = MauvilleOffers;
   // 08133b3c also displays a placeholder for an unavailable slot.
   for (int i = 0; i < 4; i++) {
     unsigned id = c->byte(man + 1 + i);
-    unsigned label = id > 120 ? 0x085e8d38 : catalog + 32 * id + 1;
+    unsigned label = id > 120 ? emeraldAddress(0x085e8d38) : emeraldAddress(catalog) + 32 * id + 1;
     if (!menuText(c, label, 32, rows[i].label, sizeof rows[i].label))
       return false;
   }
-  return choice(c, s, rows, 4, 0x085eb7ea) && printed(c, s);
+  return choice(c, s, rows, 4, emeraldAddress(0x085eb7ea)) && printed(c, s);
 }
 
 static bool groups(const GameReadPort *c, MauvilleState *s, MauvilleRow *rows) {
@@ -121,14 +122,14 @@ static bool groups(const GameReadPort *c, MauvilleState *s, MauvilleRow *rows) {
     unsigned p = c->word(inventory + 8 * i);
     int size = c->byte(inventory + 8 * i + 4);
     if (size > 40 || p < 0x02000000 || p > 0x02040000 - 40 ||
-        !menuText(c, c->word(0x085a6b28 + 4 * i), 32, rows[i].label,
+        !menuText(c, c->word(emeraldAddress(0x085a6b28) + 4 * i), 32, rows[i].label,
                   sizeof rows[i].label))
       return false;
     rows[i].capacity = size;
     for (int j = 0; j < size; j++)
       rows[i].quantity += c->byte(p + j) != 0;
   }
-  if (!choice(c, s, rows, 8, 0x085e8cf0))
+  if (!choice(c, s, rows, 8, emeraldAddress(0x085e8cf0)))
     return false;
   s->ready = !(c->byte(0x02037fdb) & 128);
   return true;
@@ -144,8 +145,8 @@ static bool items(const GameReadPort *c, unsigned t, MauvilleState *s,
   unsigned list = tasks + 40 * slot, p = c->word(inventory + 8 * group);
   if (!c->byte(list + 4))
     return true; // list destroyed, parent is rebuilding categories or exiting
-  if (c->word(list) != 0x081ae459 || c->word(list + 12) != 0x08127481 ||
-      c->word(list + 16) != 0x081274a1 || p != c->word(0x0203a14c) ||
+  if (c->word(list) != emeraldAddress(0x081ae459) || c->word(list + 12) != emeraldAddress(0x08127481) ||
+      c->word(list + 16) != emeraldAddress(0x081274a1) || p != c->word(0x0203a14c) ||
       p < 0x02000000 || p > 0x02040000 - 40)
     return false;
   s->mode = MauvilleItems;
@@ -159,12 +160,12 @@ static bool items(const GameReadPort *c, unsigned t, MauvilleState *s,
     return false;
   for (int i = 0; i < s->count; i++) {
     int index = s->first + i;
-    unsigned name = 0x085e8cf0;
+    unsigned name = emeraldAddress(0x085e8cf0);
     if (index < s->total - 1) {
       unsigned id = c->byte(p + index);
-      if (!id || id > 120 || c->byte(catalog + 32 * id + 19) != group)
+      if (!id || id > 120 || c->byte(emeraldAddress(catalog) + 32 * id + 19) != group)
         return false;
-      name = catalog + 32 * id + 1;
+      name = emeraldAddress(catalog) + 32 * id + 1;
       for (int j = 0; j < 28; j++)
         rows[i].used |= c->byte(0x0203a152 + j) == index + 1;
       if (index == s->cursor &&
@@ -180,39 +181,39 @@ static bool items(const GameReadPort *c, unsigned t, MauvilleState *s,
 
 bool mauvilleRead(MauvilleState *s, MauvilleRow rows[9]) {
   const GameReadPort *c = gameReadFrame();
-  if (!s || !rows || !c || !c->advanced || c->crc32 != 0x1f1c08fb ||
+  if (!s || !rows || !c || !c->advanced || c->crc32 != emeraldCRC() ||
       c->half(0x020375f2) != 2 || !gameLocked())
     return false;
   unsigned save = c->word(0x03005d8c), pc = c->word(0x03000e48);
   if ((save & 3) || save < 0x02000000 || save > 0x02040000 - 0x2e60 ||
-      c->half(save + 4) != 0x050a || c->word(0x02037318) != 0x08426f48)
+      c->half(save + 4) != 0x050a || c->word(0x02037318) != emeraldAddress(0x08426f48))
     return false;
   unsigned man = save + 0x2e28, kind = c->byte(man);
   *s = (MauvilleState){.mode = MauvilleTurn, .held = c->half(0x030022ec) != 0};
   memset(rows, 0, 9 * sizeof *rows);
   // The same Easy Chat entry point is shared by many scripts. Only bridge
   // this caller's setup and map reload. EasyChat owns its entire input task.
-  if (kind == 0 && pc == 0x08271e83 && c->word(0x03000e4c) == 0x0828e11d &&
+  if (kind == 0 && pc == emeraldAddress(0x08271e83) && c->word(0x03000e4c) == emeraldAddress(0x0828e11d) &&
       c->half(0x020375e0) == 6) {
     unsigned cb = c->word(0x030022c4);
-    if (cb == 0x08085e5d) {
+    if (cb == emeraldAddress(0x08085e5d)) {
       s->mode = MauvilleReturn;
       s->fade = (c->half(0x02037fd8) >> 6) & 31;
       return s->fade <= 16;
     }
-    return (cb == 0x0811a279 && task(c, 0x0811a2c1)) || cb == 0x080861b1 ||
-           cb == 0x080860f5;
+    return (cb == emeraldAddress(0x0811a279) && task(c, emeraldAddress(0x0811a2c1))) || cb == emeraldAddress(0x080861b1) ||
+           cb == emeraldAddress(0x080860f5);
   }
   if (regionMap() != 0x050a)
     return false;
-  if (!kind && (pc == 0x0828e0d2 || pc == 0x0828e13d)) {
+  if (!kind && (pc == emeraldAddress(0x0828e0d2) || pc == emeraldAddress(0x0828e13d))) {
     // 08120944 ends before the script's pause. Its printer and final
     // words remain on screen until the next dialogue replaces them.
-    if (c->word(printer + 16) != 0x081206fd || c->byte(printer + 27) != 1 ||
-        c->word(0x03000e44) != 0x08099d95 || c->word(0x0600fb80) != 0xf203f201)
+    if (c->word(printer + 16) != emeraldAddress(0x081206fd) || c->byte(printer + 27) != 1 ||
+        c->word(0x03000e44) != emeraldAddress(0x08099d95) || c->word(0x0600fb80) != 0xf203f201)
       return false;
     s->mode = MauvilleSong;
-    s->performing = task(c, 0x08120945) != 0;
+    s->performing = task(c, emeraldAddress(0x08120945)) != 0;
     // 08099d94 counts down the delay operand following each special.
     unsigned delay = c->half(0x020375c8);
     unsigned pause = c->byte(pc - 2) | (c->byte(pc - 1) << 8);
@@ -224,27 +225,27 @@ bool mauvilleRead(MauvilleState *s, MauvilleRow rows[9]) {
       return false;
     return printed(c, s);
   }
-  if (kind == 3 && pc == 0x0829018d)
+  if (kind == 3 && pc == emeraldAddress(0x0829018d))
     return legends(c, man, s, rows);
   if (kind != 2)
     return false;
-  if (pc == 0x0828e51a)
-    return task(c, 0x08133c49) != 0;
-  if (pc == 0x0828e51b)
+  if (pc == emeraldAddress(0x0828e51a))
+    return task(c, emeraldAddress(0x08133c49)) != 0;
+  if (pc == emeraldAddress(0x0828e51b))
     return offers(c, man, s, rows);
-  if (pc != 0x0828e590)
+  if (pc != emeraldAddress(0x0828e590))
     return false;
-  if (task(c, 0x08127089))
+  if (task(c, emeraldAddress(0x08127089)))
     return groups(c, s, rows);
-  unsigned t = task(c, 0x0812764d);
+  unsigned t = task(c, emeraldAddress(0x0812764d));
   if (t)
     return items(c, t, s, rows);
-  if (task(c, 0x08121f3d) && c->word(0x0300117c) == 0x08127181) {
+  if (task(c, emeraldAddress(0x08121f3d)) && c->word(0x0300117c) == emeraldAddress(0x08127181)) {
     if (!c->byte(printer + 27))
       return true;
     s->mode = MauvilleNotice;
     s->ready = c->byte(printer + 28) == 1;
     return printed(c, s);
   }
-  return task(c, 0x08127209) || task(c, 0x08127621);
+  return task(c, emeraldAddress(0x08127209)) || task(c, emeraldAddress(0x08127621));
 }

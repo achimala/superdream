@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include <stdbool.h>
 #include "GameRead.h"
@@ -20,7 +21,7 @@ enum {
 
 static inline bool pikeDesk(unsigned map, unsigned pc, unsigned back,
                             unsigned facility, unsigned level, unsigned limit) {
-  return map == PikeLobby && pc == 0x0825b923 && back == 0x080f94b9 &&
+  return map == PikeLobby && pc == emeraldAddress(0x0825b923) && back == emeraldAddress(0x080f94b9) &&
          facility == 5 && level <= 1 && limit == 3;
 }
 
@@ -28,7 +29,7 @@ static inline bool pikeField(const GameReadPort *c, int map) {
   unsigned save = c->word(0x03005d8c);
   return (map == PikePaths || map == PikeRoom || map == PikeWildRoom ||
           map == 0x231a) &&
-         c->crc32 == 0x1f1c08fb && c->byte(0x020244e9) == 3 && !(save & 3) &&
+         c->crc32 == emeraldCRC() && c->byte(0x020244e9) == 3 && !(save & 3) &&
          save >= 0x02000000 && save <= 0x02040000 - 0x153c &&
          c->half(save + 4) == (unsigned)map && c->half(save + 0x153a) == 5;
 }
@@ -43,12 +44,12 @@ static inline bool pikeRoster(const GameReadPort *c, unsigned flags, int map,
     return false;
   unsigned id = c->half(0x02038bca), second = c->half(0x02038bcc);
   if (flags == PikePair)
-    return pc == 0x0825d5c6 && id < 300 && second < 300 && id != second;
+    return pc == emeraldAddress(0x0825d5c6) && id < 300 && second < 300 && id != second;
   if (flags != PikeSingle)
     return false;
   if (id == PikeQueen)
-    return pc == 0x0825d794;
-  return id < 300 && (pc == 0x0825d1fa || pc == 0x0825d26f);
+    return pc == emeraldAddress(0x0825d794);
+  return id < 300 && (pc == emeraldAddress(0x0825d1fa) || pc == emeraldAddress(0x0825d26f));
 }
 
 static inline bool pikePairRequest(const GameReadPort *c) {

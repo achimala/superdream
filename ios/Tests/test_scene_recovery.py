@@ -16,6 +16,8 @@ let RegionIdle = 0, RegionBattlePan = 1, RegionBattleLoad = 2, RegionBattleEnd =
 let RegionBattleReturn = 4, RegionStarterLoad = 5, RegionWhiteOut = 6, RegionRest = 7
 let RegionLoad = 8, RegionFade = 9, RegionEnter = 10
 var phase = RegionIdle
+func emeraldCRC() -> UInt32 { 0x1f1c08fb }
+func emeraldAddress(_ key: UInt32) -> UInt32 { key }
 func regionPhase() -> Int { phase }
 struct Port {
   var advanced = true, crc32: UInt32 = 0x1f1c08fb

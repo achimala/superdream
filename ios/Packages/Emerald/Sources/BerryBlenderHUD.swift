@@ -328,7 +328,7 @@ struct BlenderInk {
     guard changed else { return }
     dial.isUserInteractionEnabled = p.phase == BlendSpin
     dial.isAccessibilityElement = dial.isUserInteractionEnabled
-      title.text = p.phase == BlendRank ? "RANKING" : cartridgeText(0x085e_e44f, until: 0xfe)
+      title.text = p.phase == BlendRank ? "RANKING" : cartridgeText(emeraldAddress(0x085e_e44f), until: 0xfe)
     if result {
       title.text = String(format: "RESULTS   %02d:%02d", p.frames / 3600, p.frames / 60 % 60)
     }

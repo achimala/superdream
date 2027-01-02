@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "NPCTrade.h"
 #include "BagText.h"
 #include "PartyRoster.h"
@@ -15,7 +16,7 @@ enum {
 
 static bool speciesName(const GameReadPort *c, unsigned id, char *name) {
   return id && id <= 411 && (id <= 251 || id >= 277) &&
-         menuText(c, 0x083185c8 + 11 * id, 11, name, 32);
+         menuText(c, emeraldAddress(0x083185c8) + 11 * id, 11, name, 32);
 }
 
 static unsigned sprite(const GameReadPort *c, unsigned index) {
@@ -32,12 +33,12 @@ static int height(const GameReadPort *c, unsigned p) {
 
 bool npcTradeRead(NPCTradeState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!out || !c || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!out || !c || !c->advanced || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = c->word(0x030022c4);
-  bool reload = cb == 0x080860c9 || cb == 0x080860f5;
-  if (cb != setup && cb != animate && !reload && cb != 0x081b01e1 &&
-      cb != 0x081b9391)
+  bool reload = cb == emeraldAddress(0x080860c9) || cb == emeraldAddress(0x080860f5);
+  if (cb != emeraldAddress(setup) && cb != emeraldAddress(animate) && !reload && cb != emeraldAddress(0x081b01e1) &&
+      cb != emeraldAddress(0x081b9391))
     return false;
 
   // Each trader suspends at two waitstates, first to pick, then to
@@ -47,13 +48,13 @@ bool npcTradeRead(NPCTradeState *out) {
   unsigned index = c->half(0x020375e8), pc = c->word(0x03000e48);
   if (index >= 4 || !c->byte(0x03000f2c) || c->byte(0x03000e41) != 1)
     return false;
-  unsigned offer = 0x08338ed0 + 60 * index;
+  unsigned offer = emeraldAddress(0x08338ed0) + 60 * index;
   unsigned requested = c->half(offer + 56), offered = c->half(offer + 12);
-  if (pc == pick[index]) {
+  if (pc == emeraldAddress(pick[index])) {
     // Noninteractive bookends only. The normal script roster still
     // owns every frame of 81b01b0, including wrong choices and Back.
-    if ((!reload && cb != 0x081b01e1 && cb != 0x081b9391) ||
-        c->word(0x0203cec8) != 0x081b9391 || c->byte(0x0203ced0) != 3 ||
+    if ((!reload && cb != emeraldAddress(0x081b01e1) && cb != emeraldAddress(0x081b9391)) ||
+        c->word(0x0203cec8) != emeraldAddress(0x081b9391) || c->byte(0x0203ced0) != 3 ||
         c->byte(0x0203ced3) != 11 || c->half(0x020375ea) != requested)
       return false;
     NPCTradeState card = {.frame = c->word(0x030022e0),
@@ -67,7 +68,7 @@ bool npcTradeRead(NPCTradeState *out) {
     *out = card;
     return true;
   }
-  if (pc != pick[index] + 0x3b || (cb != setup && cb != animate && !reload))
+  if (pc != emeraldAddress(pick[index]) + 0x3b || (cb != emeraldAddress(setup) && cb != emeraldAddress(animate) && !reload))
     return false;
 
   // BPEE 7b2d0 copies the script slot and fixes the other seat to six.
@@ -77,7 +78,7 @@ bool npcTradeRead(NPCTradeState *out) {
   if (slot >= count || count > 6)
     return false;
   unsigned data = c->word(scene), phase = 0;
-  if (cb == animate) {
+  if (cb == emeraldAddress(animate)) {
     if (data < 0x02000000 || data > 0x0201ff00 || (data & 3) ||
         c->half(seats) != (slot | 0x600) || c->byte(data + 238) ||
         c->byte(data + 250))
@@ -123,8 +124,8 @@ bool npcTradeRead(NPCTradeState *out) {
   s.shiny = ((key >> 16) ^ (key & 65535)) < 8;
   key = c->word(to) ^ c->word(to + 4);
   s.receivedShiny = ((key >> 16) ^ (key & 65535)) < 8;
-  s.element = c->byte(0x083203cc + 28 * b + 6);
-  if (cb == animate) {
+  s.element = c->byte(emeraldAddress(0x083203cc) + 28 * b + 6);
+  if (cb == emeraldAddress(animate)) {
     if (c->half(data + 240) != a || c->half(data + 242) != b)
       return false;
     // 7d834 and 7d6b2: shaft scroll and affine scale, reversed

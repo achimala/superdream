@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "BagText.h"
 #include "Berry.h"
@@ -15,14 +16,14 @@ static bool caseOwner(const GameReadPort *c, unsigned box,
   out->mode = c->byte(box + 0x809);
   switch (out->mode) {
   case 0: // Bag or field shortcut
-    return (resume == 0x081ad40d || resume == 0x080860c9) &&
-           actions == 0x085b2698 && out->options == 3;
+    return (resume == emeraldAddress(0x081ad40d) || resume == emeraldAddress(0x080860c9)) &&
+           actions == emeraldAddress(0x085b2698) && out->options == 3;
   case 1: // 081358F4: Safari battle
-    return resume == 0x08059d51 && actions == 0x085b269b && out->options == 2;
+    return resume == emeraldAddress(0x08059d51) && actions == emeraldAddress(0x085b269b) && out->options == 2;
   case 2: // 08135908: Safari feeder
-    return resume == 0x080860c9 && actions == 0x085b269d && out->options == 2;
+    return resume == emeraldAddress(0x080860c9) && actions == emeraldAddress(0x085b269d) && out->options == 2;
   case 3: // 0818E92C: field Give picker
-    return resume == 0x080860c9 && actions == 0x085b269f && out->options == 2;
+    return resume == emeraldAddress(0x080860c9) && actions == emeraldAddress(0x085b269f) && out->options == 2;
   default:
     return false;
   }
@@ -36,7 +37,7 @@ static bool caseCommands(const GameReadPort *c, unsigned box,
     unsigned id = c->byte(actions + i);
     if (id >= 6)
       return false;
-    unsigned text = c->word(0x085b2668 + 8 * id);
+    unsigned text = c->word(emeraldAddress(0x085b2668) + 8 * id);
     if (text < 0x08000000 || text > 0x08fffff0 ||
         !menuText(c, text, 16, out->commands[i], sizeof(out->commands[i])))
       return false;
@@ -51,7 +52,7 @@ static bool caseBlock(const GameReadPort *c, unsigned p,
   unsigned color = c->byte(p);
   if (!color || color > 14)
     return false;
-  unsigned name = c->word(0x085b262c + 4 * color);
+  unsigned name = c->word(emeraldAddress(0x085b262c) + 4 * color);
   block->raw = c->word(p) | ((uint64_t)c->word(p + 4) << 32);
   return name >= 0x08000000 && name <= 0x08ffffe0 &&
          menuText(c, name, 24, block->name, sizeof(block->name));
@@ -62,13 +63,13 @@ static bool caseBlock(const GameReadPort *c, unsigned p,
 // tutorial. Check the live controller and script before claiming them.
 static bool safariCaseTransfer(const GameReadPort *c, unsigned cb,
                                BerryCaseState *out, BerryCaseBlock blocks[40]) {
-  bool opening = cb == 0x0813594d;
-  if (!opening && cb != 0x08059d51 && cb != 0x080a92f9 && cb != 0x080a933d)
+  bool opening = cb == emeraldAddress(0x0813594d);
+  if (!opening && cb != emeraldAddress(0x08059d51) && cb != emeraldAddress(0x080a92f9) && cb != emeraldAddress(0x080a933d))
     return false;
   if (c->word(0x02022fec) != BattleSafari ||
-      c->word(0x03005d04) != 0x0803be75 || c->word(0x03005d60) != 0x08159699 ||
+      c->word(0x03005d04) != emeraldAddress(0x0803be75) || c->word(0x03005d60) != emeraldAddress(0x08159699) ||
       c->word(0x02024068) != 1 || c->byte(0x02023064) != BattleChooseItem ||
-      c->word(0x0203ab48) != 0x08059d51)
+      c->word(0x0203ab48) != emeraldAddress(0x08059d51))
     return false;
   unsigned save = c->word(0x03005d8c);
   if ((save & 3) || save < 0x02000000 || save > 0x02040000 - 0x988 ||

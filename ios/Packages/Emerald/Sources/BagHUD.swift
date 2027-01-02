@@ -334,9 +334,9 @@ private final class BagPromptView: UIView {
     units.text = amount ? "×\(next.quantity) / \(next.stock)" : nil
     if next.question {
       yes.configure(
-        title: "Yes", symbol: next.mode == BagTossConfirm ? "trash.fill" : "checkmark",
+        title: FieldMenuLabels.current.yes, symbol: next.mode == BagTossConfirm ? "trash.fill" : "checkmark",
         selected: next.choice == 0)
-      no.configure(title: "No", symbol: "arrow.uturn.backward", selected: next.choice == 1)
+      no.configure(title: FieldMenuLabels.current.no, symbol: "arrow.uturn.backward", selected: next.choice == 1)
       yes.accessibilityHint = next.message
       no.accessibilityHint = "Keep the items"
     }
@@ -484,7 +484,7 @@ private final class BagPromptView: UIView {
 
 final class BagHUD: UIView {
   private let inventory = UIView(), prompt = BagPromptView()
-  private let titles = ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"]
+  private var titles: [String] { FieldMenuLabels.current.pockets }
   private let symbols = [
     "backpack.fill", "circle.lefthalf.filled", "opticaldisc", "leaf.fill", "key.fill",
   ]
@@ -710,7 +710,7 @@ final class BagHUD: UIView {
         : next.planting
           ? cartridgeText(0x0827_4526, until: 0xac).uppercased() : titles[next.pocket].uppercased()
     stripe.isHidden = next.singlePocket
-    detail.text = next.detail
+    detail.text = next.detail == "Return to the field." ? FieldMenuLabels.current.backToField : next.detail
     icon.image = readIcon()
     for (i, tab) in tabs.enumerated() {
       tab.isHidden = next.singlePocket

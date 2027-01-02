@@ -6,7 +6,7 @@ enum HumanCatalog {
   // Battle poses have no live field graphic. Read the local trainer from
   // SaveBlock2 even after restoring directly into a paired battle.
   static func playerPitch(_ port: GameReadPort?) -> URL? {
-    guard let port, port.advanced, port.crc32 == 0x1f1c_08fb else { return nil }
+    guard let port, port.advanced, port.crc32 == emeraldCRC() else { return nil }
     let save = port.word(0x0300_5d90)
     guard save & 3 == 0, (0x0200_0000...0x0203_fff7).contains(save) else { return nil }
     let gender = port.byte(save + 8)
@@ -219,7 +219,7 @@ enum HumanCatalog {
 
 extension HumanCatalog {
   private static func events(_ port: GameReadPort, across link: Region.Link? = nil) -> (save: UInt32, header: UInt32, count: UInt32)? {
-    guard port.advanced, port.crc32 == 0x1f1c_08fb else { return nil }
+    guard port.advanced, port.crc32 == emeraldCRC() else { return nil }
     let save = port.word(0x0300_5d8c)
     let header = link.map { regionEventTable($0.id) } ?? port.word(0x0203_731c)
     guard save & 3 == 0, (0x0200_0000...0x0203_e000).contains(save),
@@ -275,7 +275,7 @@ extension HumanCatalog {
     _ map: Int32, at player: SIMD2<Int32>, heading: SIMD2<Int32>, skip: (URL) -> Bool
   ) -> URL? {
     guard let port = gameReadFrame()?.pointee, regionMap() == map,
-      port.word(0x0300_22c4) == 0x0808_5e5d, let (save, _, count) = events(port)
+      port.word(0x0300_22c4) == emeraldAddress(0x0808_5e5d), let (save, _, count) = events(port)
     else { return nil }
     var nearest: URL?
     var limit: Int32 = 6

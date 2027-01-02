@@ -113,11 +113,17 @@ enum Profiles {
   }
   #endif
   static let emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
-  static let registry: [String: Enhancement] = [
-    emerald: Enhancement(
+  static let registry: [String: Enhancement] = {
+    #if EMERALD_PACKAGE
+      let digests = EmeraldLayout.digests
+    #else
+      let digests = [emerald]
+    #endif
+    let entry = Enhancement(
       pack: .littleroot, manifest: "scene.json",
       label: "Enhanced", makeProfile: { EmeraldProfile() })
-  ]
+    return Dictionary(uniqueKeysWithValues: digests.map { ($0, entry) })
+  }()
 }
 final class Session {
   #if DEBUG
@@ -183,8 +189,13 @@ final class Session {
 
   // Recognized title art stays on the handheld through character creation.
   // Live play, including all in-game keyboards, keeps its own presentation.
+  private var reachedField = false
+
   var playingOpening: Bool {
-    !original && opening.originalArt && !field && !pair.active && !panels.visible
+    if cartridge.digest != Profiles.emerald && !reachedField && !original && !field && !hasEnhancedPage {
+      return true
+    }
+    return !original && opening.originalArt && !field && !pair.active && !panels.visible
   }
 
   var hasMenuPage: Bool {
@@ -201,7 +212,7 @@ final class Session {
 
   // Leave these frames unclaimed in the replay so the audit catches
   // missing handlers even if the player never sees an original pixel.
-  var awaitingPresentation: Bool { !usesClassicVideo && !hasEnhancedPage && !field }
+  var awaitingPresentation: Bool { !usesClassicVideo && !hasEnhancedPage && !field && !playingOpening }
   private var size = 0
   private var resume: URL!
   enum Failure: Error { case boot, checkpoint }
@@ -264,6 +275,7 @@ final class Session {
       gameStep(0)
     #endif
     profile?.sample()
+    reachedField = field
     if profile is EmeraldProfile { opening.sample(); clock.sample() }
   }
   private func load(_ url: URL) throws {
@@ -334,6 +346,7 @@ final class Session {
     return true
   }
   private func sampleOverlays(_ profile: GameProfile) {
+    if !reachedField && field { reachedField = true }
     if samplePair(profile) {
       dialogue.reset()
       if panels.visible { panels.reset() }

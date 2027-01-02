@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "Evolution.h"
 #include "BagText.h"
@@ -23,9 +24,9 @@ static bool mounting(const GameReadPort *c, EvolutionState *s) {
   const unsigned saved = 0x03007dec;
   // Below the saved low registers are r8-r10 and nine local words.
   const unsigned locals = saved - 12 - 36;
-  if (word(c, 0x03005d04) != 0x0803df49 || !c->reg || !c->reg("sp", &sp) ||
+  if (word(c, 0x03005d04) != emeraldAddress(0x0803df49) || !c->reg || !c->reg("sp", &sp) ||
       sp < 0x03000000 || (sp & 3) || sp > locals ||
-      word(c, saved + 16) != 0x0803df0b || word(c, locals + 24) != 1)
+      word(c, saved + 16) != emeraldAddress(0x0803df0b) || word(c, locals + 24) != 1)
     return false;
   unsigned slot = word(c, saved + 8), mon = word(c, saved + 4), source;
   if (slot >= 6 || word(c, locals + 28) != slot || mon != party + slot * 100 ||
@@ -40,7 +41,7 @@ static bool mounting(const GameReadPort *c, EvolutionState *s) {
 
 static unsigned evolutionTask(const GameReadPort *c) {
     for (unsigned t = tasks; t < tasks + 16*40; t += 40) {
-        if (byte(c, t+4) != 1 || word(c, t) != 0x0813e571) continue;
+        if (byte(c, t+4) != 1 || word(c, t) != emeraldAddress(0x0813e571)) continue;
         // The same callback hosts learning, replacing and forgetting moves.
         // Bit 7 stays set on the way back from those screens.
         unsigned phase = half(c, t+8);
@@ -64,7 +65,7 @@ bool evolutionVisible(void) {
 
 static bool species(const GameReadPort *c, unsigned id, char *name) {
     return id && id <= 411 && (id <= 251 || id >= 277)
-        && menuText(c, names + id*11, 11, name, 32);
+        && menuText(c, emeraldAddress(names) + id*11, 11, name, 32);
 }
 
 // Validate the expanded message against this cartridge's actual template.
@@ -75,9 +76,9 @@ static bool caption(const GameReadPort *c, EvolutionState *s) {
     unsigned end = word(c, printer), step = byte(c, printer+28);
     if (end < message || end > message+80 || half(c, printer+4) != 0x100 ||
         byte(c, printer+27) > 1 || (step != 0 && step != 2 && step != 5)) return false;
-    unsigned pattern = starting;
+    unsigned pattern = emeraldAddress(starting);
     if (s->phase == 15 || s->phase == 16 || s->phase == 22)
-      pattern = s->cancelled ? stopped : completed;
+      pattern = s->cancelled ? emeraldAddress(stopped) : emeraldAddress(completed);
     unsigned p = message, substitution = 0;
     size_t used = 0;
     for (unsigned i = 0; i < 80; ++i) {
@@ -129,7 +130,7 @@ static bool caption(const GameReadPort *c, EvolutionState *s) {
 
 // Normal/Flying is a flyer and Ground/Dragon a dragon. Otherwise the first type leads.
 static int element(const GameReadPort *c, unsigned id) {
-    unsigned first = byte(c, speciesInfo+28*id+6), other = byte(c, speciesInfo+28*id+7);
+    unsigned first = byte(c, emeraldAddress(speciesInfo)+28*id+6), other = byte(c, emeraldAddress(speciesInfo)+28*id+7);
     return !first || (first == 4 && other == 16) ? other : first;
 }
 
@@ -140,12 +141,12 @@ bool evolutionRead(EvolutionState *out) {
     if (!c || !c->advanced)
       return false;
     unsigned cb = word(c, mainCallback);
-    if ((cb != 0x0813e3a5 && cb != 0x08038421) || c->crc32 != 0x1f1c08fb ||
-        word(c, 0x080000ac) != 0x45455042 || byte(c, 0x080000bc))
+    if ((cb != emeraldAddress(0x0813e3a5) && cb != emeraldAddress(0x08038421)) || c->crc32 != emeraldCRC() ||
+        word(c, 0x080000ac) != emeraldCode() || byte(c, 0x080000bc))
       return false;
     EvolutionState s = {0};
     unsigned t = 0;
-    if (cb == 0x08038421) {
+    if (cb == emeraldAddress(0x08038421)) {
       if (!mounting(c, &s))
         return false;
     } else {
@@ -196,12 +197,12 @@ bool evolutionRead(EvolutionState *out) {
     unsigned index = byte(c, animationID);
     if (s.phase == 8 && (half(c, t+14) & 1) && index < 16) {
         unsigned a = tasks + 40*index, fn = word(c, a);
-        s.canCancel = byte(c, a+4) == 1 && (fn == 0x0817c511 || fn == 0x0817c561);
+        s.canCancel = byte(c, a+4) == 1 && (fn == emeraldAddress(0x0817c511) || fn == emeraldAddress(0x0817c561));
     }
     // The background task counts from the first gathered spark, including
     // after a restore halfway through the alternating silhouettes.
     for (unsigned a = tasks; a < tasks + 16*40; a += 40)
-        if (byte(c, a+4) == 1 && word(c, a) == 0x0813fded) s.effect = half(c, a+18);
+        if (byte(c, a+4) == 1 && word(c, a) == emeraldAddress(0x0813fded)) s.effect = half(c, a+18);
     *out = s;
     return true;
 }
@@ -213,33 +214,33 @@ bool evolutionReturn(EvolutionState *s) {
   if (!s || s->phase != 16 || !s->transformed || s->fade != 16)
     return false;
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb ||
-      word(c, mainCallback + 4) != 0x080b1919 || !byte(c, 0x03000f2c) ||
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() ||
+      word(c, mainCallback + 4) != emeraldAddress(0x080b1919) || !byte(c, 0x03000f2c) ||
       byte(c, 0x0202433a) != 1 || word(c, 0x02024068) ||
-      word(c, 0x02024214) != 0x082da96c || byte(c, printer + 27))
+      word(c, 0x02024214) != emeraldAddress(0x082da96c) || byte(c, printer + 27))
     return false;
   unsigned frame = word(c, 0x030022e0);
   if (frame - s->frame > 1)
     return false;
   unsigned main = word(c, 0x03005d04);
   int stage;
-  switch (word(c, mainCallback)) {
+  switch (emeraldKey(word(c, mainCallback))) {
   case 0x08038421:
-    if (main == 0x0803df49)
+    if (main == emeraldAddress(0x0803df49))
       stage = 1;
-    else if (main == 0x0803deb5)
+    else if (main == emeraldAddress(0x0803deb5))
       stage = 2;
-    else if (main == 0x0803df71)
+    else if (main == emeraldAddress(0x0803df71))
       stage = 3;
     else
       return false;
     for (unsigned t = tasks; t < tasks + 16 * 40; t += 40)
-      if (byte(c, t + 4) && word(c, t) == 0x0813e571)
+      if (byte(c, t + 4) && word(c, t) == emeraldAddress(0x0813e571))
         return false;
     break;
   case 0x080861cd:
   case 0x080860f5:
-    if (main != 0x0803df71 || word(c, mainCallback - 4) != 0x08085e05 ||
+    if (main != emeraldAddress(0x0803df71) || word(c, mainCallback - 4) != emeraldAddress(0x08085e05) ||
         byte(c, 0x030026f8) > 3)
       return false;
     stage = 4 + byte(c, 0x030026f8);

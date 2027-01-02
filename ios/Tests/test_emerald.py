@@ -13,8 +13,18 @@ class EmeraldTests(unittest.TestCase):
     def probe(self, *command):
         with tempfile.TemporaryDirectory() as work:
             exe = Path(work) / "probe"
+            if command[0] == "clang":
+                command = (*command, "Sources/Edition.c")
             subprocess.run([*command, "-o", exe], cwd=PACKAGE, check=True)
             subprocess.run([exe], cwd=work, check=True)
+
+    def test_ending(self):
+        self.probe("clang", "-O2", "-ISources", "-I../../Platform/Core",
+                   "Tests/Ending.c", "Sources/HallOfFame.c")
+
+    def test_regional_text(self):
+        self.probe("clang", "-O2", "-Wl,-dead_strip", "-ISources", "-I../../Platform/Core",
+                   "Tests/RegionalText.c")
 
     def test_item_storage(self):
         self.probe("clang", "-ISources", "-I../../Platform/Core",
