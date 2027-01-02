@@ -156,7 +156,7 @@ private struct Frame: FrameUniforms {
     let e = target + V3(0, radius * sin(tilt), radius * cos(tilt))
     let t: Float = 1 / (0.38 * scale)
     let proj = Mat(rows: [
-      V4(t / aspect, 0, 0, 0), V4(0, t, 0, 0), V4(0, 0, -1.0004, -0.1), V4(0, 0, -1, 0),  // 0.1 to 250
+      V4(t / aspect, 0, 0, 0), V4(0, t, 0, 0), V4(0, 0, -1.002004, -0.501002), V4(0, 0, -1, 0),  // 0.5 to 250
     ])
     common.light = sun
     common.clip = proj * lookAt(e, target)

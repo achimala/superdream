@@ -261,8 +261,9 @@ export default function lab({ T, root, map, random }) {
   }
   function shelf(x, z, h) {
     const step = (h - 0.32) / 2;
-    box(bark, x, h / 2, z - 0.29, 1.94, h, 0.26);
-    for (const s of [-1, 1]) box(oak, x + s * 0.918, h / 2, z, 0.12, h, 0.84);
+    const body = h - 0.02;
+    box(bark, x, body / 2, z - 0.29, 1.94, body, 0.26);
+    for (const s of [-1, 1]) box(oak, x + s * 0.918, body / 2, z, 0.12, body, 0.84);
     for (let j = 0; j < 3; j++) {
       const y = 0.17 + j * step;
       box(oak, x, y, z, 1.92, 0.12, 0.84);

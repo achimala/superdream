@@ -546,6 +546,13 @@ vertex Varyings fieldVertex(const device Vertex* frameA [[buffer(0)]],
     o.world=p;
     o.clip=(d.flags.w?f.sun:f.clip)*float4(p,1);
     TRANSFORM_PLACE
+    // Deterministically resolve coplanar Z-fighting on static scenery chunks
+    // (e.g. bookshelf backboards coplanar with top slabs at y = h) so
+    // later-authored surfaces win cleanly instead of flickering while walking.
+    // Kept strictly monotonic across large chunks (10k+ vertices) without clamping.
+    if (!d.flags.w && !d.flags.z && (d.action.z == 1 || d.action.z == 2)) {
+        o.clip.z -= float(id) * 2.0e-9f * o.clip.w;
+    }
     if (d.flags.x == 41) o.clip.z = o.clip.w*.99999f;
     if (d.flags.x > 59 && d.flags.x < 84 && !d.flags.z && !d.flags.w) {
         // The treetop valley runs on past the far plane. Draw its depths closer together.
