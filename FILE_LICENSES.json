@@ -1114,7 +1114,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "df0984f97821cf2fe62fd9a86f7aa9cf947b04fa7a9fec6d9e6c467bbcd13f01",
+      "sha256": "d40d193373394114a7a73150583fc371b71f60893358a6f37b8f7a8c7289b75b",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -5509,7 +5509,7 @@
     },
     "ios/Tests/test_i18n.py": {
       "license": "MIT",
-      "sha256": "65348ff50adb4f218a6b79ee6378524a19fafc83fbddab1d2f7a5b4c0c326891",
+      "sha256": "925e106557160b7d8e9568f4a5599979394528d77a10aa50fe011286692fd575",
       "source": "ios/Tests/test_i18n.py"
     },
     "ios/Tests/test_move_cues.py": {

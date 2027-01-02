@@ -44,6 +44,8 @@ I18n.shared.setLanguage("zh-Hans")
 try I18n.shared.removePack("zh-Hans")
 precondition(I18n.ui("Done") == "Done" && I18n.shared.selectedCode == "auto")
 precondition(I18n.shared.availablePacks.map(\.code) == ["en"])
+// Preferences ignore the temporary home folder.
+UserDefaults.standard.removeObject(forKey: "appLanguage")
 print("ok")
 """
 
@@ -94,6 +96,15 @@ class Localization(unittest.TestCase):
         for code, pack in self.packs.items():
             self.assertEqual(wanted - pack["ui"].keys(), set(), code)
 
+    def test_exported_projects_include_the_packs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / "ios"
+            subprocess.run(
+                ["python3", "-B", ROOT / "ios/Console/build.py", "--classic", "--export", out],
+                check=True, capture_output=True)
+            copied = {path.name: path.read_bytes() for path in (out / "Console/Localization").iterdir()}
+            self.assertEqual(copied, {path.name: path.read_bytes() for path in PACKS.glob("*.json")})
+
     def test_import_select_and_format(self):
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
@@ -103,7 +114,8 @@ class Localization(unittest.TestCase):
                  ROOT / "ios/Platform/Engine/I18n.swift", work / "main.swift", "-o", work / "probe"],
                 check=True)
             result = subprocess.run(
-                [work / "probe", work, "-AppleLanguages", "(en-US, zh-Hans-CN)"],
+                [work / "probe", work, "-appLanguage", "auto",
+                 "-AppleLanguages", "(en-US, zh-Hans-CN)"],
                 capture_output=True, text=True,
                 env={"HOME": temp, "CFFIXED_USER_HOME": temp})
             self.assertEqual(result.stdout.strip(), "ok", result.stderr)

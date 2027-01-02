@@ -315,6 +315,8 @@ def export(folder, classic=False, packages=None):
     for name in hardware(IOS / "Console/Hardware"):
         if (IOS / "Console/Hardware" / name).is_file():
             copy("Console/Hardware/" + name)
+    for path in sorted((IOS / "Console/Localization").glob("*.json")):
+        copy("Console/Localization/" + path.name)
     for name in HOST + ENGINE + SHARED + [SHELF_SHADER] + ['Console/'+n for n in ('Main.swift','Empty.swift','Core.c','Mark.swift','build.py')] + [
             'Platform/Core/module.modulemap', 'Tools/core.sh', 'Tools/mgba.sh', 'Tools/prism_pack.py', 'Tools/PACKS.md',
             'Console/DISTRIBUTION.md', 'Tests/test_content_store.py', 'Tests/ContentStoreProbe.swift',
