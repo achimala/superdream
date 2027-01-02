@@ -218,10 +218,10 @@ enum HumanCatalog {
 }
 
 extension HumanCatalog {
-  private static func events(_ port: GameReadPort) -> (save: UInt32, header: UInt32, count: UInt32)? {
+  private static func events(_ port: GameReadPort, across link: Region.Link? = nil) -> (save: UInt32, header: UInt32, count: UInt32)? {
     guard port.advanced, port.crc32 == 0x1f1c_08fb else { return nil }
     let save = port.word(0x0300_5d8c)
-    let header = port.word(0x0203_731c)
+    let header = link.map { regionEventTable($0.id) } ?? port.word(0x0203_731c)
     guard save & 3 == 0, (0x0200_0000...0x0203_e000).contains(save),
       header & 3 == 0, (0x0800_0000...0x08ff_fff4).contains(header)
     else { return nil }
@@ -242,13 +242,26 @@ extension HumanCatalog {
 
   // The ROM header changes before the live objects. Save templates can
   // still describe the previous room while the new one is loading.
-  static func arrivals() -> [URL] {
-    guard let port = gameReadFrame()?.pointee, let (save, header, count) = events(port) else { return [] }
+  static func arrivals(across link: Region.Link? = nil, from player: V2 = .zero) -> [URL] {
+    guard let port = gameReadFrame()?.pointee,
+      let (save, header, count) = events(port, across: link) else { return [] }
     let objects = port.word(header + 4)
     guard objects & 3 == 0, objects >= 0x0800_0000, objects <= 0x0900_0000 - count * 24 else { return [] }
     let outfits = available
+    var order = Array(0..<count)
+    if let link {
+      // Rank in the departing map's coordinates, including off-center exits.
+      func distance(_ index: UInt32) -> Float {
+        let p = objects + index * 24
+        let dx = Float(Int16(truncatingIfNeeded: port.half(p + 4))) + link.x - player.x
+        let dz = Float(Int16(truncatingIfNeeded: port.half(p + 6))) + link.z - player.y
+        return dx * dx + dz * dz
+      }
+      let distances = order.map(distance)
+      order.sort { distances[Int($0)] < distances[Int($1)] }
+    }
     var result = [URL]()
-    for i in 0..<count {
+    for i in order {
       if let url = outfit(port, save, objects + i * 24, outfits), !result.contains(url) {
         result.append(url)
       }

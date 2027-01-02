@@ -636,6 +636,7 @@ RoadDeck.c
 RoadDeck.h
 RoadDeck.swift
 RocketSurface.metal
+RoomFixtures.swift
 RoseliaRig.swift
 Roulette.swift
 RouletteDial.swift

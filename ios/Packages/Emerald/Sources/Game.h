@@ -97,6 +97,7 @@ void townCells(uint16_t *out);   // 20 rows of 20
 int townDoors(int32_t *out);     // pairs, at most 16 doors
 int regionMap(void);
 int regionPlace(void);
+uint32_t regionEventTable(int id);
 int linerPassenger(int localID, FieldActor *out);
 int regionPresentationID(int map); // Select alternate scenery without changing the functional ID
 int truckFrame(void);

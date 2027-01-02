@@ -1043,8 +1043,13 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     if game.awaitingPresentation { return }
     // HUD timers and the cartridge advance together, even on a 120 Hz panel.
     if ticks > 0 || resumedFrame { refreshHUD(game) }
-    if !living || previousMap != field?.mapID || covered || renderer?.transform.active == true {
+    if !living || covered || renderer?.transform.active == true {
       previousField = nil
+    } else if previousMap != field?.mapID {
+      // Rebase once, including on displays which can show two pictures
+      // per cartridge tick. Ordinary warps have no connected origin.
+      previousField = previousField?.crossing(from: previousMap, origin: field?.crossingOrigin)
+      previousMap = field?.mapID
     }
     subframe = (smooth || (fast && strike)) ? Float(audio.clock.fraction) : 1
     #if DEBUG && PERF_TRACE
