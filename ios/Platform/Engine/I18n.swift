@@ -35,10 +35,8 @@ public final class I18n: @unchecked Sendable {
     let nativeName: String
     let ui: [String: String]
 
-    init(_ file: URL) throws {
-      guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-        size <= I18n.fileLimit, let data = try? Data(contentsOf: file)
-      else { throw ImportError.unreadable }
+    /// Keys this version doesn't know, such as text for a game, are ignored.
+    init(_ data: Data) throws {
       guard let pack = try? JSONDecoder().decode(Pack.self, from: data), pack.schema == 1,
         !pack.nativeName.isEmpty
       else { throw ImportError.format }
@@ -51,6 +49,20 @@ public final class I18n: @unchecked Sendable {
   }
 
   private static let fileLimit = 4 << 20
+  /// Read a file once, and never more of it than a language file may hold.
+  private static func read(_ file: URL) throws -> Data {
+    var data = Data()
+    do {
+      let handle = try FileHandle(forReadingFrom: file)
+      defer { try? handle.close() }
+      while data.count <= fileLimit,
+        let part = try handle.read(upToCount: fileLimit + 1 - data.count), !part.isEmpty
+      { data.append(part) }
+    } catch { throw ImportError.unreadable }
+    guard data.count <= fileLimit else { throw ImportError.unreadable }
+    return data
+  }
+
   private static let preference = "appLanguage"
   private static var directory: URL {
     URL.applicationSupportDirectory.appendingPathComponent("Languages", isDirectory: true)
@@ -92,9 +104,11 @@ public final class I18n: @unchecked Sendable {
   public func importPack(from file: URL) throws -> PackInfo {
     let scoped = file.startAccessingSecurityScopedResource()
     defer { if scoped { file.stopAccessingSecurityScopedResource() } }
-    let pack = try Pack(file)
+    // Keep the bytes that passed the checks. The file could change in between.
+    let data = try Self.read(file)
+    let pack = try Pack(data)
     try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
-    try Data(contentsOf: file).write(
+    try data.write(
       to: Self.directory.appendingPathComponent(pack.code + ".json"), options: .atomic)
     lock.withLock {
       added[pack.code] = pack
@@ -134,7 +148,7 @@ public final class I18n: @unchecked Sendable {
       at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
     var packs = [String: Pack]()
     for file in files ?? [] where file.pathExtension == "json" {
-      if let pack = try? Pack(file) { packs[pack.code] = pack }
+      if let data = try? read(file), let pack = try? Pack(data) { packs[pack.code] = pack }
     }
     return packs
   }

@@ -21,6 +21,32 @@ func rejected(_ name: String, _ body: String) throws -> Bool {
   let url = try file(name, body)
   return (try? I18n.shared.importPack(from: url)) == nil
 }
+func pack(_ done: String, more: String = "") -> String {
+  #"{"schema":1,"code":"qa","nativeName":"QA","ui":{"Done":"\#(done)"}\#(more)}"#
+}
+switch CommandLine.arguments[2] {
+case "replace":
+  _ = try I18n.shared.importPack(from: file("qa.json", pack("First")))
+  precondition(I18n.ui("Done") == "First")
+  // Text for a game belongs to a later version and must not get in the way.
+  let games = #","games":{"emerald":{"terms":{}}},"englishName":"QA""#
+  _ = try I18n.shared.importPack(from: file("qa.json", pack("Second", more: games)))
+  precondition(I18n.shared.selectedCode == "qa" && I18n.ui("Done") == "Second")
+  // A file that is refused leaves the pack and the choice alone.
+  let large = pack("Large") + String(repeating: " ", count: 4 << 20)
+  for body in [large, "{", pack("Newer").replacingOccurrences(of: ":1,", with: ":2,")] {
+    let refused = try rejected("qa.json", body)
+    precondition(refused && I18n.shared.selectedCode == "qa" && I18n.ui("Done") == "Second")
+  }
+  print("ok")
+  exit(0)
+case "relaunch":
+  precondition(I18n.shared.selectedCode == "qa" && I18n.ui("Done") == "Second")
+  try I18n.shared.removePack("qa")
+  print("ok")
+  exit(0)
+default: break
+}
 // The test starts this with English first and Chinese second on the device.
 precondition(I18n.shared.selectedCode == "auto" && I18n.ui("Done") == "Done")
 let broken = try rejected("bad.json", "{")
@@ -113,12 +139,16 @@ class Localization(unittest.TestCase):
                 ["xcrun", "swiftc", "-module-cache-path", work / "cache",
                  ROOT / "ios/Platform/Engine/I18n.swift", work / "main.swift", "-o", work / "probe"],
                 check=True)
-            result = subprocess.run(
-                [work / "probe", work, "-appLanguage", "auto",
-                 "-AppleLanguages", "(en-US, zh-Hans-CN)"],
-                capture_output=True, text=True,
-                env={"HOME": temp, "CFFIXED_USER_HOME": temp})
-            self.assertEqual(result.stdout.strip(), "ok", result.stderr)
+            def run(step, *options):
+                result = subprocess.run(
+                    [work / "probe", work, step, *options], capture_output=True, text=True,
+                    env={"HOME": temp, "CFFIXED_USER_HOME": temp})
+                self.assertEqual(result.stdout.strip(), "ok", result.stderr)
+
+            # Each step is a launch of its own, so the second one reads what the first saved.
+            run("replace")
+            run("relaunch", "-appLanguage", "qa")
+            run("select", "-appLanguage", "auto", "-AppleLanguages", "(en-US, zh-Hans-CN)")
 
 
 if __name__ == "__main__":

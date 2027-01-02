@@ -5364,7 +5364,7 @@
     },
     "ios/Platform/Engine/I18n.swift": {
       "license": "MIT",
-      "sha256": "84b9e87ac2d2e160122fd7871e6f36361815e06be7c334b7fb4d9341849ff462",
+      "sha256": "6e551fcc9bd319bb11beb9c6d8d872ac32f76d37c2c8384761f9bcc00763f4c7",
       "source": "ios/Platform/Engine/I18n.swift"
     },
     "ios/Platform/Engine/Models.swift": {
@@ -5509,7 +5509,7 @@
     },
     "ios/Tests/test_i18n.py": {
       "license": "MIT",
-      "sha256": "925e106557160b7d8e9568f4a5599979394528d77a10aa50fe011286692fd575",
+      "sha256": "4c173699507abe6119e092ca76a086b32986471cec96b44cab99d12ffaadd97b",
       "source": "ios/Tests/test_i18n.py"
     },
     "ios/Tests/test_move_cues.py": {
