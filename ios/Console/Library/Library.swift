@@ -1,4 +1,5 @@
 import CryptoKit
+import PlatformKit
 import UIKit
 import UniformTypeIdentifiers
 
@@ -101,7 +102,7 @@ public enum Library {
       guard !games.contains(where: { $0.slot == id }) else { continue }
       let name =
         UserDefaults.standard.string(forKey: "title." + id) ?? headerTitle(at: url)
-        ?? "Untitled game"
+        ?? I18n.ui("Untitled game")
       games.append(Cartridge(url: url, digest: id, title: name))
     }
     return games
@@ -244,7 +245,7 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
     table.decelerationRate = .fast
     table.alwaysBounceVertical = false
     var buttons = [
-      (addButton, "plus", "Import from Files"), (closeButton, "xmark", "Close"),
+      (addButton, "plus", I18n.ui("Import from Files")), (closeButton, "xmark", I18n.ui("Close")),
     ]
     #if CONSOLE_MODULE
       view.addSubview(settings)
@@ -278,7 +279,9 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
     arranging = true
     index = games.firstIndex(where: { $0.slot == slot }) ?? 0
     count.text =
-      games.isEmpty ? "GB · GBC · GBA" : "\(games.count) game" + (games.count == 1 ? "" : "s")
+      games.isEmpty
+      ? "GB · GBC · GBA"
+      : games.count == 1 ? I18n.ui("1 game") : I18n.format("%@ games", String(games.count))
     stage.show(games.isEmpty ? nil : games[index], animated: false)
     table.reloadData()
     view.setNeedsLayout()
@@ -360,9 +363,9 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
       cell.accessoryView = nil
     #endif
     if games.isEmpty {
-      cell.name.text = "Import from Files"
+      cell.name.text = I18n.ui("Import from Files")
       cell.icon.image = UIImage(systemName: "square.and.arrow.down")
-      cell.detail.text = "Choose a .gba, .gb or .gbc file"
+      cell.detail.text = I18n.ui("Choose a .gba, .gb or .gbc file")
       cell.highlight(false)
     } else {
       let game = games[path.row]
@@ -372,7 +375,7 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
           button.setImage(UIImage(systemName: "sparkles"), for: .normal)
           button.tintColor = mintLight
           button.frame.size = CGSize(width: 44, height: 44)
-          button.accessibilityLabel = "Enhancements for " + game.title
+          button.accessibilityLabel = I18n.format("Enhancements for %@", game.title)
           button.accessibilityIdentifier = "pack.settings." + game.digest
           cell.accessoryView = button
         }
@@ -414,7 +417,7 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
     guard games.indices.contains(path.row) else { return nil }
     let game = games[path.row]
     guard !game.study && !game.rescuePreview else { return nil }
-    let saves = UIContextualAction(style: .normal, title: "Saves") { [weak self] _, _, finish in
+    let saves = UIContextualAction(style: .normal, title: I18n.ui("Saves")) { [weak self] _, _, finish in
       finish(true)
       guard let self else { return }
       self.presentSaveBackups(for: game, closeActive: closeActive)
@@ -460,8 +463,8 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
       #endif
     } catch {
       let alert = UIAlertController(
-        title: "Couldn’t import game", message: error.localizedDescription, preferredStyle: .alert)
-      alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        title: I18n.ui("Couldn’t import game"), message: I18n.ui(error.localizedDescription), preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: I18n.ui("OK"), style: .cancel))
       controller.dismiss(animated: true) { [weak self] in self?.present(alert, animated: true) }
     }
   }

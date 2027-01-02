@@ -56,7 +56,7 @@ HOST = (
     ]
     + ["Platform/Host/Player.swift"]
 )
-ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
+ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'I18n', 'Models', 'Packs', 'Session', 'World')]
 SHARED = [
     "Platform/Core/" + name + ".h"
     for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
@@ -315,6 +315,8 @@ def export(folder, classic=False, packages=None):
     for name in hardware(IOS / "Console/Hardware"):
         if (IOS / "Console/Hardware" / name).is_file():
             copy("Console/Hardware/" + name)
+    for path in sorted((IOS / "Console/Localization").glob("*.json")):
+        copy("Console/Localization/" + path.name)
     for name in HOST + ENGINE + SHARED + [SHELF_SHADER] + ['Console/'+n for n in ('Main.swift','Empty.swift','Core.c','Mark.swift','build.py')] + [
             'Platform/Core/module.modulemap', 'Tools/core.sh', 'Tools/mgba.sh', 'Tools/prism_pack.py', 'Tools/PACKS.md',
             'Console/DISTRIBUTION.md', 'Tests/test_content_store.py', 'Tests/ContentStoreProbe.swift',
@@ -505,6 +507,13 @@ def spec(classic=False, packages=None, brand=None, *, ipad=False):
                     "buildPhase": "resources",
                 }
             )
+            targets[name]["sources"].append(
+                {
+                    "path": "Console/Localization",
+                    "type": "folder",
+                    "buildPhase": "resources",
+                }
+            )
         # Stamp a target-local plist before Xcode processes and signs the app.
         # Building Classic in parallel must not change the enhanced app's plist.
         targets[name]["preBuildScripts"] = [
@@ -538,6 +547,9 @@ def product(app):
     if app.stem in {APP, CLASSIC}:
         expected.add("Hardware")
         expected.update("Hardware/" + n for n in hardware(app.resolve() / "Hardware"))
+        expected.add("Localization")
+        expected.update(
+            "Localization/" + p.name for p in (IOS / "Console/Localization").glob("*.json"))
     if not (app/'default.metallib').is_file():
         raise ValueError('missing compiled shader code')
     for item in app.rglob('*'):

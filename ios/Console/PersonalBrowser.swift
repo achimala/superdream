@@ -1,3 +1,4 @@
+import PlatformKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -54,6 +55,14 @@ extension View {
   }
 }
 
+/// Loose files are saved under a name such as "4 files". Translate it only where it is shown,
+/// so saved work and packs don't depend on the language.
+func artworkSourceName(_ name: String) -> String {
+  let parts = name.split(separator: " ")
+  guard parts.count == 2, parts[1] == "files", Int(parts[0]) != nil else { return name }
+  return I18n.format("%@ files", String(parts[0]))
+}
+
 private func artworkSize(_ bytes: Int64) -> String {
   ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
 }
@@ -94,11 +103,11 @@ private struct PersonalBrowser: View {
         if session.activity == nil {
           if session.stage != .source && session.stage != .installed {
             ToolbarItem(placement: .cancellationAction) {
-              Button("Back", systemImage: "chevron.left", action: session.back)
+              Button(I18n.ui("Back"), systemImage: "chevron.left", action: session.back)
             }
           }
           ToolbarItem(placement: .confirmationAction) {
-            Button(session.stage == .installed ? "Done" : "Close") { dismiss() }
+            Button(session.stage == .installed ? I18n.ui("Done") : I18n.ui("Close")) { dismiss() }
           }
         }
       }
@@ -129,24 +138,24 @@ private struct PersonalBrowser: View {
       }
     }
     .alert(
-      "Personal artwork",
+      I18n.ui("Personal artwork"),
       isPresented: Binding(
         get: { session.message != nil }, set: { if !$0 { session.message = nil } }
       )
     ) {
-      Button("OK", role: .cancel) {}
+      Button(I18n.ui("OK"), role: .cancel) {}
     } message: {
-      Text(session.message ?? "")
+      Text(session.message.map(I18n.ui) ?? "")
     }
   }
 
   private var title: String {
     switch session.stage {
-    case .source: "Add personal artwork"
-    case .matches: "Review matches"
-    case .motion: "Review motion"
-    case .archive: "Personal pack"
-    case .installed: "Pack installed"
+    case .source: I18n.ui("Add personal artwork")
+    case .matches: I18n.ui("Review matches")
+    case .motion: I18n.ui("Review motion")
+    case .archive: I18n.ui("Personal pack")
+    case .installed: I18n.ui("Pack installed")
     }
   }
 
@@ -175,10 +184,10 @@ private struct PersonalBrowser: View {
   private func busy(_ title: String) -> some View {
     VStack(spacing: 16) {
       ProgressView(value: session.fraction).frame(maxWidth: 270)
-      Text(session.cancelling ? "Stopping…" : title).font(.headline)
+      Text(session.cancelling ? I18n.ui("Stopping…") : title).font(.headline)
       if let detail = session.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
       if !session.slots.isEmpty {
-        Button("Cancel", action: session.cancel).buttonStyle(.bordered).disabled(session.cancelling)
+        Button(I18n.ui("Cancel"), action: session.cancel).buttonStyle(.bordered).disabled(session.cancelling)
       }
     }
     .multilineTextAlignment(.center).padding()
@@ -189,43 +198,43 @@ private struct PersonalBrowser: View {
       VStack(alignment: .leading, spacing: 20) {
         if let plan = session.job {
           VStack(alignment: .leading, spacing: 8) {
-            Label("Continue your import", systemImage: "clock.arrow.circlepath").font(.headline)
-            Text("\(plan.name) · \(plan.choices.count) selected").font(.subheadline)
+            Label(I18n.ui("Continue your import"), systemImage: "clock.arrow.circlepath").font(.headline)
+            Text(artworkSourceName(plan.name) + " · " + I18n.format("%@ selected", String(plan.choices.count))).font(.subheadline)
               .foregroundStyle(.secondary)
             HStack {
-              Button("Resume", action: session.resume).artworkAction()
+              Button(I18n.ui("Resume"), action: session.resume).artworkAction()
               Spacer()
-              Button("Discard", role: .destructive) { discard = true }
+              Button(I18n.ui("Discard"), role: .destructive) { discard = true }
                 .confirmationDialog(
-                  "Discard the saved selections and converted models?", isPresented: $discard,
+                  I18n.ui("Discard the saved selections and converted models?"), isPresented: $discard,
                   titleVisibility: .visible
                 ) {
-                  Button("Discard saved work", role: .destructive, action: session.discard)
-                  Button("Cancel", role: .cancel) {}
+                  Button(I18n.ui("Discard saved work"), role: .destructive, action: session.discard)
+                  Button(I18n.ui("Cancel"), role: .cancel) {}
                 } message: {
-                  Text("Your original files and installed packs will stay in place.")
+                  Text(I18n.ui("Your original files and installed packs will stay in place."))
                 }
             }
           }.artworkCard()
         }
         VStack(alignment: .leading, spacing: 8) {
-          Text("Choose your models").font(.title2.bold())
+          Text(I18n.ui("Choose your models")).font(.title2.bold())
           Text(
-            "Use GLB models you have permission to use. Review the matches and preview the results before installing."
+            I18n.ui("Use GLB models you have permission to use. Review the matches and preview the results before installing.")
           )
           .foregroundStyle(.secondary)
         }
         VStack(spacing: 0) {
-          source("GLB files", "doc.on.doc", .files)
+          source(I18n.ui("GLB files"), "doc.on.doc", .files)
           Divider()
-          source("ZIP archive", "doc.zipper", .zip)
+          source(I18n.ui("ZIP archive"), "doc.zipper", .zip)
           Divider()
-          source("Folder", "folder", .folder)
+          source(I18n.ui("Folder"), "folder", .folder)
           Divider()
-          source("GitHub repository", "link", .github)
+          source(I18n.ui("GitHub repository"), "link", .github)
         }.artworkCard()
         Text(
-          "Conversion happens on this device. Only the models you choose are downloaded from GitHub."
+          I18n.ui("Conversion happens on this device. Only the models you choose are downloaded from GitHub.")
         )
         .font(.footnote).foregroundStyle(.secondary)
       }.padding(20)
@@ -256,10 +265,10 @@ private struct PersonalBrowser: View {
     let names = models.prefix(3).compactMap { session.titles[$0.slot]?.name }
     let uniqueNames = Set(names).count == models.count
     let poses = models.filter { session.results[$0.slot]?.report.status == .staticPose }.count
-    let count = pack.count == 1 ? "1 model" : "\(pack.count) models"
+    let count = pack.count == 1 ? I18n.ui("1 model") : I18n.format("%@ models", String(pack.count))
     return VStack(alignment: .leading, spacing: 10) {
       if let origin = pack.source?.origin {
-        Text(origin).font(.headline).lineLimit(2).truncationMode(.middle)
+        Text(artworkSourceName(origin)).font(.headline).lineLimit(2).truncationMode(.middle)
       }
       Text(count + " · " + artworkSize(pack.bytes)).font(.headline).monospacedDigit()
       if uniqueNames && !names.isEmpty {
@@ -267,9 +276,11 @@ private struct PersonalBrowser: View {
           .font(.subheadline).foregroundStyle(.secondary)
       }
       if !models.isEmpty {
-        Text("\(models.count - poses) animated · \(poses) fixed pose")
+        Text(
+          I18n.format("%@ animated · %@ fixed pose", String(models.count - poses), String(poses))
+        )
           .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-        DisclosureGroup("Included models", isExpanded: $showModels) {
+        DisclosureGroup(I18n.ui("Included models"), isExpanded: $showModels) {
           LazyVStack(alignment: .leading, spacing: 10) {
             ForEach(models, id: \.slot) { choice in
               Divider()
@@ -296,32 +307,32 @@ private struct PersonalBrowser: View {
       VStack(spacing: 20) {
         Image(systemName: done ? "checkmark.seal.fill" : "shippingbox.fill")
           .font(.system(size: 50)).foregroundStyle(Color.artworkMint).accessibilityHidden(true)
-        Text(done ? "Your models are installed" : "Ready to install").font(.title.bold())
+        Text(done ? I18n.ui("Your models are installed") : I18n.ui("Ready to install")).font(.title.bold())
         packDetails(pack)
         Text(
           done
-            ? "In Enhancements, choose Compare models to see your artwork beside the public models. Remove this pack there to restore earlier artwork."
-            : "These models take priority over earlier packs. Other artwork and your save stay in place."
+            ? I18n.ui("In Enhancements, choose Compare models to see your artwork beside the public models. Remove this pack there to restore earlier artwork.")
+            : I18n.ui("These models take priority over earlier packs. Other artwork and your save stay in place.")
         )
         .foregroundStyle(.secondary)
         if !done {
           Button(action: session.install) {
-            Label("Install pack", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+            Label(I18n.ui("Install pack"), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
           }.artworkAction()
         }
         Button {
           exporting = true
         } label: {
           Label(
-            session.saved ? "Save another copy" : "Save to Files",
+            session.saved ? I18n.ui("Save another copy") : I18n.ui("Save to Files"),
             systemImage: "square.and.arrow.up"
           )
           .frame(maxWidth: .infinity)
         }.buttonStyle(.bordered).controlSize(.large)
         Text(
           session.saved
-            ? "A copy was saved to Files."
-            : "Save a copy before closing if you want to keep the .dreampack file."
+            ? I18n.ui("A copy was saved to Files.")
+            : I18n.ui("Save a copy before closing if you want to keep the .dreampack file.")
         )
         .font(.footnote).foregroundStyle(.secondary)
       }.multilineTextAlignment(.center).padding(20)
@@ -348,22 +359,22 @@ private struct RepositoryEntry: View {
     NavigationStack {
       Form {
         Section {
-          TextField("Paste a GitHub URL", text: $address).keyboardType(.URL)
+          TextField(I18n.ui("Paste a GitHub URL"), text: $address).keyboardType(.URL)
             .textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
         } footer: {
           Text(
-            "Use the HTTPS link to a public repository or a folder inside it. GitHub receives the request for the file list. No sign-in is needed."
+            I18n.ui("Use the HTTPS link to a public repository or a folder inside it. GitHub receives the request for the file list. No sign-in is needed.")
           )
         }
-        Button("Scan repository") {
+        Button(I18n.ui("Scan repository")) {
           if let url {
             dismiss()
             scan(url)
           }
         }.disabled(url == nil)
       }
-      .navigationTitle("GitHub repository").navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+      .navigationTitle(I18n.ui("GitHub repository")).navigationBarTitleDisplayMode(.inline)
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(I18n.ui("Cancel")) { dismiss() } } }
       .onAppear { focused = true }
     }.presentationDetents([.medium, .large])
   }
@@ -398,11 +409,16 @@ private struct ArtworkExport: UIViewControllerRepresentable {
 }
 
 private struct MatchBrowser: View {
-  enum Filter: String, CaseIterable {
-    case all = "All files"
-    case chosen = "Selected"
-    case conflict = "Conflicts"
-    case unmatched = "Unmatched"
+  enum Filter: CaseIterable {
+    case all, chosen, conflict, unmatched
+    var label: String {
+      switch self {
+      case .all: I18n.ui("All files")
+      case .chosen: I18n.ui("Selected")
+      case .conflict: I18n.ui("Conflicts")
+      case .unmatched: I18n.ui("Unmatched")
+      }
+    }
   }
 
   let session: PersonalSession
@@ -416,9 +432,15 @@ private struct MatchBrowser: View {
     let count = session.candidates.count
     let conflicts = session.matches.conflicts
     let unmatched = session.matches.unmatched
-    var details = [count == 1 ? "1 file" : "\(count) files", "\(session.selected.count) selected"]
-    if conflicts > 0 { details.append(conflicts == 1 ? "1 conflict" : "\(conflicts) conflicts") }
-    if unmatched > 0 { details.append("\(unmatched) unmatched") }
+    var details = [
+      count == 1 ? I18n.ui("1 file") : I18n.format("%@ files", String(count)),
+      I18n.format("%@ selected", String(session.selected.count)),
+    ]
+    if conflicts > 0 {
+      details.append(
+        conflicts == 1 ? I18n.ui("1 conflict") : I18n.format("%@ conflicts", String(conflicts)))
+    }
+    if unmatched > 0 { details.append(I18n.format("%@ unmatched", String(unmatched))) }
     return details.joined(separator: " · ")
   }
 
@@ -443,36 +465,36 @@ private struct MatchBrowser: View {
     return ScrollView {
       LazyVStack(alignment: .leading, spacing: 12) {
         VStack(alignment: .leading, spacing: 6) {
-          Text(session.input?.source.name ?? "Models").font(.headline).lineLimit(2).truncationMode(
+          Text(session.input.map { artworkSourceName($0.source.name) } ?? I18n.ui("Models")).font(.headline).lineLimit(2).truncationMode(
             .middle)
           Text(summary)
           Text(
-            "We selected clear matches. Tap a name to change where a model appears."
+            I18n.ui("We selected clear matches. Tap a name to change where a model appears.")
           )
             .foregroundStyle(.secondary)
         }.font(.subheadline)
         HStack {
-          Picker("Filter", selection: $filter) {
-            ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+          Picker(I18n.ui("Filter"), selection: $filter) {
+            ForEach(Filter.allCases, id: \.self) { Text($0.label).tag($0) }
           }.pickerStyle(.menu)
           Spacer()
-          Menu("Select") {
-            Button("Select clear matches", action: session.selectMatches)
-            Button("Clear selection", action: session.clearSelection)
+          Menu(I18n.ui("Select")) {
+            Button(I18n.ui("Select clear matches"), action: session.selectMatches)
+            Button(I18n.ui("Clear selection"), action: session.clearSelection)
           }
         }
         Divider()
         if shown.isEmpty {
-          Text("No files match this filter.").foregroundStyle(.secondary)
+          Text(I18n.ui("No files match this filter.")).foregroundStyle(.secondary)
         }
         ForEach(shown.prefix(limit)) { item in
           row(item)
           Divider()
         }
-        if shown.count > limit { Button("Show more files") { limit += 24 }.frame(minHeight: 44) }
+        if shown.count > limit { Button(I18n.ui("Show more files")) { limit += 24 }.frame(minHeight: 44) }
       }.padding(.horizontal, 20).padding(.vertical, 12)
     }
-    .searchable(text: $search, prompt: "Name or filename")
+    .searchable(text: $search, prompt: I18n.ui("Name or filename"))
     .onChange(of: filter) { limit = 24 }
     .onChange(of: search) { limit = 24 }
     .sheet(item: $editing) { item in
@@ -480,21 +502,21 @@ private struct MatchBrowser: View {
     }
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: 8) {
-        Text("\(selected.count) selected · \(artworkSize(bytes))").font(
+        Text(I18n.format("%@ selected", String(selected.count)) + " · " + artworkSize(bytes)).font(
           .subheadline.monospacedDigit())
         Button {
           if session.job == nil { session.convert() } else { replacing = true }
         } label: {
-          Text(session.input?.reference.kind == .github ? "Download and prepare" : "Prepare models")
+          Text(session.input?.reference.kind == .github ? I18n.ui("Download and prepare") : I18n.ui("Prepare models"))
             .frame(maxWidth: .infinity)
         }.artworkAction().disabled(selected.isEmpty)
           .confirmationDialog(
-            "Replace your saved selections?", isPresented: $replacing, titleVisibility: .visible
+            I18n.ui("Replace your saved selections?"), isPresented: $replacing, titleVisibility: .visible
           ) {
-            Button("Prepare these models", action: session.convert)
-            Button("Cancel", role: .cancel) {}
+            Button(I18n.ui("Prepare these models"), action: session.convert)
+            Button(I18n.ui("Cancel"), role: .cancel) {}
           } message: {
-            Text("Completed conversions can still be reused. Your installed packs stay in place.")
+            Text(I18n.ui("Completed conversions can still be reused. Your installed packs stay in place."))
           }
       }.padding().background(.thinMaterial)
     }
@@ -517,25 +539,27 @@ private struct MatchBrowser: View {
         Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
           .font(.title2).frame(width: 44, height: 44)
       }
-      .accessibilityLabel((chosen ? "Deselect " : "Select ") + item.filename)
+      .accessibilityLabel(
+        chosen
+          ? I18n.format("Deselect %@", item.filename) : I18n.format("Select %@", item.filename))
       Button {
         editing = item
       } label: {
         HStack {
           VStack(alignment: .leading, spacing: 4) {
-            Text(title?.name ?? "Choose appearance").font(.headline).foregroundStyle(.white)
+            Text(title?.name ?? I18n.ui("Choose appearance")).font(.headline).foregroundStyle(.white)
             if let title, !title.detail.isEmpty { Text(title.detail).font(.caption) }
             Text(item.path).lineLimit(2).truncationMode(.middle).font(.caption).foregroundStyle(
               .secondary)
             Text(artworkSize(Int64(item.size))).font(.caption.monospacedDigit()).foregroundStyle(
               .secondary)
             if !item.supportedSize {
-              Text(item.size < 20 ? "Incomplete file" : "Over the 64 MiB limit")
+              Text(item.size < 20 ? I18n.ui("Incomplete file") : I18n.ui("Over the 64 MiB limit"))
                 .font(.caption).foregroundStyle(.orange)
             } else if item.conflict && !chosen {
               Text(
                 item.suggestions.count > 1
-                  ? "Multiple possible matches" : "Other files match this appearance"
+                  ? I18n.ui("Multiple possible matches") : I18n.ui("Other files match this appearance")
               )
               .font(.caption).foregroundStyle(.orange)
             }
@@ -568,34 +592,36 @@ private struct AppearancePicker: View {
         Section {
           Text(item.path).font(.footnote).foregroundStyle(.secondary)
           if session.picked(item) {
-            Button("Leave this file out") {
+            Button(I18n.ui("Leave this file out")) {
               session.assign(item, to: nil)
               dismiss()
             }
           }
         }
         if search.isEmpty && !suggested.isEmpty {
-          Section("Suggested") { ForEach(suggested) { option($0) } }
+          Section(I18n.ui("Suggested")) { ForEach(suggested) { option($0) } }
         }
-        Section("Appearances") { ForEach(slots) { option($0) } }
+        Section(I18n.ui("Appearances")) { ForEach(slots) { option($0) } }
       }
-      .navigationTitle("Choose appearance").navigationBarTitleDisplayMode(.inline)
-      .searchable(text: $search, prompt: "Find an appearance")
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+      .navigationTitle(I18n.ui("Choose appearance")).navigationBarTitleDisplayMode(.inline)
+      .searchable(text: $search, prompt: I18n.ui("Find an appearance"))
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(I18n.ui("Cancel")) { dismiss() } } }
       .confirmationDialog(
-        "Replace the selected file?",
+        I18n.ui("Replace the selected file?"),
         isPresented: Binding(
           get: { replacement != nil }, set: { if !$0 { replacement = nil } }
         ), titleVisibility: .visible, presenting: replacement
       ) { slot in
-        Button("Replace selection") {
+        Button(I18n.ui("Replace selection")) {
           session.assign(item, to: slot.id)
           dismiss()
         }
-        Button("Cancel", role: .cancel) {}
+        Button(I18n.ui("Cancel"), role: .cancel) {}
       } message: { slot in
         Text(
-          "Use \(item.filename) for \(slot.name) in place of \(session.selected[slot.id] ?? "the existing file")?"
+          I18n.format(
+            "Use %@ for %@ in place of %@?", item.filename, slot.name,
+            session.selected[slot.id] ?? I18n.ui("the existing file"))
         )
       }
     }
@@ -630,10 +656,10 @@ private struct AppearancePicker: View {
 extension MotionReport.Status {
   fileprivate var label: String {
     switch self {
-    case .full: "Full motion"
-    case .partial: "Partial animation"
-    case .staticPose: "Static pose"
-    case .unsupported: "Unsupported"
+    case .full: I18n.ui("Full motion")
+    case .partial: I18n.ui("Partial animation")
+    case .staticPose: I18n.ui("Static pose")
+    case .unsupported: I18n.ui("Unsupported")
     }
   }
 }
@@ -662,31 +688,42 @@ private struct MotionBrowser: View {
     return ScrollView {
       LazyVStack(alignment: .leading, spacing: 14) {
         VStack(alignment: .leading, spacing: 8) {
-          Text("\(included.count) of \(choices.count) models selected").font(.headline)
-          Text("\(included.count - still) animated · \(still) fixed pose · \(issues.count) skipped")
+          Text(
+            I18n.format(
+              "%@ of %@ models selected", String(included.count), String(choices.count))
+          ).font(.headline)
+          Text(
+            I18n.format(
+              "%@ animated · %@ fixed pose · %@ skipped", String(included.count - still),
+              String(still), String(issues.count))
+          )
             .font(.subheadline.monospacedDigit())
           Text(
-            "Fixed poses use your model without body animation. Skipped models keep your current artwork."
+            I18n.ui("Fixed poses use your model without body animation. Skipped models keep your current artwork.")
           )
           .font(.subheadline).foregroundStyle(.secondary)
           if pending > 0 {
             Button(action: session.retry) {
               if pending > session.failures.count {
-                Text("Continue preparing (\(pending))")
+                Text(I18n.format("Continue preparing (%@)", String(pending)))
               } else {
-                Text("Retry failed files (\(pending))")
+                Text(I18n.format("Retry failed files (%@)", String(pending)))
               }
             }.buttonStyle(.bordered)
           }
         }
         HStack {
           if !issues.isEmpty {
-            Toggle("Skipped only", isOn: $issuesOnly).toggleStyle(.button)
+            Toggle(I18n.ui("Skipped only"), isOn: $issuesOnly).toggleStyle(.button)
           }
           Spacer()
-          Menu("Select") {
-            Button("All usable (\(usable.count))") { session.selectUsable(animatedOnly: false) }
-            Button("Animated only (\(animated))") { session.selectUsable(animatedOnly: true) }
+          Menu(I18n.ui("Select")) {
+            Button(I18n.format("All usable (%@)", String(usable.count))) {
+               session.selectUsable(animatedOnly: false)
+            }
+            Button(I18n.format("Animated only (%@)", String(animated))) {
+               session.selectUsable(animatedOnly: true)
+            }
               .disabled(animated == 0)
           }.disabled(usable.isEmpty)
         }.font(.subheadline)
@@ -695,20 +732,23 @@ private struct MotionBrowser: View {
           row(item)
           Divider()
         }
-        if visible.isEmpty { Text("No models match this filter.").foregroundStyle(.secondary) }
-        if visible.count > limit { Button("Show more models") { limit += 24 }.frame(minHeight: 44) }
+        if visible.isEmpty { Text(I18n.ui("No models match this filter.")).foregroundStyle(.secondary) }
+        if visible.count > limit { Button(I18n.ui("Show more models")) { limit += 24 }.frame(minHeight: 44) }
       }.padding(.horizontal, 20).padding(.vertical, 12)
     }
-    .searchable(text: $search, prompt: "Name or filename")
+    .searchable(text: $search, prompt: I18n.ui("Name or filename"))
     .onChange(of: issuesOnly) { limit = 24 }
     .onChange(of: issues.isEmpty) { if issues.isEmpty { issuesOnly = false } }
     .onChange(of: search) { limit = 24 }
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: 8) {
-        Text("\(included.count) included · \(artworkSize(bytes)) before packing").font(
+        Text(
+          I18n.format(
+            "%@ included · %@ before packing", String(included.count), artworkSize(bytes))
+        ).font(
           .subheadline.monospacedDigit())
         Button(action: session.build) {
-          Text("Create personal pack").frame(maxWidth: .infinity)
+          Text(I18n.ui("Create personal pack")).frame(maxWidth: .infinity)
         }.artworkAction().disabled(included.isEmpty)
       }.padding().background(.thinMaterial)
     }
@@ -734,7 +774,8 @@ private struct MotionBrowser: View {
           } label: {
             Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
               .font(.title2).frame(width: 44, height: 44)
-          }.accessibilityLabel((chosen ? "Exclude " : "Include ") + name)
+          }.accessibilityLabel(
+            chosen ? I18n.format("Exclude %@", name) : I18n.format("Include %@", name))
         }
       }
       Text(item.path).lineLimit(2).truncationMode(.middle).font(.caption).foregroundStyle(
@@ -743,26 +784,26 @@ private struct MotionBrowser: View {
         Text(model.report.status.label).font(.subheadline.bold())
           .foregroundStyle(model.report.status == .full ? Color.artworkMint : Color.orange)
         if !model.report.note.isEmpty {
-          Text(model.report.note).font(.subheadline).foregroundStyle(.secondary)
+          Text(I18n.ui(model.report.note)).font(.subheadline).foregroundStyle(.secondary)
         }
         if model.report.status != .unsupported {
           HStack {
-            Button("Preview", systemImage: "eye") {
+            Button(I18n.ui("Preview"), systemImage: "eye") {
               session.preview(model) { folder in
                 guard let controller = session.adapter.preview(slot, in: folder) else {
-                  session.message = "This model has no preview available."
+                  session.message = I18n.ui("This model has no preview available.")
                   return
                 }
                 show(ArtworkPreview(name: name, report: model.report, controller: controller))
               }
-            }.buttonStyle(.bordered).accessibilityLabel("Preview \(name)")
+            }.buttonStyle(.bordered).accessibilityLabel(I18n.format("Preview %@", name))
             Spacer()
             Text(artworkSize(model.bytes)).font(.caption.monospacedDigit()).foregroundStyle(
               .secondary)
           }
         }
       } else {
-        Text(session.failures[slot] ?? "Waiting to convert").font(.subheadline).foregroundStyle(
+        Text(I18n.ui(session.failures[slot] ?? "Waiting to convert")).font(.subheadline).foregroundStyle(
           .orange)
       }
     }
@@ -782,14 +823,14 @@ struct ArtworkPreview: Identifiable, View {
         .safeAreaInset(edge: .bottom) {
           VStack(spacing: 4) {
             Text(report.status.label).font(.headline)
-            if !report.note.isEmpty { Text(report.note).font(.subheadline) }
+            if !report.note.isEmpty { Text(I18n.ui(report.note)).font(.subheadline) }
           }.frame(maxWidth: .infinity).multilineTextAlignment(.center).padding().background(
             .thinMaterial)
         }
         .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { dismiss() }.accessibilityIdentifier("models.closePreview")
+            Button(I18n.ui("Done")) { dismiss() }.accessibilityIdentifier("models.closePreview")
           }
         }
     }

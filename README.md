@@ -45,6 +45,8 @@ You’ll need an Apple silicon Mac with Xcode 27.2, the Metal toolchain, Python 
 
 Graphics updates download on unmetered Wi-Fi while you play and take effect on the next launch. Manage them in **Enhancements → Download settings**. For app updates, open **Settings** in the library. A badge appears when a new compatible release is available. Read the notes there and choose **Get Update** to open GitHub. Keep the app installed and use the same bundle identifier and signing team when rebuilding.
 
+The app’s own text follows the device language, or the one chosen in **Settings → Language**. See [Languages](LOCALIZATION.md) to add another.
+
 ### Replace the placeholders
 
 The public pack includes 3D scenery and animations, with placeholder Pokémon and trainers. It contains no Nintendo models. Personal models are optional.
