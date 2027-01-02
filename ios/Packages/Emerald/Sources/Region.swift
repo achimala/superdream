@@ -241,7 +241,7 @@ private final class RegionMapping: @unchecked Sendable {
 // One replaceable list, even if crossings outpace the disk. No I/O under
 // the lock. A cold selection can map immediately without waiting in line.
 private final class RegionPrefetch: @unchecked Sendable {
-  private let queue = DispatchQueue(label: "region.prefetch", qos: .utility)
+  private let queue = DispatchQueue(label: "region.prefetch", qos: .background)
   private let lock = NSLock()
   private var pending: [Region] = []
   private let device: MTLDevice
@@ -274,18 +274,45 @@ private final class RegionPrefetch: @unchecked Sendable {
     func drain() -> Set<Int32> { queue.sync { lock.withLock { Set(ready.keys) } } }
   #endif
 
+  func readyKeys() -> Set<Int32> { lock.withLock { Set(ready.keys) } }
+
   // Visible neighbors outrank speculation. Reuse an in-flight read even
-  // if it just moved from the speculative list into the visible set.
-  func retarget(_ maps: [Region], required: [Region] = [], consuming: Bool = false) -> [Int32: MTLBuffer] {
+  // if it just moved from the speculative list into the visible set. Keep
+  // only as many ready mappings as the new slot and byte budgets hold before
+  // scheduling more work.
+  func retarget(
+    _ maps: [Region], required: [Region] = [], consuming: Bool = false,
+    slots: Int = 5, bytes: Int = Int.max
+  ) -> [Int32: MTLBuffer] {
     lock.lock()
     let previous = ready
     var seen = Set<Int32>()
-    let wanted = (required + maps).filter { seen.insert($0.id).inserted }
+    let ordered = (required + maps).filter { seen.insert($0.id).inserted }
+    let slotLimit = max(0, slots)
+    let byteLimit = max(0, bytes)
+    var usedSlots = 0
+    var usedBytes = 0
+    var retained = [Int32: MTLBuffer]()
+    var scheduled = [Region]()
     // Only a selection takes ownership of finished visible neighbors.
     // A trim or warp hint must leave them for the next frame.
-    if consuming { seen.subtract(required.map(\.id)) }
-    ready = previous.filter { seen.contains($0.key) }
-    pending = wanted.filter { previous[$0.id] == nil }
+    var consumed = Set<Int32>()
+    if consuming {
+      for map in required where previous[map.id] != nil { consumed.insert(map.id) }
+    }
+    for map in ordered where !consumed.contains(map.id) {
+      let length = RegionMapping.length(map.bytes)
+      guard usedSlots < slotLimit, length <= byteLimit - usedBytes else { continue }
+      usedSlots += 1
+      usedBytes += length
+      if let buffer = previous[map.id] {
+        retained[map.id] = buffer
+      } else {
+        scheduled.append(map)
+      }
+    }
+    ready = retained
+    pending = scheduled
     let start = !running && !pending.isEmpty
     if start { running = true }
     lock.unlock()
@@ -356,7 +383,9 @@ final class RegionStream {
   /// When memory is short: what is out of view goes, and is read again if it is needed.
   func trim() {
     reverse = [:]
-    _ = prefetch?.retarget([], required: deferred.compactMap { Self.catalog[$0.id] })
+    _ = prefetch?.retarget(
+      [], required: deferred.compactMap { Self.catalog[$0.id] },
+      slots: 5, bytes: Self.budget)
     _ = prefetch?.takeKept()
   }
 
@@ -399,8 +428,10 @@ final class RegionStream {
     guard !first, id != current else { return false }
     let here = Set(loaded.map(\.map.id))
     let maps = ([id] + Self.links(id).map(\.id)).filter { !here.contains($0) && reverse[$0] == nil }
-    _ = prefetch?.retarget(maps.compactMap { Self.catalog[$0] },
-      required: deferred.compactMap { Self.catalog[$0.id] })
+    _ = prefetch?.retarget(
+      maps.compactMap { Self.catalog[$0] },
+      required: deferred.compactMap { Self.catalog[$0.id] },
+      slots: 5, bytes: Self.budget)
     return true
   }
 
@@ -444,20 +475,48 @@ final class RegionStream {
     reverse = [:]
 
     // The previous edge is kept whole for a U-turn, at most three more
-    // maps. Only reading ahead has a budget, after what that took.
+    // maps. Required visible neighbors reserve capacity before reverse or
+    // speculative buffers, so a crossing cannot drop one of them.
     var seen = visible
     var slots = 5
     var bytes = Self.budget
     let crossed = loaded.contains { $0.map.id == id } || links.contains { $0.id == current }
-    for part in loaded {
-      if visible.contains(part.map.id) {
-        buffers[part.map.id] = part.vertices
-      } else if crossed, seen.insert(part.map.id).inserted {
-        reverse[part.map.id] = part.vertices
-        slots -= 1
-        bytes -= RegionMapping.length(part.map.bytes)
-      }
+    for part in loaded where visible.contains(part.map.id) {
+      buffers[part.map.id] = part.vertices
     }
+    // On a connected crossing the new center is already drawn in full.
+    // Keep using the distant versions of cold neighbors until the worker
+    // has mapped, decompressed and created their Metal buffers.
+    let connected = crossed && (buffers[id] != nil || id == Region.town)
+    let required = connected ? links.compactMap { link -> Region? in
+      guard link.id != Region.town, buffers[link.id] == nil else { return nil }
+      return Self.catalog[link.id]
+    } : []
+    let ready = prefetch.readyKeys()
+    var requiredNext: [Region] = []
+    var scheduledRequired = Set<Int32>()
+    var requiredBytes = 0
+    for map in required where !ready.contains(map.id) && !scheduledRequired.contains(map.id) {
+      let length = RegionMapping.length(map.bytes)
+      guard slots > 0, length <= bytes else { continue }
+      slots -= 1
+      bytes -= length
+      requiredBytes += length
+      scheduledRequired.insert(map.id)
+      requiredNext.append(map)
+    }
+    for part in loaded where !visible.contains(part.map.id) {
+      let length = RegionMapping.length(part.map.bytes)
+      guard crossed, slots > 0, length <= bytes,
+        seen.insert(part.map.id).inserted else { continue }
+      reverse[part.map.id] = part.vertices
+      slots -= 1
+      bytes -= length
+    }
+    // The prefetch budget covers the speculative exits below plus the
+    // visible neighbors that still need buffers on a connected crossing.
+    let prefetchSlots = slots + requiredNext.count
+    let prefetchBytes = bytes + requiredBytes
     func reserve(_ map: Region) -> Bool {
       let length = RegionMapping.length(map.bytes)
       guard slots > 0, length <= bytes, seen.insert(map.id).inserted else { return false }
@@ -472,15 +531,9 @@ final class RegionStream {
         if let map = Self.catalog[exit.id], reserve(map) { next.append(map) }
       }
     }
-    // On a connected crossing the new center is already drawn in full.
-    // Keep using the distant versions of cold neighbors until the worker
-    // has mapped, decompressed and created their Metal buffers.
-    let connected = crossed && (buffers[id] != nil || id == Region.town)
-    let required = connected ? links.compactMap { link -> Region? in
-      guard link.id != Region.town, buffers[link.id] == nil else { return nil }
-      return Self.catalog[link.id]
-    } : []
-    let prepared = prefetch.retarget(next, required: required, consuming: true)
+    let prepared = prefetch.retarget(
+      next, required: requiredNext, consuming: true,
+      slots: prefetchSlots, bytes: prefetchBytes)
     current = id
     townOffset = nil
     loaded = placements.compactMap { link in
@@ -494,7 +547,7 @@ final class RegionStream {
       if let buffer = buffers[key] ?? prepared[key] {
         return Loaded(map: map, vertices: buffer, offset: offset)
       }
-      if connected && key != id {
+      if connected && key != id && scheduledRequired.contains(key) {
         deferred.append(link)
         return nil
       }

@@ -2594,7 +2594,7 @@
     },
     "ios/Packages/Emerald/Sources/Grove.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4e94dfabd9c81606628ca557834c881a3d5bfee570531dffe3d790c310a11a80",
+      "sha256": "5f6850b76c007841c3f95e3cc3979a45e84b490e3f2e4fc95f2dc15785979927",
       "source": "ios/Packages/Emerald/Sources/Grove.swift"
     },
     "ios/Packages/Emerald/Sources/GroveLook.h": {
@@ -2719,7 +2719,7 @@
     },
     "ios/Packages/Emerald/Sources/Horizon.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4ccb0e912429027dd35882b0fc510e10166b103b462d039fb55f1ef3dfe82d64",
+      "sha256": "73527d2b2429f7a4cc06138c88330a96688cee215cf73cb880dd4f421a740d08",
       "source": "ios/Packages/Emerald/Sources/Horizon.swift"
     },
     "ios/Packages/Emerald/Sources/HumanCatalog.swift": {
@@ -4089,7 +4089,7 @@
     },
     "ios/Packages/Emerald/Sources/PackCache.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "9e6f2d18d7e7091efd3c0579d6259d48476be5364770e257328714253e25e816",
+      "sha256": "f7d29f57028a048b77c4f742deba8361114805699a37cef11b211b36be19a1c9",
       "source": "ios/Packages/Emerald/Sources/PackCache.swift"
     },
     "ios/Packages/Emerald/Sources/Packs.c": {
@@ -4359,7 +4359,7 @@
     },
     "ios/Packages/Emerald/Sources/Region.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "51469cf142d312923269569c4c640054aab970beeb2ec0f734a8fc4f7962a095",
+      "sha256": "58ba16f111931f198cf1e9ebfd58842f96d397531342fec2c6f005e8c728c02a",
       "source": "ios/Packages/Emerald/Sources/Region.swift"
     },
     "ios/Packages/Emerald/Sources/RegirockRig.swift": {
@@ -4374,7 +4374,7 @@
     },
     "ios/Packages/Emerald/Sources/Renderer.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0bdc078e454f6ce6ae619a33fa9ca3f6e8782e9c887c4edd27d900b5490398b9",
+      "sha256": "5e92f29ae8baa024635406707177975cfb72b59ec8a09039acd68f1f021c982e",
       "source": "ios/Packages/Emerald/Sources/Renderer.swift"
     },
     "ios/Packages/Emerald/Sources/RescueRig.swift": {
@@ -5484,7 +5484,7 @@
     },
     "ios/Tests/test_emerald.py": {
       "license": "MIT",
-      "sha256": "564cc7afe4c24ab68edd9a1cdae00b8453f47c10e9881db5d459540f9f01ba53",
+      "sha256": "7d2852565d16a2ec50dcf3326c2a46ed2fba6cac083e9cdbce0082e5d1f7bab5",
       "source": "ios/Tests/test_emerald.py"
     },
     "ios/Tests/test_move_cues.py": {
@@ -5499,7 +5499,7 @@
     },
     "ios/Tests/test_region_stream.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c51d85b2f0dc313762172be6b967b202ae0c1e8b1d2704cb8423f67e46c910b2",
+      "sha256": "a859bc3517dc9714458ced1ad1b4e02bed6c5e43316f2f16143485c15ea4794e",
       "source": "ios/Tests/test_region_stream.py"
     },
     "ios/Tests/test_regions.py": {

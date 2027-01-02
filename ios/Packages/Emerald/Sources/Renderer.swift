@@ -569,6 +569,9 @@ final class Renderer {
   private var clock = 0.0
   private var outdoors = false
   private var actorAliases = [UInt32: [Int32]]()
+  // Live-only placeholders borrow a stock actor while their own model loads.
+  // Stage them separately so they never hide that stock actor's own pose.
+  private var placeholderAliases = [UInt32: [Int32]]()
   private var town: TownAssets?
   private var rescue: TownAssets?
   private var rescueActive = false
@@ -587,30 +590,54 @@ final class Renderer {
   private var downward: (slot: Int32, height: Float)?
   private var shines = [Int32: (clock: Float, tall: Float, long: Bool)]()
   private var people = [URL: TownAssets]()
+  private var unavailable = Set<URL>()
   private var doorway: Int32?
   private var arriving = [URL: PreparedModel]()
   private var humanPoses = [ObjectIdentifier: [Int32]]()
 
   // The cartridge retires an actor as it leaves the active object window.
   // Walking back can bring the same outfit back almost immediately. Keep a
-  // small reserve outside the visible dictionary so hidden actors never draw.
+  // budgeted warm reserve across map changes so hidden actors never draw but
+  // returning neighbours need no main-thread texture upload.
   private var spareModels: [(url: URL, pack: TownAssets, bytes: Int)] = []
+  private var loadingPeople = [URL: PreparedModel]()
+  private var completedPeople = [URL: TownAssets]()
 
   // Pending outfits have no authority over the cast. Keep drawing the
   // map's own actor until its exact replacement is ready.
   private var pendingPeople = [URL: PreparedModel]()
   private var edgePeople = [URL: PreparedModel]()
   private var nextEdge: Int32?
+  // Drop pending outfits that are no longer wanted. Comparing only counts
+  // leaves the old URL behind when one pending costume swaps for another.
+  private func prunePendingPeople(_ wanted: Set<URL>) {
+    guard Set(pendingPeople.keys) != wanted else { return }
+    pendingPeople = pendingPeople.filter { wanted.contains($0.key) }
+  }
 
   private func person(_ url: URL, town: TownAssets, streaming: Bool = false) -> TownAssets? {
+    if let pack = completedPeople.removeValue(forKey: url) { return pack }
     if let i = spareModels.firstIndex(where: { $0.url == url }) {
       return spareModels.remove(at: i).pack
     }
     if streaming {
-      let task = pendingPeople[url] ?? edgePeople.removeValue(forKey: url) ?? arriving[url]
-        ?? (approaching?.url == url ? approaching : nil)
-        ?? PreparedModel(url, device: gpu.queue.device, lighting: town)
-      if approaching === task { approaching = nil }
+      if let task = loadingPeople[url] {
+        guard task.finished.wait(timeout: .now()) == .success else { return nil }
+        loadingPeople[url] = nil
+        if let pack = task.model { return pack }
+        unavailable.insert(url)
+        return nil
+      }
+      let held = pendingPeople[url] ?? edgePeople.removeValue(forKey: url) ?? arriving[url]
+      let task: PreparedModel
+      if let held {
+        task = held
+      } else if let hint = approaching, hint.url == url {
+        task = hint
+        approaching = nil
+      } else {
+        task = PreparedModel(url, device: gpu.queue.device, lighting: town)
+      }
       if task.finished.wait(timeout: .now()) != .success {
         pendingPeople[url] = task
         return nil
@@ -618,20 +645,51 @@ final class Renderer {
       pendingPeople[url] = nil
       return task.model
     }
-    if let task = arriving[url], task.finished.wait(timeout: .now()) == .success, let pack = task.model {
-      return pack
+    if let task = arriving[url] {
+      guard task.finished.wait(timeout: .now()) == .success else { return nil }
+      if let pack = task.model { return pack }
+      arriving[url] = nil
     }
-    return try? TownAssets(gpu.queue.device, root: url, lighting: town)
+    if let task = loadingPeople[url] {
+      guard task.finished.wait(timeout: .now()) == .success else { return nil }
+      loadingPeople[url] = nil
+      if let pack = task.model { return pack }
+      unavailable.insert(url)
+      return nil
+    }
+    loadingPeople[url] = PreparedModel(url, device: gpu.queue.device, lighting: town)
+    return nil
+  }
+
+  private func personPending(_ url: URL) -> Bool {
+    loadingPeople[url] != nil || arriving[url] != nil || completedPeople[url] != nil
+      || pendingPeople[url] != nil
+  }
+
+  private func pollPeople() {
+    let finished = loadingPeople.filter { $0.value.finished.wait(timeout: .now()) == .success }
+    for (url, task) in finished {
+      loadingPeople[url] = nil
+      if let pack = task.model {
+        // A demand load can be larger than the shared spare reserve. Keep its
+        // completed result until person() consumes it.
+        if people[url] == nil { completedPeople[url] = pack }
+      } else {
+        unavailable.insert(url)
+      }
+    }
   }
 
   // Choose a complete performance before staging the ball. A missing or
   // unloadable optional costume leaves the embedded throw and grip together.
+  // Loading is asynchronous: while pending this returns nil (and the caller
+  // falls back to rescue for this frame) without marking the pack unavailable.
   private func playerPitch(_ town: TownAssets) -> TownAssets? {
     guard let url = HumanCatalog.playerPitch(gameReadFrame()?.pointee),
       !unavailable.contains(url) else { return nil }
     if let cached = people[url] { return cached }
-    guard let pack = person(url, town: town),
-      let grip = pack.scene.grip, grip.count == 13, grip.allSatisfy({ $0.count == 3 }),
+    guard let pack = person(url, town: town) else { return nil }
+    guard let grip = pack.scene.grip, grip.count == 13, grip.allSatisfy({ $0.count == 3 }),
       !pack.scene.chunks.isEmpty,
       pack.scene.chunks.allSatisfy({ $0.actor == 410 && $0.poses == 13 })
     else {
@@ -651,13 +709,18 @@ final class Renderer {
       $0 + $1.allocatedSize
     }
     guard bytes <= budget else { return }
-    while spareModels.count >= 4 || spareModels.reduce(bytes, { $0 + $1.bytes }) > budget {
+    while spareModels.count >= 8 || spareModels.reduce(bytes, { $0 + $1.bytes }) > budget {
       spareModels.removeFirst()
     }
     spareModels.append((url, pack, bytes))
   }
 
   private func retirePeople() {
+    if !completedPeople.isEmpty {
+      let stale = completedPeople
+      completedPeople.removeAll()
+      for (url, pack) in stale { keep(pack, at: url) }
+    }
     guard people.count != humanPoses.count else { return }
     for (url, pack) in people where humanPoses[ObjectIdentifier(pack)] == nil {
       people[url] = nil
@@ -702,7 +765,9 @@ final class Renderer {
       if regionMap() != doorway {
         for url in HumanCatalog.arrivals() {
           guard people[url] == nil, !unavailable.contains(url),
-            !spareModels.contains(where: { $0.url == url }) else { continue }
+            !spareModels.contains(where: { $0.url == url }),
+            loadingPeople[url] == nil, completedPeople[url] == nil,
+            pendingPeople[url] == nil, arriving[url] == nil else { continue }
           arriving[url] = PreparedModel(url, device: gpu.queue.device, lighting: town)
           if arriving.count == 4 { break }
         }
@@ -719,7 +784,8 @@ final class Renderer {
     guard let link else { return }
     for url in HumanCatalog.arrivals(across: link, from: player) {
       guard people[url] == nil, !unavailable.contains(url), pendingPeople[url] == nil,
-        approaching?.url != url, arriving[url] == nil,
+        approaching?.url != url, arriving[url] == nil, loadingPeople[url] == nil,
+        completedPeople[url] == nil,
         !spareModels.contains(where: { $0.url == url }) else { continue }
       edgePeople[url] = PreparedModel(url, device: gpu.queue.device, lighting: town)
       if edgePeople.count == 4 { break }
@@ -752,19 +818,65 @@ final class Renderer {
     let heading = SIMD2((tile.x - previous.x).signum(), (tile.y - previous.y).signum())
     lastTile = tile
     // Leave room for a returning character before starting any speculation.
-    guard spareModels.count < 3, spareModels.reduce(0, { $0 + $1.bytes }) < 8 * 1024 * 1024,
+    guard spareModels.count < 6, spareModels.reduce(0, { $0 + $1.bytes }) < 12 * 1024 * 1024,
       let url = HumanCatalog.approaching(
         map, at: SIMD2(tile.x, tile.y), heading: heading,
         skip: { url in
           people[url] != nil || pendingPeople[url] != nil || edgePeople[url] != nil
+            || loadingPeople[url] != nil || completedPeople[url] != nil
             || unavailable.contains(url) || spareModels.contains { $0.url == url }
         })
     else { return }
     approaching = PreparedModel(url, device: gpu.queue.device, lighting: town)
   }
 
+  // Live-only objects have no stock cast alias of their own. While their model
+  // loads, bind the pose to an existing town actor so the room keeps a visible
+  // placeholder instead of exposing hidden collisions.
+  private func placeholderActor(
+    id: Int32, graphic: Int32?, map: Region?, town: TownAssets
+  ) -> UInt32? {
+    if id >= 1000 {
+      if let model = map?.actors[String(id - 1000)], model > 0,
+        town.scene.chunks.contains(where: { $0.actor == UInt32(model) })
+      {
+        return nil
+      }
+    } else if id >= 0, town.scene.chunks.contains(where: { $0.actor == UInt32(id) }) {
+      // Negative IDs are live-only poses (berry watering beads and growth
+      // sparkles) that never match a stock actor; casting them traps.
+      return nil
+    }
+    let stock = town.scene.chunks.filter { $0.actor > 0 && $0.skin == nil }
+    if let graphic, graphic > 0, stock.contains(where: { $0.actor == UInt32(graphic) }) {
+      return UInt32(graphic)
+    }
+    return stock.first?.actor ?? town.scene.chunks.first(where: { $0.actor > 0 })?.actor
+  }
+
   private var replaced = Set<Int32>()
-  private var unavailable = Set<URL>()
+  // Choose the live IDs drawn by one stock actor chunk. Placeholder
+  // instances must keep the fallback actor's own live pose visible.
+  private func actorDrawIDs(actor: UInt32, human: [Int32]?, fighter: [Int32]?) -> [Int32] {
+    if let human { return human }
+    if let fighter { return fighter }
+    let own = Int32(actor)
+    let placeholders = placeholderAliases[actor] ?? []
+    var actors: [Int32]
+    if let aliases = actorAliases[actor] {
+      actors = aliases
+    } else if replaced.contains(own) && placeholders.isEmpty {
+      return []
+    } else {
+      actors = [own]
+    }
+    if !placeholders.isEmpty {
+      if !actors.contains(own) { actors.append(own) }
+      actors.append(contentsOf: placeholders)
+    }
+    var seen = Set<Int32>()
+    return actors.filter { !replaced.contains($0) && seen.insert($0).inserted }
+  }
   private var fighterPoses = [ObjectIdentifier: [Int32]]()
   var supportsRescue: Bool { rescue != nil }
   private let gpu: RenderDevice
@@ -1014,6 +1126,8 @@ final class Renderer {
       self?.nextEdge = nil
       self?.edgePeople.removeAll()
       self?.pendingPeople.removeAll()
+      self?.loadingPeople.removeAll()
+      self?.completedPeople.removeAll()
       self?.doorway = nil
       self?.arriving.removeAll()
       self?.expectedCourt = nil
@@ -1045,6 +1159,8 @@ final class Renderer {
     nextEdge = nil
     edgePeople.removeAll()
     pendingPeople.removeAll()
+    loadingPeople.removeAll()
+    completedPeople.removeAll()
     spareModels.removeAll()
     humanPoses.removeAll()
     unavailable.removeAll()
@@ -1425,17 +1541,11 @@ final class Renderer {
         let ids: [Int32]
         if landed, pack === rescue, chunk.actor == 401 {
           ids = [FlightArrival.shell]
-        } else if let actors = humanPoses[ObjectIdentifier(pack)] {
-          ids = actors
-        } else if let species = fighterPoses[ObjectIdentifier(pack)] {
-          ids = species
         } else {
-          if let actors = actorAliases[chunk.actor] {
-            ids = actors.filter { !replaced.contains($0) }
-          } else {
-            if replaced.contains(Int32(chunk.actor)) { continue }
-            ids = [Int32(chunk.actor)]
-          }
+          ids = actorDrawIDs(
+            actor: chunk.actor,
+            human: humanPoses[ObjectIdentifier(pack)],
+            fighter: fighterPoses[ObjectIdentifier(pack)])
         }
         for id in ids {
           var draw = MeadowDraw(
@@ -1774,8 +1884,10 @@ final class Renderer {
         town.lighten()
         rescue?.lighten()
       }
+      pollPeople()
       let destination = regionDestination()
       expectWarp(destination, town)
+      if let grove = Grove.residentTown(gpu.queue.device) { town.prepareWood(grove) }
       let profile = game.profile as? EmeraldProfile
       let event = profile?.encounter
       let doubles = game.pairCamera
@@ -1829,8 +1941,11 @@ final class Renderer {
       if let event, event.duel.active {
         let path = WallyThrow.directory
         if (event.duel.capture?.wally == true || event.wallyIntro?.usesPitch == true) && people[path] == nil && !unavailable.contains(path) {
-          people[path] = person(path, town: town)
-          if people[path] == nil { unavailable.insert(path) }
+          if let pack = person(path, town: town) {
+            people[path] = pack
+          } else if !personPending(path) {
+            unavailable.insert(path)
+          }
         }
         let chunk = people[path]?.scene.chunks.first
         event.duel.stage(&poses, ally: event.allySlot, foe: event.foeSlot,
@@ -1867,6 +1982,7 @@ final class Renderer {
           || (profile?.mapID == Region.town && RegionStream.catalog[Region.route] != nil))
       palettes.removeAll(keepingCapacity: true)
       actorAliases.removeAll(keepingCapacity: true)
+      placeholderAliases.removeAll(keepingCapacity: true)
       humanPoses.removeAll(keepingCapacity: true)
       replaced.removeAll(keepingCapacity: true)
       expressions.removeAll(keepingCapacity: true)
@@ -1891,8 +2007,11 @@ final class Renderer {
         {
           let url = actor.appearance.directory
           if people[url] == nil && !unavailable.contains(url) {
-            people[url] = person(url, town: town)
-            if people[url] == nil { unavailable.insert(url) }
+            if let pack = person(url, town: town) {
+              people[url] = pack
+            } else if !personPending(url) {
+              unavailable.insert(url)
+            }
           }
           if let pack = people[url],
             let joints = pack.scene.rigs?[String(actor.appearance.pack.actor)],
@@ -1916,7 +2035,6 @@ final class Renderer {
             people[url] = person(url, town: town, streaming: stream)
             if stream && pendingPeople[url] != nil {
               wantedPeople.insert(url)
-              continue
             }
           }
           if let pack = people[url] {
@@ -1929,14 +2047,16 @@ final class Renderer {
             if id == 255, poses[FlightArrival.shell] != nil { pack.flightGrip?.attach(to: &poses) }
             humanPoses[ObjectIdentifier(pack), default: []].append(id)
             replaced.insert(id)
-          } else {
+          } else if !personPending(url) {
             unavailable.insert(url)
+          } else if let fallback = placeholderActor(
+            id: id, graphic: poses[id]?.graphic, map: map, town: town)
+          {
+            placeholderAliases[fallback, default: []].append(id)
           }
         }
       }
-      if pendingPeople.count != wantedPeople.count {
-        pendingPeople = pendingPeople.filter { wantedPeople.contains($0.key) }
-      }
+      prunePendingPeople(wantedPeople)
       retirePeople()
       if !arriving.isEmpty && profile?.mapID == destination { arriving.removeAll() }
       if connectedField, let map, let profile, profile.mapID == map.id {
@@ -1985,7 +2105,7 @@ final class Renderer {
           let actor = doubles == nil ? event.performer(slot) : game.pair.effects.actor(slot)
           let appearance = doubles == nil ? event.duel.costumes[slot] : game.pairLooks[slot]
           if Duel.builtIn.contains(species) && appearance == nil {
-            actorAliases[UInt32(species), default: []].append(slot)
+            if species >= 0 { actorAliases[UInt32(species), default: []].append(slot) }
             continue
           }
           let path = appearance?.directory ?? Duel.directory.appendingPathComponent(String(species))
@@ -2139,7 +2259,7 @@ final class Renderer {
       }
       if repeatShot == nil, repeatedPair == nil, active, let event, let rigs = rescue?.scene.rigs {
         for (key, joints) in rigs {
-          guard let id = Int32(key) else { continue }
+          guard let id = Int32(key), id >= 0 else { continue }
           let slots = actorAliases[UInt32(id)] ?? (doubles == nil ? [id] : [])
           for slot in slots where poses[slot] != nil && !replaced.contains(slot) {
             let event = doubles == nil ? event.performer(slot) : game.pair.effects.actor(slot)
@@ -2747,9 +2867,12 @@ extension Renderer {
     for part in regions.loaded { key += [Float(part.map.key), part.offset.x, part.offset.y] }
     for part in horizon.parts { key += [Float(part.map.key), part.offset.x, part.offset.y] }
     let town = regions.townOffset ?? V2(repeating: -9999)
-    // Plants that have been read replace what their map would cast.
-    key += (regions.loaded.map(\.map.key) + horizon.parts.map(\.map.key)).map { Grove.named(Grove.name($0), gpu.queue.device) == nil ? 0 : 1 }
-    return key + [town.x, town.y, Grove.named("town", gpu.queue.device) == nil ? 0 : 1]
+    // Plants that have been read replace what their map would cast. Querying
+    // readiness must never build a grove or upload textures on this thread.
+    key += (regions.loaded.map(\.map.key) + horizon.parts.map(\.map.key)).map {
+      Grove.loaded(Grove.name($0), gpu.queue.device) ? 1 : 0
+    }
+    return key + [town.x, town.y, Grove.loaded("town", gpu.queue.device) ? 1 : 0]
   }
   /// Spend the whole shadow map on the ground the lens can see. The span moves
   /// in steps and the origin in coarse steps of whole texels, so shadows hold
@@ -2854,34 +2977,62 @@ private final class TownAssets {
     return piece
   }
   private var wood = [Int: WoodIndices?]()
+  private var woodComputed = Set<Int>()
+  private var woodPending = Set<Int>()
   private var preparingWood = false
-  /// Use an announced arrival to scan the large town mesh off the render
-  /// thread. If we get there first, drawScene fills the same cache as usual.
+  private var woodReady = false
+  /// Scan the large town mesh off the render thread as soon as the town grove
+  /// is warm. A miss draws the unfiltered chunk for a frame instead of
+  /// stalling the main thread on an index scan.
   func prepareWood(_ grove: Grove) {
-    guard !preparingWood, wood.isEmpty else { return }
+    guard !preparingWood, !woodReady else { return }
     preparingWood = true
     let chunks = scene.chunks, gone = grove.gone, ground = grove.ground, stones = grove.stones
     nonisolated(unsafe) let mesh = vertices
     DispatchQueue.global(qos: .utility).async { [weak self] in
       var results = [Int: WoodIndices?]()
+      var keys = Set<Int>()
       for (i, chunk) in chunks.enumerated() where chunk.actor == 0 && (chunk.material == 3 || chunk.material == 5) {
         guard !gone.contains(i), !ground.contains(i) else { continue }
         let indices = Self.filtered(chunk, hedges: chunk.material == 5 && !stones.contains(i), vertices: mesh)
         results.updateValue(indices, forKey: i)
+        keys.insert(i)
       }
-      let ready = results
+      let ready = results, readyKeys = keys
       DispatchQueue.main.async { [weak self] in
         guard let self else { return }
         preparingWood = false
-        if vertices === mesh, wood.isEmpty { wood = ready }
+        if vertices === mesh {
+          wood = ready
+          woodComputed.formUnion(readyKeys)
+          woodPending.subtract(readyKeys)
+          woodReady = true
+        }
       }
     }
   }
   func woodIndices(_ number: Int, hedges: Bool) -> WoodIndices? {
-    if let cached = wood[number] { return cached }
-    let result = Self.filtered(scene.chunks[number], hedges: hedges, vertices: vertices)
-    wood.updateValue(result, forKey: number)
-    return result
+    if woodComputed.contains(number) {
+      guard let stored = wood[number] else { return nil }
+      return stored
+    }
+    requestWood(number, hedges: hedges)
+    return nil
+  }
+  private func requestWood(_ number: Int, hedges: Bool) {
+    guard woodPending.insert(number).inserted else { return }
+    let chunk = scene.chunks[number]
+    nonisolated(unsafe) let mesh = vertices
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      let result = Self.filtered(chunk, hedges: hedges, vertices: mesh)
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        woodPending.remove(number)
+        guard vertices === mesh else { return }
+        wood.updateValue(result, forKey: number)
+        woodComputed.insert(number)
+      }
+    }
   }
   private static func filtered(_ chunk: Chunk, hedges: Bool, vertices: MTLBuffer) -> WoodIndices? {
     guard vertices.storageMode == .shared, (1...2_000_000).contains(chunk.count), chunk.count % 3 == 0,

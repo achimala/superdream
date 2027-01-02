@@ -78,7 +78,7 @@ extension Packs: Region.Unpacking {
   static func lighten(_ file: URL, _ buffer: MTLBuffer, _ bytes: Int, then: @escaping (MTLBuffer) -> Void) {
     guard compact(file) else { return }
     nonisolated(unsafe) let (buffer, then) = (buffer, then)
-    DispatchQueue.global(qos: .utility).async {
+    DispatchQueue.global(qos: .background).async {
       guard keep(file, buffer.contents(), bytes), let light = mapped(file, bytes, buffer.device) else { return }
       nonisolated(unsafe) let ready = light
       DispatchQueue.main.async { then(ready) }
