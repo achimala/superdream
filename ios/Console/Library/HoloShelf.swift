@@ -77,7 +77,8 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
   private var lift: Float = 0
   private var slide: Float = 0
   private var pending: Int?
-  private var insertAndPlay = false
+  private enum AfterInsertion { case play, resumeCurrent }
+  private var afterInsertion: AfterInsertion?
   private var turnAfterInsert = false
   private var dragging = false
   private var dragOrigin: Float = 0
@@ -558,9 +559,12 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
       updateActions()
     }
     yaw = towards(yaw, rear ? 1 : 0, dt / 0.5)
-    if yaw == 0 && insertAndPlay && !rear {
-      insertAndPlay = false
-      play()
+    if yaw == 0, !rear, let next = afterInsertion {
+      afterInsertion = nil
+      switch next {
+      case .play: play()
+      case .resumeCurrent: resumeCurrent()
+      }
     }
     if dragging { return }
     if let step = pending {
@@ -769,7 +773,7 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
       games[selected] = game
       renew()
       if rear {
-        insertAndPlay = true
+        afterInsertion = .play
         insert()
       } else {
         play()
@@ -810,11 +814,19 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
       renew()
     }
     if rear {
-      insertAndPlay = true
+      afterInsertion = .resumeCurrent
       insert()
     } else {
-      play()
+      resumeCurrent()
     }
+  }
+
+  private func resumeCurrent() {
+    guard var game = item, game.slot == current else { return }
+    #if CONSOLE_MODULE
+      game.player = console?.activePlayer
+    #endif
+    launchPlayer(game)
   }
   private func options(_ i: Int) {
     #if CONSOLE_MODULE

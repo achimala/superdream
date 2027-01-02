@@ -536,6 +536,7 @@ private final class Folder {
 struct SavePlayer: Identifiable, Equatable, Sendable {
   let id: UUID?
   let name: String
+  fileprivate var selection: String { id?.uuidString ?? "original" }
 }
 
 struct PlayerFiles {
@@ -588,6 +589,22 @@ struct PlayerFiles {
 
   func all() throws -> [SavePlayer] { try read(folder()) }
 
+  private var selectionKey: String { "lastPlayer." + digest }
+
+  // Older installations have no selection. Only auto-open an unambiguous save.
+  func lastPlayed(in defaults: UserDefaults = .standard) throws -> SavePlayer? {
+    let players = try all()
+    guard let selection = defaults.object(forKey: selectionKey) else {
+      return players.count == 1 ? players.first : nil
+    }
+    guard let key = selection as? String else { return nil }
+    return players.first { $0.selection == key }
+  }
+
+  func remember(_ player: SavePlayer, in defaults: UserDefaults = .standard) {
+    defaults.set(player.selection, forKey: selectionKey)
+  }
+
   // Only publish a new directory once its name is durable. No save images are
   // copied, swapped, renamed or erased when creating or selecting a player.
   func save(name: String, renaming prior: SavePlayer? = nil) throws -> SavePlayer {
@@ -639,9 +656,9 @@ struct PlayerFiles {
       }
     }
 
-    @MainActor extension UIViewController {
+    extension SaveShelf where Self: UIViewController {
       func pickPlayer(for game: Cartridge, backups: Bool = false, active: SavePlayer? = nil,
-                      cancel: @escaping () -> Void = {}, choose: @escaping (Cartridge) -> Void) {
+                      choose: @escaping (Cartridge) -> Void) {
         #if DEBUG && targetEnvironment(simulator)
           if CommandLine.arguments.contains("-UITest") && !CommandLine.arguments.contains("-Players") {
             var original = game
@@ -655,7 +672,7 @@ struct PlayerFiles {
         let page = PlayerPicker(game: game, backups: backups, active: active) { [weak self] player in
           guard let sheet = self?.presentedViewController else { return }
           sheet.dismiss(animated: true) {
-            guard let player else { cancel(); return }
+            guard let player else { return }
             var selected = game
             selected.player = player
             choose(selected)

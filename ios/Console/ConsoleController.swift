@@ -103,12 +103,11 @@ import PlatformKit
     do {
       let games = try Library.entries()
       let preferred = UserDefaults.standard.string(forKey: "current")
-      if let game = games.first(where: { $0.slot == preferred }) ?? games.first {
-        pickPlayer(for: game, cancel: { [weak self] in self?.showLibrary() }) {
-          [weak self] selected in
-          do { try self?.start(selected) } catch { self?.report(error) }
-        }
-      } else { showLibrary() }
+      guard var game = games.first(where: { $0.slot == preferred }) ?? games.first,
+        let player = try game.players.lastPlayed()
+      else { showLibrary(); return }
+      game.player = player
+      try start(game)
     } catch { report(error) }
   }
 
@@ -230,6 +229,9 @@ import PlatformKit
     child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(child.view)
     child.didMove(toParent: self)
+    if let player = item.player, !item.study, !item.rescuePreview {
+      item.players.remember(player)
+    }
     UserDefaults.standard.set(item.slot, forKey: "current")
   }
 
