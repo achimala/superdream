@@ -887,3 +887,14 @@ bool fieldDialogueVisible(void) {
     char text[512];
     return fieldDialogueRead(&state, text, sizeof(text));
 }
+
+
+#include "InstantDialogue.h"
+
+unsigned emeraldPrinterCursor(void) {
+  return emeraldPrinterCursorFrom(gameReadFrame());
+}
+
+bool emeraldPrinterIsPrinting(void) {
+  return emeraldPrinterIsPrintingFrom(gameReadFrame());
+}

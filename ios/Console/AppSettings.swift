@@ -35,11 +35,19 @@ final class AppSettingsButton: UIButton {
 
 private struct AppSettings: View {
   @ObservedObject var updates: AppUpdates
+  @AppStorage("instantDialogueText") private var instantDialogueText = false
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       Form {
+        Section {
+          Toggle("Instant dialogue text", isOn: $instantDialogueText)
+        } header: {
+          Text("Gameplay")
+        } footer: {
+          Text("Finish Emerald dialogue and battle text in one frame instead of character-by-character typing. Pauses and sound cues stay intact.")
+        }
         if let release = updates.release {
           Section {
             Label(

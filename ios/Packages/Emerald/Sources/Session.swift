@@ -367,6 +367,17 @@ final class Session {
         }
       #endif
       advance(profile)
+      if !usesClassicVideo && UserDefaults.standard.bool(forKey: "instantDialogueText")
+        && emeraldPrinterIsPrinting()
+      {
+        let steps = InstantDialogue.catchUp(
+          isPrinting: { emeraldPrinterIsPrinting() },
+          cursor: { emeraldPrinterCursor() },
+          stepQuiet: { gameStepQuiet($0) })
+        if steps > 0 {
+          profile.sample()
+        }
+      }
       sampleOverlays(profile)
     } else {
       let x = pad.stick.x
@@ -376,5 +387,35 @@ final class Session {
       if abs(y) > 0.38 { keys |= y > 0 ? 128 : 64 }
       gameStep(keys)
     }
+  }
+}
+
+enum InstantDialogue {
+  /// Advance quiet catch-up frames only while the printer is actively emitting
+  /// characters. Stop immediately before any sound/pause control command or
+  /// page/choice prompt so normal audio playback handles sound cues intact.
+  static func catchUp(
+    isPrinting: () -> Bool,
+    cursor: () -> UInt32,
+    stepQuiet: (Int32) -> Void,
+    limit: Int = 96,
+    stallLimit: Int = 12
+  ) -> Int {
+    var steps = 0
+    var prevCursor = cursor()
+    var stalled = 0
+    while steps < limit && isPrinting() {
+      stepQuiet(steps == 0 ? 0 : 1)
+      steps += 1
+      let cur = cursor()
+      if cur == prevCursor {
+        stalled += 1
+        if stalled >= stallLimit { break }
+      } else {
+        prevCursor = cur
+        stalled = 0
+      }
+    }
+    return steps
   }
 }

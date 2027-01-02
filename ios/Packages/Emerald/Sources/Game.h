@@ -188,4 +188,6 @@ void rescueCaption(char *out);
 #include "Tutorial.h"
 #include "Packs.h"
 #include "TransformReader.h"
+unsigned emeraldPrinterCursor(void);
+bool emeraldPrinterIsPrinting(void);
 #endif

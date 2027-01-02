@@ -130,4 +130,22 @@ void gameStep(int buttons) {
   core->runFrame(core);
   collectAudio();
 }
+void gameStepQuiet(int buttons) {
+  if (!core) return;
+  core->setKeys(core, buttons & (width == 240 ? 1023 : 255));
+  core->runFrame(core);
+  blip_t *l = core->getAudioChannel(core, 0),
+         *r = core->getAudioChannel(core, 1);
+  int16_t temp[4096];
+  while (blip_samples_avail(l) > 0) {
+    int count = blip_samples_avail(l);
+    if (count > 4096) count = 4096;
+    blip_read_samples(l, temp, count, 0);
+  }
+  while (blip_samples_avail(r) > 0) {
+    int count = blip_samples_avail(r);
+    if (count > 4096) count = 4096;
+    blip_read_samples(r, temp, count, 0);
+  }
+}
 const uint32_t *gameVideo(void){return video;}

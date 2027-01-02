@@ -23,6 +23,7 @@ size_t macCheckpointSize(void);
 #endif
 #endif
 void gameStep(int buttons);
+void gameStepQuiet(int buttons);
 const uint32_t *gameVideo(void);
 // Host clock override for deterministic replays. Does not change save data.
 void gameSetClock(bool fixed, int64_t milliseconds);
