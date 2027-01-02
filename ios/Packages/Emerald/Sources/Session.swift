@@ -43,6 +43,15 @@ struct Pad {
 enum Presentation {
   case original
   case town(V2, [Int32: Pose])
+
+  // Actor IDs are local to each map. Only the player keeps the same
+  // identity across an edge. The renderer still checks distance and graphic.
+  func crossing(from map: Int32?, origin: (map: Int32, shift: V2)?) -> Presentation? {
+    guard let origin, origin.map == map, case .town(let point, let poses) = self,
+      var player = poses[255] else { return nil }
+    player.position -= origin.shift
+    return .town(point - origin.shift, [255: player])
+  }
 }
 protocol GameProfile: AnyObject {
   var presentation: Presentation { get }

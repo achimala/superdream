@@ -35,6 +35,26 @@ struct StrikeCue {
   }
 }
 
+// One event per used-move printer, even when the same move is selected
+// again. A restored checkpoint can start inside the animation itself.
+struct MoveAnnouncement {
+  private var previous: Int32 = 0
+  private var printing = false
+
+  mutating func sample(_ cue: StrikeCue) -> BattleBeat.Move? {
+    let key = cue.side > 0 ? cue.move : -cue.move
+    defer { printing = cue.saying }
+    guard cue.side != 0, let move = BattleBeat.Move.cartridge(cue.move) else {
+      previous = 0
+      return nil
+    }
+    guard (cue.saying && (!printing || previous != key)) ||
+      (cue.swinging && previous != key && !cue.razorGathering) else { return nil }
+    previous = key
+    return move
+  }
+}
+
 // The cartridge plays its own animation of a move at a fixed length, then
 // blinks the target. Knowing that length, a performance can be spread so that
 // its blow falls on the blink, whatever the text speed, instead of getting

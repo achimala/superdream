@@ -69,8 +69,20 @@ static unsigned width,height;
 int gameWidth(void){return width;}
 int gameHeight(void){return height;}
 double gameRate(void){return (double)core->frequency(core)/core->frameCycles(core);}
+// Only snapshot the mounted cartridge, once per distinct frame.
+static char *activeSave;
+static uint32_t lastAutosaveFrame;
+size_t gameAutosaveSize(const char *save) {
+    if (!core || !activeSave || strcmp(activeSave, save)) return 0;
+    uint32_t frame = core->frameCounter(core);
+    if (frame == lastAutosaveFrame) return 0;
+    lastAutosaveFrame = frame;
+    return core->stateSize(core);
+}
 void gameClose(void){
     if(!core)return;
+    free(activeSave);
+    activeSave = NULL;
     releaseImage();
     mCoreConfigDeinit(&core->config);
     core->deinit(core);
@@ -105,6 +117,8 @@ int gameBoot(const char *rom,const char *save){
     // GB selects its model during reset, which can turn off the SGB border.
     core->desiredVideoDimensions(core,&width,&height);
     core->setVideoBuffer(core,video,width);
+    activeSave = strdup(save);
+    lastAutosaveFrame = core->frameCounter(core);
     return (int)core->stateSize(core);
 }
 bool gameRestore(const void *data,size_t length){

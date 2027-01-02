@@ -20,8 +20,15 @@ class EmeraldTests(unittest.TestCase):
         self.probe("clang", "-ISources", "-I../../Platform/Core",
                    "Tests/ItemStorage.c", "Sources/Storage.c")
 
+    def test_room_fixtures(self):
+        self.probe("swiftc", "Sources/RoomFixtures.swift", "Tests/RoomFixturesProbe.swift")
+
     def test_battle_menus(self):
         for menu in ("TEST_BAG", "TEST_PARTY"):
             with self.subTest(menu=menu):
                 self.probe("clang", "-O2", "-Wl,-dead_strip", "-D" + menu,
                            "-ISources", "-I../../Platform/Core", "Tests/BattleMenus.c")
+
+    def test_caught(self):
+        self.probe("clang", "-ISources", "-I../../Platform/Core",
+                   "Tests/Caught.c", "Sources/IndexBook.c")

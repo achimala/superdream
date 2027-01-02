@@ -32,6 +32,7 @@ final class Horizon {
 
   private(set) var parts: [Part] = []
   private var current: Int32?
+  private var fullCount = 0
   private var standing: [Region.Link] = []
   private var leaving: [Part] = []
   private var arriving = Set<Int32>()
@@ -125,7 +126,11 @@ final class Horizon {
   }
 
   func select(_ id: Int32, _ regions: RegionStream, before: [RegionStream.Loaded], device: MTLDevice, time: Double, quiet: Bool) {
-    if id != current {
+    // A cold neighbor can become ready after the player crosses.
+    // Rebuild its placement once and fade from its distant mesh.
+    if id != current || fullCount != regions.loaded.count {
+      let promotion = id == current
+      fullCount = regions.loaded.count
       let near = regions.loaded.map { Region.Link(id: $0.map.id, x: $0.offset.x, z: $0.offset.y) }
         + (regions.townOffset.map { [Region.Link(id: Region.town, x: $0.x, z: $0.y)] } ?? [])
       // Not the ground below the last map, which carries that map's number.
@@ -134,8 +139,12 @@ final class Horizon {
       let all = Self.layout(id, near: near, maps)
       standing = Array(all.dropFirst(near.count))
       let known = current != nil && all.contains { $0.id == current }
-      leaving = []
-      arriving = []
+      // Preserve an in-progress fade if more buffers land a few frames later.
+      let continuing = promotion && !leaving.isEmpty && time - since < Self.seconds
+      if !continuing {
+        leaving = []
+        arriving = []
+      }
       if known {
         // The full map takes over from the light one, and the other way round.
         for link in near {
@@ -151,7 +160,7 @@ final class Horizon {
           }
         }
       }
-      since = known ? time : -10
+      if !continuing { since = known ? time : -10 }
       current = id
       // What the next step over an edge will show.
       let ahead = Self.beyond(id, near: near, maps)
@@ -164,7 +173,7 @@ final class Horizon {
       landing = nil
       shelf.fetch(
         visible,
-        ahead: near.map { maps.ground[$0.id] } + ahead.map { maps.far[$0] }, device)
+        ahead: near.map { maps.ground[$0.id] } + ahead.map { maps.far[$0] }, device, wait: !known)
       #if EMERALD_PACKAGE
         loading = maps
         if near.count > 1 {
@@ -202,14 +211,15 @@ private final class LightPacks: @unchecked Sendable {
   var isEmpty: Bool { lock.withLock { packs.isEmpty } }
   subscript(_ id: Int32) -> MTLBuffer? { lock.withLock { packs[id] } }
 
-  func fetch(_ now: [Region?], ahead: [Region?], _ device: MTLDevice) {
+  func fetch(_ now: [Region?], ahead: [Region?], _ device: MTLDevice, wait: Bool = true) {
     let maps = (now + ahead).compactMap { $0 }
     let first = lock.withLock {
+      let empty = packs.isEmpty
       wanted = Set(maps.map(\.key))
       packs = packs.filter { wanted.contains($0.key) }
-      return packs.isEmpty
+      return empty
     }
-    let work = { [self] in
+    let work: @Sendable ([Region]) -> Void = { [self] maps in
       for map in maps {
         guard lock.withLock({ wanted.contains(map.key) && packs[map.key] == nil }),
           let buffer = Packs.buffer(map.file, map.bytes, device)
@@ -218,6 +228,10 @@ private final class LightPacks: @unchecked Sendable {
       }
     }
     // Nothing is on screen yet when a place first opens.
-    if first { queue.sync(execute: work) } else { queue.async(execute: work) }
+    if first && wait {
+      queue.sync { work(now.compactMap { $0 }) }
+    }
+    // Never block a crossing on the next horizon's speculative uploads.
+    queue.async { work(maps) }
   }
 }

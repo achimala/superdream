@@ -409,7 +409,7 @@ def branding(independent=False, name=None, icon=None, bundle_id=None):
     return Branding(name, renderer, icon, bundle_id)
 
 
-def spec(classic=False, packages=None, brand=None):
+def spec(classic=False, packages=None, brand=None, *, ipad=False):
     brand = brand or branding()
     targets, schemes = {}, {}
     games = select(classic, packages)
@@ -493,7 +493,7 @@ def spec(classic=False, packages=None, brand=None):
             INFOPLIST_FILE="$(DERIVED_FILE_DIR)/Display.plist",
             INFOPLIST_KEY_CFBundleDisplayName=brand.display_name(name),
             PRODUCT_BUNDLE_IDENTIFIER=brand.identifier(name, APP if games else CLASSIC),
-            TARGETED_DEVICE_FAMILY="1",
+            TARGETED_DEVICE_FAMILY="2" if ipad else "1",
             GENERATE_INFOPLIST_FILE=False,
             ENABLE_DEBUG_DYLIB=False,
         )
@@ -577,7 +577,7 @@ def update_channel(brand, source_install):
     return "development"
 
 
-def identity(brand=None, source_install=False):
+def identity(brand=None, source_install=False, *, ipad=False):
     brand = brand or branding()
     generated = IOS/'Generated'
     generated.mkdir(exist_ok=True)
@@ -594,7 +594,8 @@ def identity(brand=None, source_install=False):
         "CFBundleShortVersionString": "$(MARKETING_VERSION)",
         "LSRequiresIPhoneOS": True,
         "UIApplicationSceneManifest": {
-            "UIApplicationSupportsMultipleScenes": True,
+            # Keep one window in charge of the cartridge and its save on iPad.
+            "UIApplicationSupportsMultipleScenes": not ipad,
             "UISceneConfigurations": {},
         },
         "UILaunchScreen": {},
@@ -621,6 +622,8 @@ def identity(brand=None, source_install=False):
             }
         ],
     }
+    if ipad:
+        display["UISupportedInterfaceOrientations"].append("UIInterfaceOrientationPortraitUpsideDown")
     with tempfile.TemporaryDirectory(dir=generated) as temp:
         command = [
             "xcrun",
@@ -645,6 +648,7 @@ def main():
     choice = ap.add_mutually_exclusive_group()
     choice.add_argument('--classic',action='store_true')
     choice.add_argument('--packages',nargs='+')
+    ap.add_argument('--ipad', action='store_true', help='generate an iPad-only project instead of iPhone')
     ap.add_argument('--catalog',type=Path,help='pinned base downloads for the selected build')
     ap.add_argument('--export',type=Path)
     ap.add_argument('--product',type=Path)
@@ -670,6 +674,8 @@ def main():
         help="independent primary bundle ID (default org.example.console)",
     )
     args = ap.parse_args()
+    if args.ipad and (args.export or args.product or args.stamp):
+        ap.error('--ipad applies only to Xcode project generation')
     if args.stamp:
         stamp(args.stamp)
         return
@@ -690,7 +696,7 @@ def main():
     hardware(IOS / "Console/Hardware")
     try:
         brand = branding(args.independent, args.name, args.icon, args.bundle_id)
-        identity(brand, args.source_install)
+        identity(brand, args.source_install, ipad=args.ipad)
     except (ValueError, subprocess.CalledProcessError) as error:
         ap.error(str(error))
     if games:
@@ -700,7 +706,7 @@ def main():
             path.write_text(registry(games, args.catalog))
     with tempfile.TemporaryDirectory() as temp:
         config = Path(temp) / (APP + ".json")
-        config.write_text(json.dumps(spec(args.classic, args.packages, brand)))
+        config.write_text(json.dumps(spec(args.classic, args.packages, brand, ipad=args.ipad)))
         subprocess.run(['xcodegen','generate','-n','-s',config,'-p',IOS,'-r',IOS],check=True)
 
 

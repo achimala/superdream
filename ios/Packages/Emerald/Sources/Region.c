@@ -37,6 +37,18 @@ static unsigned mapHeader(const GameReadPort *c, unsigned id) {
     return header >= 0x08000000 && header < 0x09000000 ? header : 0;
 }
 
+// Read-only hint for connected scenery. The active event table still owns
+// every actor. Reject layout-only presentation IDs and non-cartridge data.
+uint32_t regionEventTable(int id) {
+    const GameReadPort *c = gameReadFrame();
+    if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || id < 0 || id > 0xffff)
+        return 0;
+    unsigned header = mapHeader(c, id);
+    if (!header || (header & 3) || header > 0x09000000 - 8) return 0;
+    unsigned table = c->word(header + 4);
+    return !(table & 3) && table >= 0x08000000 && table <= 0x09000000 - 8 ? table : 0;
+}
+
 // The route is visible from Littleroot before the live grid changes maps.
 bool route101Grass(uint8_t *out) {
     const GameReadPort *c = gameReadFrame();

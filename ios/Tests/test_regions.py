@@ -151,7 +151,7 @@ data.replaceSubrange(region.layouts..<region.layouts+441*4,
 precondition((try? resolve()) == nil)
 write(0x144, 0x3185c8)
 precondition((try? resolve()) == nil)
-precondition(Move.scripted(0) == nil && Move.scripted(355) == nil && Move.scripted(-1) == nil)
+precondition(Move.cartridge(0) == nil && Move.cartridge(355) == nil && Move.cartridge(-1) == nil)
 var seen = Set<Move>()
 for i in 1...354 {
     let start = 0x31977c + 13*i
@@ -162,7 +162,7 @@ for i in 1...354 {
         default: return " "
         }
     }.joined()
-    guard let move = Move.scripted(Int32(i)), Move.printed(label[...]) == move,
+    guard let move = Move.cartridge(Int32(i)), Move.printed(label[...]) == move,
           seen.insert(move).inserted else { fatalError("Move ID mismatch at \(i)") }
 }
 precondition(seen.count == Move.allCases.count)

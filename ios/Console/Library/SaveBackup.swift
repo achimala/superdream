@@ -2,7 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 
-// Only use with the cartridge closed. Session owns both live paths while mGBA is open.
+// Only capture autosaves during play. Close the cartridge before accessing either live path.
 // Unlike a save state, the portable file is exactly the battery image. Its filename
 // carries the binding since raw SRAM/flash has no universal game ID or checksum.
 struct SaveBackup: Sendable {
@@ -77,7 +77,15 @@ struct SaveBackup: Sendable {
     let installing: Revision?
   }
 
+  struct Autosave: Codable, Sendable {
+    let digest: String
+    let date: Date
+    let state: Data
+    let preview: Data?
+  }
+
   struct Inventory: Sendable {
+    let autosaves: [Autosave]
     let current: Revision
     let exportOnly: Bool
     let records: [Record]
@@ -98,6 +106,7 @@ struct SaveBackup: Sendable {
   // Preserve RTC trailers and unusual mapper save sizes. Never pad or truncate.
   private static let maxBattery = 2 * 1024 * 1024
   private static let maxResume = 16 * 1024 * 1024
+  private static let maxPreview = 256 * 1024  // Up to 256 × 224 pixels, plus PNG overhead.
 
   init(root: URL, rom: URL, digest: String, slot: String) throws {
     guard slot == digest else { throw Failure.preview }
@@ -167,10 +176,47 @@ struct SaveBackup: Sendable {
     return Transfer(filename: url.lastPathComponent, data: data, digest: digest)
   }
 
+  // Gameplay only publishes snapshots. It never opens the live save or recovery journal.
+  func storeAutosave(_ state: Data, preview: Data?) throws {
+    guard !state.isEmpty, state.count <= Self.maxResume else { throw Failure.damaged }
+    let history = try Folder(root).child("SaveBackups", create: true).child(digest, create: true)
+    try history.lock()
+    let snapshot = Autosave(digest: digest, date: Date(), state: state, preview: preview)
+    let bytes = try PropertyListEncoder().encode(snapshot)
+    try history.remove(".autosave")
+    try history.write(".autosave", Data(SHA256.hash(data: bytes)) + bytes)
+    for index in [1, 0] where try history.contains("auto-\(index)") {
+      try history.move("auto-\(index)", to: history, as: "auto-\(index + 1)", replace: true)
+    }
+    try history.move(".autosave", to: history, as: "auto-0")
+    try history.sync()
+  }
+
+  func restoreAutosave(_ snapshot: Autosave, replacing expected: Revision) throws {
+    guard snapshot.digest == digest else { throw Failure.wrongGame }
+    try access { live, history in
+      let old = try current(live)
+      guard old.revision == expected else { throw Failure.changed }
+      let next = Image(battery: old.battery, resume: snapshot.state)
+      try publish(live, history, old, replacingWith: next, reason: .beforeRestore)
+    }
+  }
+
   func inventory() throws -> Inventory {
     try access { live, history in
       var records = [Record]()
       var unreadable = 0
+      var autosaves = [Autosave]()
+      for index in 0..<3 {
+        do {
+          guard let bytes = try history.read("auto-\(index)", limit: Self.maxResume + Self.maxPreview + 4096) else { continue }
+          guard bytes.count > 32, SHA256.hash(data: bytes.dropFirst(32)).elementsEqual(bytes.prefix(32)),
+            let save = try? PropertyListDecoder().decode(Autosave.self, from: bytes.dropFirst(32)),
+            save.digest == digest, !save.state.isEmpty, save.state.count <= Self.maxResume
+          else { throw Failure.damaged }
+          autosaves.append(save)
+        } catch { unreadable += 1 }
+      }
       for name in try history.names() {
         guard let id = UUID(uuidString: name), id.uuidString == name else { continue }
         do {
@@ -182,6 +228,7 @@ struct SaveBackup: Sendable {
       }
       let image = try current(live)
       return Inventory(
+        autosaves: autosaves,
         current: image.revision,
         exportOnly: image.battery.map { !$0.isEmpty && !canImport($0) } ?? false,
         records: records.sorted { $0.date > $1.date },
@@ -285,7 +332,7 @@ struct SaveBackup: Sendable {
     try stage.write("battery", old.battery)
     try checkpoint(.copying)
     try stage.write("resume", old.resume)
-    try stage.write("newBattery", next?.battery)
+    if next?.battery != old.battery { try stage.write("newBattery", next?.battery) }
     try stage.write("newResume", next?.resume)
     try stage.write("record", Data(SHA256.hash(data: json)) + json)
     try stage.sync()
@@ -311,12 +358,14 @@ struct SaveBackup: Sendable {
       guard try live.read(battery, limit: Self.maxBattery).map(Stamp.init) == record.saved.battery,
         try !live.contains(resume)
       else { throw Failure.changed }
-      if next.battery != nil {
-        try stage.move("newBattery", to: live, as: battery, replace: true)
-      } else {
-        try live.remove(battery)
+      if next.battery != old.battery {
+        if next.battery != nil {
+          try stage.move("newBattery", to: live, as: battery, replace: true)
+        } else {
+          try live.remove(battery)
+        }
+        try live.sync()
       }
-      try live.sync()
       try checkpoint(.battery)
       if next.resume != nil {
         try stage.move("newResume", to: live, as: resume)
@@ -549,6 +598,24 @@ private final class Folder {
       try SaveBackup(game).recover()
     }
 
+    @MainActor func autosave() async {
+      let size = gameAutosaveSize(root.appendingPathComponent(battery).path)
+      guard size > 0, size <= Self.maxResume else { return }
+      var data = Data(count: size)
+      guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else {
+        NSLog("Could not capture autosave")
+        return
+      }
+      do {
+        let width = Int(gameWidth()), height = Int(gameHeight())
+        let pixels = Data(bytes: gameVideo(), count: width * height * 4)
+        try await Task.detached(priority: .utility) { [data] in
+          let preview = classicFrame(pixels, width: width, height: height).flatMap { UIImage(cgImage: $0).pngData() }
+          try storeAutosave(data, preview: preview)
+        }.value
+      } catch { NSLog("Autosave failed: %@", error.localizedDescription) }
+    }
+
     fileprivate func pick(_ url: URL) throws -> Transfer {
       let scoped = url.startAccessingSecurityScopedResource()
       defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -648,12 +715,14 @@ private final class Folder {
     @State private var notice: String?
 
     private enum Prompt {
+      case autosave(SaveBackup.Autosave, SaveBackup.Revision)
       case install(SaveBackup.Transfer, SaveBackup.Revision)
       case restore(SaveBackup.Record, SaveBackup.Revision)
       case error(String)
 
       var title: String {
         switch self {
+        case .autosave: "Load this autosave?"
         case .install: "Import battery save?"
         case .restore: "Restore this backup?"
         case .error: "Save operation interrupted"
@@ -679,6 +748,7 @@ private final class Folder {
             ScrollView {
               VStack(alignment: .leading, spacing: 22) {
                 cartridge(inventory.current, exportOnly: inventory.exportOnly)
+                autosaves(inventory)
                 history(inventory)
               }
               .frame(maxWidth: 560, alignment: .leading)
@@ -817,6 +887,39 @@ private final class Folder {
       .accessibilityIdentifier("save.import")
     }
 
+    private func autosaves(_ inventory: SaveBackup.Inventory) -> some View {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Autosaves").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        Text("The last three states are saved once a minute during play, separately from your in-game save.")
+          .font(.callout).foregroundStyle(silver)
+        ForEach(inventory.autosaves, id: \.date) { snapshot in
+          Button {
+            prompt = .autosave(snapshot, inventory.current)
+          } label: {
+            HStack(spacing: 14) {
+              if let bytes = snapshot.preview, let image = UIImage(data: bytes) {
+                Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
+                  .frame(width: 84, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
+                  .accessibilityHidden(true)
+              } else {
+                Image(systemName: "clock.arrow.circlepath").foregroundStyle(mint)
+              }
+              VStack(alignment: .leading, spacing: 3) {
+                Text(snapshot.date, style: .time).font(.headline.monospacedDigit())
+                Text(snapshot.date.formatted(date: .abbreviated, time: .omitted))
+                  .font(.subheadline).foregroundStyle(silver)
+              }
+              Spacer(minLength: 0)
+              Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(silver)
+            }
+            .padding(10).padding(.trailing, 6).background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 18))
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Review autosave")
+        }
+      }
+    }
+
     private func history(_ inventory: SaveBackup.Inventory) -> some View {
       VStack(alignment: .leading, spacing: 10) {
         Text("Local backups").font(.title3.bold()).accessibilityAddTraits(.isHeader)
@@ -868,6 +971,13 @@ private final class Folder {
       switch prompt {
       case .error:
         Button("OK", role: .cancel) {}
+      case .autosave(let snapshot, let revision):
+        Button("Load autosave") {
+          run({ try $0.restoreAutosave(snapshot, replacing: revision) }) {
+            refresh("Autosave ready. Open the game to continue.")
+          }
+        }
+        Button("Cancel", role: .cancel) {}
       case .install(let file, let revision):
         Button("Import", role: .destructive) {
           run({ try $0.install(file, replacing: revision) }) {
@@ -895,6 +1005,10 @@ private final class Folder {
 
     private func message(_ prompt: Prompt) -> Text {
       switch prompt {
+      case .autosave(let snapshot, _):
+        return Text(
+          "\(name) · \(snapshot.date.formatted())\n\nThis replaces quick resume after backing it up. Your in-game save stays unchanged until you save in the game again."
+        )
       case .error(let message):
         return Text(message)
       case .install(let file, let revision):

@@ -136,9 +136,8 @@ private struct Frame: FrameUniforms {
     // Ease the horizontal bias to zero at connected east/west edges.
     var offset = min(0.78, max(-0.78, (centerX - pos.x) * 0.11)) * min(1, aspect)
     if let map = region {
-      if map.links.contains(where: { $0.x < 0 && $0.z == 0 }) { offset *= smoothstep(0, 5, pos.x) }
-      if map.links.contains(where: { $0.x > 0 && $0.z == 0 }) {
-        offset *= smoothstep(0, 5, Float(map.width - 1) - pos.x)
+      if let edge = RegionStream.approach(map, at: pos) {
+        offset *= smoothstep(0, 6, edge.distance)
       }
       // The ferry channels meet off-centre. Aiming at the new map's
       // midpoint at the border would jerk the camera sideways by a tile.
@@ -597,9 +596,27 @@ final class Renderer {
   // small reserve outside the visible dictionary so hidden actors never draw.
   private var spareModels: [(url: URL, pack: TownAssets, bytes: Int)] = []
 
-  private func person(_ url: URL, town: TownAssets) -> TownAssets? {
+  // Pending outfits have no authority over the cast. Keep drawing the
+  // map's own actor until its exact replacement is ready.
+  private var pendingPeople = [URL: PreparedModel]()
+  private var edgePeople = [URL: PreparedModel]()
+  private var nextEdge: Int32?
+
+  private func person(_ url: URL, town: TownAssets, streaming: Bool = false) -> TownAssets? {
     if let i = spareModels.firstIndex(where: { $0.url == url }) {
       return spareModels.remove(at: i).pack
+    }
+    if streaming {
+      let task = pendingPeople[url] ?? edgePeople.removeValue(forKey: url) ?? arriving[url]
+        ?? (approaching?.url == url ? approaching : nil)
+        ?? PreparedModel(url, device: gpu.queue.device, lighting: town)
+      if approaching === task { approaching = nil }
+      if task.finished.wait(timeout: .now()) != .success {
+        pendingPeople[url] = task
+        return nil
+      }
+      pendingPeople[url] = nil
+      return task.model
     }
     if let task = arriving[url], task.finished.wait(timeout: .now()) == .success, let pack = task.model {
       return pack
@@ -693,15 +710,32 @@ final class Renderer {
     }
   }
 
-  private func expectPeople(_ map: Int32, _ player: V2, _ town: TownAssets) {
+  private func expectEdge(_ map: Region, at player: V2, town: TownAssets) {
+    let edge = RegionStream.approach(map, at: player)
+    let link = edge.flatMap { $0.distance <= 6 ? $0.link : nil }
+    guard link?.id != nextEdge else { return }
+    nextEdge = link?.id
+    edgePeople.removeAll()
+    guard let link else { return }
+    for url in HumanCatalog.arrivals(across: link, from: player) {
+      guard people[url] == nil, !unavailable.contains(url), pendingPeople[url] == nil,
+        approaching?.url != url, arriving[url] == nil,
+        !spareModels.contains(where: { $0.url == url }) else { continue }
+      edgePeople[url] = PreparedModel(url, device: gpu.queue.device, lighting: town)
+      if edgePeople.count == 4 { break }
+    }
+  }
+
+  private func expectPeople(_ region: Region, _ player: V2, _ town: TownAssets) {
+    let map = region.id
     guard let x = Int16(exactly: player.x.rounded()), let z = Int16(exactly: player.y.rounded())
     else {
       return
     }
     let tile = SIMD3(Int32(x), Int32(z), map)
+    if tile != lastTile { expectEdge(region, at: player, town: town) }
     guard let previous = lastTile, previous.z == map else {
       approaching = nil
-      spareModels.removeAll()
       lastTile = tile
       return
     }
@@ -722,7 +756,8 @@ final class Renderer {
       let url = HumanCatalog.approaching(
         map, at: SIMD2(tile.x, tile.y), heading: heading,
         skip: { url in
-          people[url] != nil || unavailable.contains(url) || spareModels.contains { $0.url == url }
+          people[url] != nil || pendingPeople[url] != nil || edgePeople[url] != nil
+            || unavailable.contains(url) || spareModels.contains { $0.url == url }
         })
     else { return }
     approaching = PreparedModel(url, device: gpu.queue.device, lighting: town)
@@ -743,6 +778,7 @@ final class Renderer {
   private var backdrop: MTLTexture?
   private var ink = BattleInk()
   private var furniture = BattleInk()
+  private var roomInk = RoomInk()
   private var battleMotion = BattleMotion()
 
   /// Continuous single-battle shots and the two send-outs share a lens.
@@ -975,6 +1011,9 @@ final class Renderer {
       self?.regions.trim()
       self?.horizon.trim()
       self?.approaching = nil
+      self?.nextEdge = nil
+      self?.edgePeople.removeAll()
+      self?.pendingPeople.removeAll()
       self?.doorway = nil
       self?.arriving.removeAll()
       self?.expectedCourt = nil
@@ -1003,6 +1042,9 @@ final class Renderer {
     arriving.removeAll()
     approaching = nil
     lastTile = nil
+    nextEdge = nil
+    edgePeople.removeAll()
+    pendingPeople.removeAll()
     spareModels.removeAll()
     humanPoses.removeAll()
     unavailable.removeAll()
@@ -1834,6 +1876,8 @@ final class Renderer {
         humanPoses[ObjectIdentifier(pitcher)] = [410]
         replaced.insert(410)
       }
+      let connectedField = map.map { !$0.indoor || !$0.links.isEmpty } ?? false
+      var wantedPeople = Set<URL>()
       if !stage || poses[8135] != nil || poses[8136] != nil, let profile {
         var props = map.map { PropCatalog.instances(in: $0, poses: &poses) } ?? [:]
         falls?.stage(&poses)
@@ -1865,7 +1909,15 @@ final class Renderer {
           guard let url = (pitching ? WallyThrow.directory : props[id]) ?? HumanCatalog.url(for: id, map: profile.mapID, live: poses[id]?.graphic),
                 !unavailable.contains(url) else { continue }
           if people[url] == nil {
-            people[url] = person(url, town: town)
+            // The player, scripted props and actors without a baked
+            // substitute must be present on their first frame.
+            let stream = connectedField && props[id] == nil && (1001...1064).contains(id)
+              && (map?.actors[String(id - 1000)] ?? 0) > 0
+            people[url] = person(url, town: town, streaming: stream)
+            if stream && pendingPeople[url] != nil {
+              wantedPeople.insert(url)
+              continue
+            }
           }
           if let pack = people[url] {
             if let pose = poses[id], pose.graphic == 95 || pose.graphic == 96,
@@ -1882,10 +1934,17 @@ final class Renderer {
           }
         }
       }
+      if pendingPeople.count != wantedPeople.count {
+        pendingPeople = pendingPeople.filter { wantedPeople.contains($0.key) }
+      }
       retirePeople()
       if !arriving.isEmpty && profile?.mapID == destination { arriving.removeAll() }
-      if let map, !map.indoor, let profile, profile.mapID == map.id {
-        expectPeople(map.id, profile.follow.position, town)
+      if connectedField, let map, let profile, profile.mapID == map.id {
+        expectPeople(map, profile.follow.position, town)
+      } else if nextEdge != nil {
+        edgePeople.removeAll()
+        nextEdge = nil
+        lastTile = nil
       }
       fighterPoses.removeAll(keepingCapacity: true)
       shines.removeAll(keepingCapacity: true)
@@ -2300,6 +2359,9 @@ final class Renderer {
         profile.surf.current.draw(&ink, quiet: quiet)
       }
       furniture.vertices.removeAll(keepingCapacity: true)
+      if !stage, let map, let profile, map.indoor, profile.follow.fixtures.map == map.id {
+        roomInk.draw(profile.follow.fixtures, into: &furniture, regions: regions)
+      }
       if !stage, let profile, map?.id == profile.decorations.room.map {
         profile.decorations.draw(&furniture, quiet: quiet)
       }

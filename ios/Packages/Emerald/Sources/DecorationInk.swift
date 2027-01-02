@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import simd
 
 // Models use tile units and the existing field ink pass. All components are
@@ -225,5 +226,87 @@ extension DecorationScene {
     let tip: Float = 2.12 + wave * 0.10
     pen.form(&ink, .init(0, tip, 0), .init(0.065, 0.32, 0.065), color, taper: 6)
     pen.form(&ink, .init(0, tip + 0.21, 0), .init(0.39, 0.10, 0.39), pen.cream, taper: 0.35)
+  }
+}
+
+// Cache the static additions for one installed grid. Decoration editing
+// and script unlocks replace the grid, even when the map ID is unchanged.
+struct RoomInk {
+  private weak var last: RoomFixtures?
+  private var model = BattleInk()
+
+  mutating func draw(_ room: RoomFixtures, into ink: inout BattleInk, regions: RegionStream) {
+    guard room.bed != nil || !room.pieces.isEmpty else { return }
+    if last !== room {
+      model.vertices.removeAll(keepingCapacity: true)
+      if let bed = room.bed {
+        guard let part = regions.loaded.first(where: { $0.map.id == room.map }) else { return }
+        // Keep the correction off replacement room meshes. Read the
+        // installed buffer once without modifying GPU or cache bytes.
+        let data = Data(bytesNoCopy: part.vertices.contents(), count: part.map.bytes,
+                        deallocator: .none)
+        if Self.beds[room.map] == digest(data) {
+          Joinery(origin: .init(bed.center.x, 0, bed.center.y)).headboard(&model)
+        }
+      }
+      for piece in room.pieces {
+        Joinery(origin: .init(Float(piece.x), 0, Float(piece.z))).fixture(&model, piece.kind)
+      }
+      last = room
+    }
+    ink.vertices.append(contentsOf: model.vertices)
+  }
+
+  private static let beds: [Int32: String] = [
+    0x0101: "346d6be8221f0f5f2681d5a3443ae8b0776786f56cec05d537ea6fe54d1026ff",
+    0x0301: "d160e9bd261cf01865333acb61715e9cce803b9029d2ad6d18c6541e12a5ee94",
+    0x0606: "86cf91ac656169022ec60c5d5f184d4d08a0948e8151408b092c7d759e520ed2",
+  ]
+}
+
+private extension Joinery {
+  func headboard(_ ink: inout BattleInk) {
+    form(&ink, V(0, 0.26, 0), V(0.94, 0.52, 0.08), wood)
+    form(&ink, V(0, 0.32, 0), V(0.80, 0.24, 0.09), cream)
+    form(&ink, V(0, 0.54, 0), V(0.97, 0.06, 0.11), gold)
+    for x: Float in [-0.425, 0.425] {
+      form(&ink, V(x, 0.31, 0), V(0.11, 0.62, 0.12), wood)
+      form(&ink, V(x, 0.63, 0), V(0.14, 0.08, 0.14), gold, sides: 8, taper: 0.72)
+    }
+  }
+
+  func fixture(_ ink: inout BattleInk, _ kind: RoomFixtures.Kind) {
+    let steel = C(0.23, 0.36, 0.44, 1)
+    switch kind {
+    case .plant:
+      make(&ink, DecorPiece(id: 20, group: 2, width: 1, depth: 1, x: 0, z: 0), wave: 0)
+    case .bulkhead:
+      form(&ink, V(0, 0.29, 0), V(1, 0.58, 1), steel)
+      form(&ink, V(0, 0.59, 0), V(1, 0.06, 1), dark)
+      form(&ink, V(0, 0.63, 0), V(0.94, 0.04, 0.94), shade(steel, 1.4))
+    case .panel:
+      form(&ink, V(0, 0.31, 0), V(1, 0.62, 1), wood)
+      form(&ink, V(0, 0.64, 0), V(1, 0.06, 1), gold)
+    case .pillar:
+      form(&ink, V(0, 0.10, 0), V(0.94, 0.20, 0.94), wood)
+      form(&ink, V(0, 0.46, 0), V(0.79, 0.56, 0.79), palette[0], sides: 8)
+      form(&ink, V(0, 0.77, 0), V(0.91, 0.10, 0.91), gold, sides: 8)
+    case .terminal:
+      form(&ink, V(0, 0.20, 0), V(0.80, 0.40, 0.66), steel)
+      ornament(&ink, 45, cream, 1, 1, 0)
+    case .door:
+      form(&ink, V(0, 0.64, -0.24), V(0.98, 1.28, 0.21), wood)
+      form(&ink, V(0, 0.66, -0.12), V(0.75, 1.08, 0.04), dark)
+      form(&ink, V(0, 1.28, -0.20), V(1, 0.09, 0.36), gold)
+      form(&ink, V(0.24, 0.56, -0.06), V(0.09, 0.09, 0.12), gold)
+    case .pit:
+      form(&ink, V(0, 0.025, 0), V(0.94, 0.05, 1), wood)
+      form(&ink, V(0, 0.054, 0), V(0.82, 0.012, 1), dark)
+    case .border(let dx, let dz):
+      let edge = V(Float(dx), 0, Float(dz)) * 0.41
+      let span = dx == 0 ? V(1, 0.22, 0.16) : V(0.16, 0.22, 1)
+      form(&ink, edge + V(0, 0.11, 0), span, dark)
+      form(&ink, edge + V(0, 0.23, 0), span * V(1, 0.16, 1), cream)
+    }
   }
 }

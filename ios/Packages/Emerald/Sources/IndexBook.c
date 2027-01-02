@@ -104,6 +104,27 @@ bool indexBookRead(IndexBookState *out) {
   return true;
 }
 
+// Battle plates need one national number, independent of list order or region.
+static bool registration(const GameReadPort *c, unsigned a, unsigned b, unsigned i,
+                         unsigned *seen, unsigned *caught) {
+  if ((a | b) & 3 || a < 0x02000000 || a > 0x02040000 - 0x3b55 ||
+      b < 0x02000000 || b > 0x02040000 - 0x8d || i >= 49)
+    return false;
+  *seen = byte(c, b + 0x5c + i);
+  *caught = byte(c, b + 0x28 + i);
+  return *seen == byte(c, a + 0x988 + i) && *seen == byte(c, a + 0x3b24 + i) &&
+         !(*caught & ~*seen);
+}
+
+bool indexBookCaught(int number) {
+  const GameReadPort *c = gameReadFrame();
+  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || number < 1 || number > 386)
+    return false;
+  unsigned bit = number - 1, seen, caught;
+  return registration(c, word(c, 0x03005d8c), word(c, 0x03005d90), bit / 8, &seen, &caught) &&
+         (caught & (1u << (bit % 8)));
+}
+
 // A dot for each unlocked index position. Only show the survey when the three
 // seen bitmaps agree. Never expose names, order or a speculative cursor.
 int indexBookSurvey(uint8_t marks[386], uint32_t *frame) {
@@ -112,13 +133,9 @@ int indexBookSurvey(uint8_t marks[386], uint32_t *frame) {
     return 0;
   const GameReadPort *c = gameReadFrame();
   unsigned a = word(c, 0x03005d8c), b = word(c, 0x03005d90);
-  if ((a | b) & 3 || a < 0x02000000 || a > 0x02040000 - 0x3b55 ||
-      b < 0x02000000 || b > 0x02040000 - 0x8d)
-    return 0;
   for (unsigned i = 0; i < 49; i++) {
-    unsigned seen = byte(c, b + 0x5c + i), caught = byte(c, b + 0x28 + i);
-    if (seen != byte(c, a + 0x988 + i) || seen != byte(c, a + 0x3b24 + i) ||
-        (caught & ~seen))
+    unsigned seen, caught;
+    if (!registration(c, a, b, i, &seen, &caught))
       return 0;
     for (unsigned bit = 0; bit < 8 && 8 * i + bit < 386; bit++)
       marks[8 * i + bit] = ((seen >> bit) & 1) + ((caught >> bit) & 1);
