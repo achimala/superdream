@@ -7,17 +7,17 @@ extension Roulette.Page {
     case WheelEmpty:
       return (notice, .next)
     case WheelReplay:
-      return (cartridgeText(0x082a_5c13), .play)
+      return (cartridgeText(emeraldAddress(0x082a_5c13)), .play)
     case WheelGuide:
       return ("Choose a square, row, or column.", .next)
     case WheelHit:
-      return (multiplier == 12 ? cartridgeText(0x082a_5bd7) : cartridgeText(0x082a_5bcb), .next)
+      return (multiplier == 12 ? cartridgeText(emeraldAddress(0x082a_5bd7)) : cartridgeText(emeraldAddress(0x082a_5bcb)), .next)
     case WheelMiss:
-      return (cartridgeText(0x082a_5be0, until: 0xab) + ".", .next)
+      return (cartridgeText(emeraldAddress(0x082a_5be0), until: 0xab) + ".", .next)
     case WheelReset:
-      return (cartridgeText(0x082a_5c21), .next)
+      return (cartridgeText(emeraldAddress(0x082a_5c21)), .next)
     case WheelPay:
-      let won = cartridgeText(0x082a_5bef, until: 0xfd)
+      let won = cartridgeText(emeraldAddress(0x082a_5bef), until: 0xfd)
       return (won + String(wager * multiplier) + cartridgeText(0x082a_5bfc), .next)
     case WheelBet:
       return (

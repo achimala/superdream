@@ -3,6 +3,7 @@ import UIKit
 
 /// The only public interface of the title. All HUD, input and scene types stay internal.
 public enum EmeraldPackage: GamePackage {
+  public static var cartridgeDigests: Set<String> { EmeraldLayout.digests }
   public static var revision: String { Profiles.emerald }
   public static var label: String { Profiles.registry[revision]!.label }
 
@@ -37,7 +38,7 @@ public enum EmeraldPackage: GamePackage {
   public static func makeController(for game: Cartridge, content: URL, openShelf: @escaping () -> Void)
     -> UIViewController & GameSession
   {
-    precondition(game.digest == revision)
+    precondition(cartridgeDigests.contains(game.digest))
     EmeraldGeneration.beginSession(in: content)
     let controller = GameController()
     controller.launchItem = game

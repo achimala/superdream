@@ -56,7 +56,7 @@ final class GlassWorkshopHUD: ArcadeBezel {
     let opening = page?.labels.isEmpty != false
     page = next
     isHidden = false
-    title.text = cartridgeText(0x085b_8d60).capitalized
+    title.text = cartridgeText(emeraldAddress(0x085b_8d60)).capitalized
     ledger.text = "Ash  \(next.ash)"
     prompt.text = next.message
     pipe.isHidden = next.cursor >= 0 || next.heat < 0

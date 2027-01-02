@@ -1,3 +1,4 @@
+#include "Edition.h"
 #pragma once
 #include "TrainerHill.h"
 
@@ -13,14 +14,14 @@ static bool hillTrainer(Core *c, unsigned save, unsigned id, BattleTrainer *t,
   *record = p;
   t->id = id;
   t->partySize = 3;
-  t->portrait = byte(c, facilityPortraits + facility);
-  t->trainerClass = byte(c, facilityClasses + facility);
+  t->portrait = byte(c, emeraldAddress(facilityPortraits) + facility);
+  t->trainerClass = byte(c, emeraldAddress(facilityClasses) + facility);
   for (unsigned i = 0; i < 20; ++i)
-    if (byte(c, femaleFacilities + i) == facility)
+    if (byte(c, emeraldAddress(femaleFacilities) + i) == facility)
       t->female = true;
   return t->trainerClass <= 65 && t->portrait <= 92 &&
          label(c, p, 11, t->name, sizeof t->name) &&
-         label(c, classNames + 13 * t->trainerClass, 13, t->className,
+         label(c, emeraldAddress(classNames) + 13 * t->trainerClass, 13, t->className,
                sizeof t->className);
 }
 
@@ -28,6 +29,6 @@ static bool hillTrainer(Core *c, unsigned save, unsigned id, BattleTrainer *t,
 // by the cartridge, so compare species and retain the live stats and moves.
 static bool hillMember(Core *c, unsigned record, unsigned id, int slot,
                        int species) {
-  unsigned index = byte(c, 0x0862a698 + 3 * (id - 1) + slot);
+  unsigned index = byte(c, emeraldAddress(0x0862a698) + 3 * (id - 1) + slot);
   return index < 6 && half(c, record + 64 + index * 44) == (unsigned)species;
 }

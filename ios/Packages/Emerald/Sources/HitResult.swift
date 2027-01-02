@@ -42,9 +42,9 @@ final class HitResult {
       }
       typed = seen
       let fixed: String? = switch Int(s.kind) {
-        case HitCritical: cartridgeText(0x085c_b424)
-        case HitStrong: cartridgeText(0x085c_b4b4)
-        case HitResisted: cartridgeText(0x085c_b49b)
+        case HitCritical: cartridgeText(emeraldAddress(0x085c_b424))
+        case HitStrong: cartridgeText(emeraldAddress(0x085c_b4b4))
+        case HitResisted: cartridgeText(emeraldAddress(0x085c_b49b))
       default: nil
       }
       let same = old != nil && s.stringID == old!.stringID && seen.hasPrefix(old!.typed)

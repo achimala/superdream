@@ -89,7 +89,7 @@ struct IslandEvents {
       let s = sprite(i)
       guard g.byte(s + 62) & 5 == 1 else { continue }
       switch g.word(s + 28) {
-      case 0x080b_4725 where map == FarawayGrass:
+      case emeraldAddress(0x080b_4725) where map == FarawayGrass:
         // The entrance reaction has its own sprite and vertical bounce.
         guard g.half(s + 46) == 0x0101, g.half(s + 48) == 57,
           g.half(s + 50) == 26, let mew = poses[1001], mew.graphic == 229
@@ -100,7 +100,7 @@ struct IslandEvents {
         let top = p + Point(0, 0.44, 0)
         triangle(top - edge, top + edge, p, Point(1, 0.63, 0.15))
         triangle(p - edge, p + edge, p - Point(0, 0.14, 0), Point(1, 0.94, 0.61))
-      case 0x0815_4801 where map == FarawayGrass:
+      case emeraldAddress(0x0815_4801) where map == FarawayGrass:
         // Tall grass data[1...5] carries grid coordinates, packed owner,
         // group and current map. Ignore the trainer and resting tufts.
         guard g.half(s + 52) == 0x0139, g.half(s + 54) == 26,
@@ -109,7 +109,7 @@ struct IslandEvents {
         let tile = V2(Float(g.half(s + 48)), Float(g.half(s + 50))) - 7
         let phase = Float(g.byte(s + 43)) + 1 - Float(g.byte(s + 44) & 63) / 4
         rustle(tile, phase / 7)
-      case 0x080b_9db9 where map == BirthShore:
+      case emeraldAddress(0x080b_9db9) where map == BirthShore:
         // The four fragments are screen-space sprites, unlike the stone.
         if let stone {
           let d = (pixel(s) - V2(120, 92)) / 16

@@ -1,3 +1,5 @@
+#include "Latin.h"
+#include "Edition.h"
 #include "GameRead.h"
 #include "LilycoveLady.h"
 #include "BagText.h"
@@ -11,7 +13,7 @@ static unsigned saveBlock(void){return word(0x03005d8c);}
 static const unsigned map=0x02037318;
 bool gameLocked(void){return byte(0x03000f2c)!=0;}
 bool townActive(void){
-    if(word(0x030022c4)!=0x08085e5d)return false;
+    if(word(0x030022c4)!=emeraldAddress(0x08085e5d))return false;
     unsigned p=saveBlock(),layout=word(map);
     return p>=0x02000000&&p<0x02040000&&half(p+4)==0x0900&&
         layout>=0x08000000&&layout<0x09000000&&word(layout)==20&&word(layout+4)==20;
@@ -46,11 +48,11 @@ static bool apprenticeAvatar(unsigned index, unsigned slot, unsigned object);
 // VBlanks. Use the live object only under that specific menu, while
 // stationary and still bound to the current player and sprite.
 static bool returningFromBag(unsigned index, unsigned slot, unsigned object) {
-  return word(0x030022c4) == 0x08085e5d && gameLocked() && !word(0x03000e48) &&
-         word(0x03005df4) == 0x0809fc25 && byte(0x02037594) == index &&
+  return word(0x030022c4) == emeraldAddress(0x08085e5d) && gameLocked() && !word(0x03000e48) &&
+         word(0x03005df4) == emeraldAddress(0x0809fc25) && byte(0x02037594) == index &&
          byte(0x02037595) == slot && word(object + 16) == word(object + 20) &&
          word(0x0600f828) == 0xe2140000 && word(0x0600f838) == 0xe216e215 &&
-         activeTask(0x080af661);
+         activeTask(emeraldAddress(0x080af661));
 }
 
 int townActors(FieldActor *out){
@@ -70,7 +72,7 @@ int townActors(FieldActor *out){
           bool offscreen = byte(o + 1) & 64;
           if (!offscreen)
             continue;
-          if (id == 255 && !(word(map) == 0x08469200 && gameLocked()) &&
+          if (id == 255 && !(word(map) == emeraldAddress(0x08469200) && gameLocked()) &&
               !returningFromBag(i, slot, o) && !apprenticeAvatar(i, slot, o))
             continue;
         }
@@ -127,38 +129,38 @@ int townActors(FieldActor *out){
 // English BPEE only. Restrict the enhanced route to the initial rescue.
 bool routeActive(void) {
     unsigned p=saveBlock(),layout=word(map);
-    return word(0x030022c4)==0x08085e5d && p>=0x02000000 && p<0x02040000 &&
+    return word(0x030022c4)==emeraldAddress(0x08085e5d) && p>=0x02000000 && p<0x02040000 &&
         half(p+4)==0x1000 && layout>=0x08000000 && layout<0x09000000 &&
         word(layout)==20 && word(layout+4)==20 && byte(0x020244e9)==0;
 }
 bool rescueTransition(void){
     unsigned cb=word(0x030022c4);
-    return cb==0x080b1159 || cb==0x080b11a9 || cb==0x08036761 || cb==0x08036fad;
+    return cb==emeraldAddress(0x080b1159) || cb==emeraldAddress(0x080b11a9) || cb==emeraldAddress(0x08036761) || cb==emeraldAddress(0x08036fad);
 }
-bool starterReady(void){return word(0x03005e00)==0x0813425d;}
+bool starterReady(void){return word(0x03005e00)==emeraldAddress(0x0813425d);}
 int rescueMode(void) {
     unsigned cb=word(0x030022c4);
-    if(cb==0x081341e1 && byte(0x03005e08)<3){
+    if(cb==emeraldAddress(0x081341e1) && byte(0x03005e08)<3){
         unsigned task=word(0x03005e00);
-        if(task==0x0813425d || task==0x08134641 || task==0x08134669 ||
-           task==0x08134341 || task==0x08134391 || task==0x081344ad || task==0x081341fd)return 1;
-        if(task==0x08134401)return 2;
+        if(task==emeraldAddress(0x0813425d) || task==emeraldAddress(0x08134641) || task==emeraldAddress(0x08134669) ||
+           task==emeraldAddress(0x08134341) || task==emeraldAddress(0x08134391) || task==emeraldAddress(0x081344ad) || task==emeraldAddress(0x081341fd))return 1;
+        if(task==emeraldAddress(0x08134401))return 2;
     }
-    if(cb!=0x08038421 || word(0x02022fec)!=0x14 || half(0x020240dc)!=288)return 0;
+    if(cb!=emeraldAddress(0x08038421) || word(0x02022fec)!=0x14 || half(0x020240dc)!=288)return 0;
     unsigned id=half(0x02024084);
     if(id!=277 && id!=280 && id!=283)return 0;
     unsigned ctrl=word(0x03005d60);
-    return ctrl==0x08057589 ? 4 : ctrl==0x08057bfd ? 5 : 3;
+    return ctrl==emeraldAddress(0x08057589) ? 4 : ctrl==emeraldAddress(0x08057bfd) ? 5 : 3;
 }
 bool emeraldSpeciesName(int id, char name[32]) {
   if (!name)
     return false;
   name[0] = 0;
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || id <= 0 ||
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() || id <= 0 ||
       (id > 251 && id < 277) || id > 411)
     return false;
-  return menuText(c, 0x083185c8 + 11 * id, 11, name, 32);
+  return menuText(c, emeraldAddress(0x083185c8) + 11 * id, 11, name, 32);
 }
 int starterIndex(void){return byte(0x03005e08);}
 int rescueCursor(int mode){
@@ -210,7 +212,7 @@ static unsigned activeTask(unsigned callback) {
 }
 
 static bool fieldWindow(void) {
-    return word(0x030022c4) == 0x08085e5d && gameLocked() &&
+    return word(0x030022c4) == emeraldAddress(0x08085e5d) && gameLocked() &&
         ((unsigned)half(0x04000000) & 0x180) == 0x100 && half(0x04000008) == 0x1f08;
 }
 
@@ -412,7 +414,7 @@ static const ScriptChoice *choiceWindow(void) {
     return tidal;
   for (size_t i = 0; i < sizeof choices / sizeof choices[0]; ++i) {
     const ScriptChoice *row = &choices[i];
-    if (row->pc != pc || row->map != (unsigned short)half(saveBlock() + 4))
+    if (emeraldAddress(row->pc) != pc || row->map != (unsigned short)half(saveBlock() + 4))
       continue;
     // Slateport uses multichoicedefault. Lilycove waits on special
     // 0x1f4, which builds its own route index vector and passes list ID 8.
@@ -438,7 +440,7 @@ static const ScriptChoice *choiceWindow(void) {
 }
 
 static int scriptedWindow(void) {
-    switch (word(0x03000e48)) {
+    switch (emeraldKey(word(0x03000e48))) {
     case 0x082357f5: // Wallace, Cave of Origin
         if (half(saveBlock()+4) == 0x2a18 && word(bg0) == 0xe215e214 &&
             (unsigned short)half(bg0 + 9*64 + 24) == 0xe21c) return menuWallace;
@@ -463,7 +465,7 @@ int fieldScriptMenu(void) {
     return 0;
   if (apprenticeMenu())
     return FieldApprenticeMenu;
-  if (!activeTask(taskMulti)) {
+  if (!activeTask(emeraldAddress(taskMulti))) {
     const ScriptChoice *row = tidalWindow(word(0x03000e48));
     return row && row->kind == menuTidalScroll && tidalCursor() >= 0
                ? menuTidalScroll
@@ -472,7 +474,7 @@ int fieldScriptMenu(void) {
   int kind = scriptedWindow();
   if (kind >= menuChallenge) {
     const ScriptChoice *row = choiceWindow();
-    unsigned task = activeTask(taskMulti);
+    unsigned task = activeTask(emeraldAddress(taskMulti));
     // The rooftop machine has a wallet in window 1 and its list in 2.
     int id = kind == menuVending ? 2 : 1;
     if (!row || kind == menuTidalScroll || half(task + 22) != (int)row->list ||
@@ -493,7 +495,7 @@ int fieldScriptMenu(void) {
         return kind;
     }
     bool ferry = kind == menuFerry;
-    if (!kind || word(0x02020010) != (ferry ? 0x08071500 : 0x05091600) ||
+    if (!kind || word(0x02020010) != (ferry ? emeraldAddress(0x08071500) : 0x05091600) ||
         word(0x02020014) != (ferry ? 0x00640f06 : 0x00640f04) ||
         byte(0x0203cd94) != (ferry ? 2 : 1) || byte(0x0203cd92) > byte(0x0203cd94)) return 0;
     return kind;
@@ -543,10 +545,6 @@ const char *fieldGlyph(unsigned c, char ascii[2]) {
     switch (c) {
     case 0:
       return " ";
-    case 0x06:
-      return "É";
-    case 0x1b:
-      return "é";
     case 0x2d:
       return "&";
     case 0x2e:
@@ -555,10 +553,6 @@ const char *fieldGlyph(unsigned c, char ascii[2]) {
       return "=";
     case 0x36:
       return ";";
-    case 0x51:
-      return "¿";
-    case 0x52:
-      return "¡";
     case 0x53:
       return "PK";
     case 0x54:
@@ -569,10 +563,6 @@ const char *fieldGlyph(unsigned c, char ascii[2]) {
       return "(";
     case 0x5d:
       return ")";
-    case 0x68:
-      return "â";
-    case 0x6f:
-      return "í";
     case 0x79:
       return "↑";
     case 0x7a:
@@ -609,30 +599,16 @@ const char *fieldGlyph(unsigned c, char ascii[2]) {
       return "₽";
     case 0xb8:
       return ",";
-    case 0xb9:
-      return "×";
     case 0xba:
       return "/";
     case 0xef:
       return "▶";
     case 0xf0:
       return ":";
-    case 0xf1:
-      return "Ä";
-    case 0xf2:
-      return "Ö";
-    case 0xf3:
-      return "Ü";
-    case 0xf4:
-      return "ä";
-    case 0xf5:
-      return "ö";
-    case 0xf6:
-      return "ü";
     case 0xfe:
       return "\n";
     default:
-      return NULL;
+      return latinGlyph(c);
     }
   return ascii;
 }
@@ -650,9 +626,9 @@ bool fieldScriptLabels(char *labels, size_t capacity) {
   const ScriptChoice *row = choiceWindow();
   if (!row)
     return false;
-  unsigned entry = 0x0858b760 + row->list * 8;
+  unsigned entry = emeraldAddress(0x0858b760) + row->list * 8;
   bool routes = row->kind == menuLilycove || menu == menuTidalScroll;
-  unsigned actions = routes ? 0x0858bb80 : word(entry);
+  unsigned actions = routes ? emeraldAddress(0x0858bb80) : word(entry);
   unsigned count = menu == menuTidalScroll ? 7 : choiceCount(row);
   if ((menu != menuTidalScroll && count != byte(0x0203cd94) + 1u) ||
       actions < 0x08000000 || actions > 0x09000000 - 8 * count)
@@ -707,9 +683,9 @@ bool fieldDialogueRead(FieldDialogue *state, char *text, size_t capacity) {
     unsigned step = byte(printer + 28);
     bool active = byte(printer + 27) == 1;
     if (step > 6 ||
-        (active && !activeTask(taskFieldMessage) && !apprenticePrinting()))
+        (active && !activeTask(emeraldAddress(taskFieldMessage)) && !apprenticePrinting()))
       return false;
-    unsigned task = activeTask(taskYesNo);
+    unsigned task = activeTask(emeraldAddress(taskYesNo));
     bool advice = apprenticeMenu();
     int menu = advice ? FieldApprenticeMenu : scriptedWindow();
     int balance = vendingBalance();
@@ -727,7 +703,7 @@ bool fieldDialogueRead(FieldDialogue *state, char *text, size_t capacity) {
     } else if (menu && (advice || fieldScriptMenu())) {
       choice = byte(0x0203cd92);
     }
-    if (menu && (active || task || (choice < 0 && activeTask(taskMulti)))) return false;
+    if (menu && (active || task || (choice < 0 && activeTask(emeraldAddress(taskMulti))))) return false;
     if (task) {
         choice = byte(0x0203cd92);
         if (active || choice > 1 || byte(0x0203cd91) != 1) return false;
@@ -856,15 +832,15 @@ bool fieldDialogueVisible(void) {
     // Never infer interactive choices from tile shape alone.
     bool residual = word(bg0 + 8 * 64 + 40) == 0xe215e214 &&
                     word(bg0 + 13 * 64 + 40) == 0xe21be21a &&
-                    !activeTask(taskYesNo) && !activeTask(taskMulti) &&
-                    !activeTask(apprenticePick);
+                    !activeTask(emeraldAddress(taskYesNo)) && !activeTask(emeraldAddress(taskMulti)) &&
+                    !activeTask(emeraldAddress(apprenticePick));
     if ((!(word(frame) & 0x03ff03ff) && simpleOverlay(false, 20, 0, false)) ||
         (residual && simpleOverlay(true, 14, 0, false))) {
       for (unsigned task = 0x03005e00; task < 0x03005e00 + 16 * 40;
            task += 40) {
         if (!byte(task + 4))
           continue;
-        switch (word(task)) {
+        switch (emeraldKey(word(task))) {
         case 0x080ab1b1:
         case 0x0809d88d:
         case 0x0809e639:

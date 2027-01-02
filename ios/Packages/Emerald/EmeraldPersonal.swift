@@ -47,7 +47,7 @@ nonisolated struct EmeraldPersonal: PersonalArtwork {
 
   init(rom: URL, root: URL) throws {
     let data = try Data(contentsOf: rom, options: .mappedIfSafe)
-    guard data.count == 1 << 24, digest(data) == TerrainCartridge.revision else {
+    guard let layout = try? EmeraldLayout.identify(data), EmeraldLayout.supported[layout.code] != nil else {
       throw Failure("This artwork needs the matching game cartridge.")
     }
     let path = root.appendingPathComponent("dex/manifest.json")
@@ -60,7 +60,7 @@ nonisolated struct EmeraldPersonal: PersonalArtwork {
       ($0.national, $0.shiny ? 1 : 0, $0.key) < ($1.national, $1.shiny ? 1 : 0, $1.key)
     }) {
       try Task.checkCancellation()
-      let name = try Self.readName(data, id: entry.species)
+      let name = try Self.readName(data, table: layout.speciesNames, id: entry.species)
       roster[entry.key] = name
       guard entries[entry.key] != nil else { continue }
       names.add(
@@ -132,11 +132,11 @@ nonisolated struct EmeraldPersonal: PersonalArtwork {
     }
   }
 
-  private static func readName(_ data: Data, id: Int) throws -> String {
+  private static func readName(_ data: Data, table: Int, id: Int) throws -> String {
     guard (1...411).contains(id) else { throw Failure("Unsupported roster number.") }
-    let offset = 0x3185C8 + 11 * id
+    let offset = table + 11 * id
     let other: [UInt8: String] = [
-      0: " ", 0xA3: "2", 0xAD: ".", 0xAE: "-", 0xB4: "'", 0xB5: "♂", 0xB6: "♀",
+      0: " ", 0x06: "É", 0xf1: "Ä", 0xf2: "Ö", 0xf3: "Ü", 0xA3: "2", 0xAD: ".", 0xAE: "-", 0xB4: "'", 0xB5: "♂", 0xB6: "♀",
     ]
     var name = ""
     for byte in data[offset..<(offset + 11)] {

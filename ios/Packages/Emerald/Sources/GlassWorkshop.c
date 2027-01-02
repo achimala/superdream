@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "Game.h"
 #include "BagText.h"
 
@@ -15,12 +16,12 @@ static unsigned script32(const GameReadPort *g, unsigned p) {
 // The switch after waitstate compares VAR_8000 with each list ID. Each
 // arm buffers an item (or decoration) then sets VAR_800A to its ash cost.
 static int price(const GameReadPort *g, unsigned index) {
-  unsigned branch = exchange + 5 + 11 * index;
+  unsigned branch = emeraldAddress(exchange) + 5 + 11 * index;
   if (g->byte(branch) != 0x21 || script16(g, branch + 1) != 0x8000 ||
       script16(g, branch + 3) != index || script16(g, branch + 5) != 0x0106)
     return 0;
   unsigned arm = script32(g, branch + 7);
-  if (arm < 0x0826ee1e || arm > 0x0826ef8b)
+  if (arm < emeraldAddress(0x0826ee1e) || arm > emeraldAddress(0x0826ef8b))
     return 0;
   if (script32(g, arm) == 0x01800916)
     arm += 5;
@@ -40,7 +41,7 @@ static bool list(const GameReadPort *g, unsigned owner, GlassState *s,
       g->word(window + 4) != 0x00640f0a)
     return false;
   unsigned child = 0;
-  if (g->word(owner) == 0x0813a4ed) {
+  if (g->word(owner) == emeraldAddress(0x0813a4ed)) {
     unsigned id = g->half(owner + 36);
     if (id >= 16)
       return false;
@@ -48,11 +49,11 @@ static bool list(const GameReadPort *g, unsigned owner, GlassState *s,
     s->ready = true;
   } else {
     for (unsigned p = tasks; p < tasks + 640; p += 40)
-      if (g->byte(p + 4) && g->word(p) == 0x081ae459)
+      if (g->byte(p + 4) && g->word(p) == emeraldAddress(0x081ae459))
         child = p;
   }
-  if (!child || !g->byte(child + 4) || g->word(child) != 0x081ae459 ||
-      g->word(child + 12) != 0x0813a46d || g->word(child + 20) != 0x00050008 ||
+  if (!child || !g->byte(child + 4) || g->word(child) != emeraldAddress(0x081ae459) ||
+      g->word(child + 12) != emeraldAddress(0x0813a46d) || g->word(child + 20) != 0x00050008 ||
       g->byte(child + 24) != 1)
     return false;
   unsigned items = g->word(child + 8), first = g->half(child + 32),
@@ -75,7 +76,7 @@ static bool list(const GameReadPort *g, unsigned owner, GlassState *s,
 
 bool glassRead(GlassState *s, GlassRow rows[8]) {
   const GameReadPort *g = gameReadFrame();
-  if (!s || !rows || !g || !g->advanced || g->crc32 != 0x1f1c08fb ||
+  if (!s || !rows || !g || !g->advanced || g->crc32 != emeraldCRC() ||
       g->half(0x020375f2) != 1 || !gameLocked() || regionMap() != 30)
     return false;
   unsigned save = g->word(0x03005d8c), pc = g->word(0x03000e48);
@@ -86,13 +87,13 @@ bool glassRead(GlassState *s, GlassRow rows[8]) {
     return false;
   // The worker closes the message, fades out, waits and fades back in.
   // VAR_40BE holds the pending order until the handoff script resumes.
-  if (pc == 0x0826f01a || pc == 0x0826f020 || pc == 0x0826f022) {
+  if (pc == emeraldAddress(0x0826f01a) || pc == emeraldAddress(0x0826f020) || pc == emeraldAddress(0x0826f022)) {
     unsigned order = g->half(save + 0x1518);
     s->heat = (g->half(0x02037fd8) >> 6) & 31;
     return order >= 10 && order <= 16 && s->heat <= 16 &&
            menuText(g, 0x02021cc4, 32, s->message, sizeof s->message);
   }
-  if (pc != exchange || script32(g, pc - 4) != 0x2701be25)
+  if (pc != emeraldAddress(exchange) || script32(g, pc - 4) != 0x2701be25)
     return false;
   // One VBlank between removing the list and resuming the script.
   // Only its frame and the printer remain. Never accept another tap.
@@ -104,7 +105,7 @@ bool glassRead(GlassState *s, GlassRow rows[8]) {
   }
   for (unsigned p = tasks; p < tasks + 640; p += 40)
     if (g->byte(p + 4) &&
-        (g->word(p) == 0x0813a4ed || g->word(p) == 0x0813a2dd))
+        (g->word(p) == emeraldAddress(0x0813a4ed) || g->word(p) == emeraldAddress(0x0813a2dd)))
       return list(g, p, s, rows);
   return false;
 }

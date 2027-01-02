@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "LilycoveLady.h"
 #include "Bag.h"
@@ -60,12 +61,12 @@ enum {
 
 bool bagPlanting(void) {
     const GameReadPort *c = gameReadFrame();
-    return c && word(c, 0x030022c4) == 0x081aad5d && word(c, bag+4) == 0x080861b1 &&
+    return c && word(c, 0x030022c4) == emeraldAddress(0x081aad5d) && word(c, bag+4) == emeraldAddress(0x080861b1) &&
         byte(c, bag+8) == 4 && byte(c, bag+9) == 3;
 }
 
 static bool blenderBag(const GameReadPort *c) {
-  if (word(c, bag + 4) != 0x0807ffa5 || byte(c, bag + 8) != 5 ||
+  if (word(c, bag + 4) != emeraldAddress(0x0807ffa5) || byte(c, bag + 8) != 5 ||
       byte(c, bag + 9) != 3)
     return false;
   unsigned opponents = half(c, 0x020375e0);
@@ -73,12 +74,12 @@ static bool blenderBag(const GameReadPort *c) {
 }
 
 static bool fieldBag(const GameReadPort *c) {
-    return word(c, bag+4) == fieldReturn && byte(c, bag+8) == 0;
+    return word(c, bag+4) == emeraldAddress(fieldReturn) && byte(c, bag+8) == 0;
 }
 
 static bool partnerBag(const GameReadPort *c) {
-    return word(c,bag+4) == 0x08059d51 && byte(c,bag+8) == 1 &&
-        word(c,0x03005d60) == 0x080598e1 && stevenRequest(c,BattleChooseItem);
+    return word(c,bag+4) == emeraldAddress(0x08059d51) && byte(c,bag+8) == 1 &&
+        word(c,0x03005d60) == emeraldAddress(0x080598e1) && stevenRequest(c,BattleChooseItem);
 }
 
 // The item controller owns the Bag through its fades and the return
@@ -96,12 +97,12 @@ static bool itemController(const GameReadPort *c, unsigned fn) {
   unsigned owner = active == 4 ? 2 : 0;
   unsigned command = byte(c, 0x02023064 + 512 * owner);
   return word(c, 0x03005d60 + 4 * owner) == fn &&
-         (command == BattleChooseItem || (fn == 0x080598e1 && command == 0));
+         (command == BattleChooseItem || (fn == emeraldAddress(0x080598e1) && command == 0));
 }
 
 static bool localBattleBag(const GameReadPort *c) {
-  return word(c, bag + 4) == 0x08059d51 && byte(c, bag + 8) == 1 &&
-         itemController(c, 0x080598e1);
+  return word(c, bag + 4) == emeraldAddress(0x08059d51) && byte(c, bag + 8) == 1 &&
+         itemController(c, emeraldAddress(0x080598e1));
 }
 
 // The outgoing controller starts the fade before setting the Bag location
@@ -109,53 +110,53 @@ static bool localBattleBag(const GameReadPort *c) {
 // or the fading-in list task there. Save data includes the last pocket,
 // even when a player backed out of a machine or berry list.
 static bool openingItems(const GameReadPort *c, unsigned cb) {
-  if (cb == returnBag && word(c, task) == closeTeam &&
-      word(c, team + 4) == returnBag && byte(c, team + 15) == 3)
+  if (cb == emeraldAddress(returnBag) && word(c, task) == emeraldAddress(closeTeam) &&
+      word(c, team + 4) == emeraldAddress(returnBag) && byte(c, team + 15) == 3)
     return localBattleBag(c) || partnerBag(c);
-  if (cb != 0x08038421 && cb != reloadBag && cb != runBag)
+  if (cb != emeraldAddress(0x08038421) && cb != emeraldAddress(reloadBag) && cb != emeraldAddress(runBag))
     return false;
   unsigned pocket = byte(c, bag + 9);
-  if (pocket >= 5 || c->crc32 != 0x1f1c08fb)
+  if (pocket >= 5 || c->crc32 != emeraldCRC())
     return false;
-  if (cb == 0x08038421)
-    return itemController(c, 0x080598a5) ||
-           (word(c, 0x03005d60) == 0x080598a5 &&
+  if (cb == emeraldAddress(0x08038421))
+    return itemController(c, emeraldAddress(0x080598a5)) ||
+           (word(c, 0x03005d60) == emeraldAddress(0x080598a5) &&
             stevenRequest(c, BattleChooseItem));
-  return (cb == reloadBag ||
-          (word(c, task) == choose && (byte(c, 0x02037fdb) & 128))) &&
+  return (cb == emeraldAddress(reloadBag) ||
+          (word(c, task) == emeraldAddress(choose) && (byte(c, 0x02037fdb) & 128))) &&
          (localBattleBag(c) || partnerBag(c));
 }
 
 static bool validItem(const GameReadPort *c, unsigned id) {
-    return id && id < 377 && half(c, itemTable + id*44 + 14) == id &&
-        byte(c, itemTable + id*44 + 26) == byte(c, bag+9) + 1;
+    return id && id < 377 && half(c, emeraldAddress(itemTable) + id*44 + 14) == id &&
+        byte(c, emeraldAddress(itemTable) + id*44 + 26) == byte(c, bag+9) + 1;
 }
 
 // The normal party menu, teaching, PC, battle and field item pickers all
 // use runTeam. Match the Bag location, item handler and return route.
 static bool recipient(const GameReadPort *c, unsigned cb) {
-    if (cb != openUse && cb != openGive && cb != openTeam && cb != runTeam &&
-        cb != 0x081b89f1 && cb != returnBag && cb != reloadBag) return false;
+    if (cb != emeraldAddress(openUse) && cb != emeraldAddress(openGive) && cb != emeraldAddress(openTeam) && cb != emeraldAddress(runTeam) &&
+        cb != emeraldAddress(0x081b89f1) && cb != emeraldAddress(returnBag) && cb != emeraldAddress(reloadBag)) return false;
     unsigned id = half(c, bag+40);
     if (!validItem(c,id)) return false;
     bool partner = partnerBag(c);
     if (partner || localBattleBag(c)) {
-      unsigned handler = word(c, itemTable + id * 44 + 36);
-      if (handler != 0x080fe591 &&
-          !(handler == 0x080fe5c9 && (cb == 0x081b89f1 || cb == openTeam)))
+      unsigned handler = word(c, emeraldAddress(itemTable) + id * 44 + 36);
+      if (handler != emeraldAddress(0x080fe591) &&
+          !(handler == emeraldAddress(0x080fe5c9) && (cb == emeraldAddress(0x081b89f1) || cb == emeraldAddress(openTeam))))
         return false;
       // The medicine picker keeps the Party layout in the high nibble:
       // singles, doubles, or two trainers sharing a roster.
       unsigned layout = partner ? 0x21 : byte(c, 0x0202406c) == 4 ? 0x11 : 0x01;
-      return cb == 0x081b89f1 ||
-             (word(c, team + 4) == returnBag && byte(c, team + 12) == layout &&
+      return cb == emeraldAddress(0x081b89f1) ||
+             (word(c, team + 4) == emeraldAddress(returnBag) && byte(c, team + 12) == layout &&
               byte(c, team + 15) == 3);
     }
-    if (cb == 0x081b89f1 || !fieldBag(c)) return false;
-    bool medicine = word(c, itemTable + id*44 + 28) == 0x080fdea1;
-    if (cb == openUse) return medicine;
-    if (cb == openGive) return byte(c, bag+9) != 4;
-    if (word(c, team+4) != returnBag || byte(c, team+12) != 0) return false;
+    if (cb == emeraldAddress(0x081b89f1) || !fieldBag(c)) return false;
+    bool medicine = word(c, emeraldAddress(itemTable) + id*44 + 28) == emeraldAddress(0x080fdea1);
+    if (cb == emeraldAddress(openUse)) return medicine;
+    if (cb == emeraldAddress(openGive)) return byte(c, bag+9) != 4;
+    if (word(c, team+4) != emeraldAddress(returnBag) || byte(c, team+12) != 0) return false;
     if (byte(c, team+15) == 5) return half(c, team+16) == id && byte(c, bag+9) != 4;
     return byte(c, team+15) == 3 && medicine;
 }
@@ -168,7 +169,7 @@ static bool tossAmount(const GameReadPort *c, BagMenuState *s) {
   // gStringVar4 now holds only ×01. Expand the original ROM template.
   char prefix[64], suffix[24];
   if (s->selectedQuantity < 2 ||
-      !menuTextUntil(c, 0x085e8ee0, 24, prefix, sizeof(prefix), 0xfd) ||
+      !menuTextUntil(c, emeraldAddress(0x085e8ee0), 24, prefix, sizeof(prefix), 0xfd) ||
       !menuText(c, 0x085e8ef4, 5, suffix, sizeof(suffix)))
     return false;
   s->prompt = BagTossAmount;
@@ -187,20 +188,20 @@ bool bagMoveTarget(void) {
   if (!c || !c->advanced)
     return false;
   unsigned cb = word(c, callback);
-  if (cb != runTeam &&
-      !((cb == 0x081b9141 || cb == 0x08059d41 || cb == 0x080a92f9 ||
-         cb == 0x080a933d || cb == 0x08038421) &&
-        word(c, task) == closeTeam))
+  if (cb != emeraldAddress(runTeam) &&
+      !((cb == emeraldAddress(0x081b9141) || cb == emeraldAddress(0x08059d41) || cb == emeraldAddress(0x080a92f9) ||
+         cb == emeraldAddress(0x080a933d) || cb == emeraldAddress(0x08038421)) &&
+        word(c, task) == emeraldAddress(closeTeam)))
     return false;
   unsigned id = half(c, bag + 40);
-  if (!id || id >= 377 || half(c, itemTable + id * 44 + 14) != id ||
-      word(c, team + 4) != returnBag || byte(c, team + 15) != 3)
+  if (!id || id >= 377 || half(c, emeraldAddress(itemTable) + id * 44 + 14) != id ||
+      word(c, team + 4) != emeraldAddress(returnBag) || byte(c, team + 15) != 3)
     return false;
   unsigned layout = byte(c, team + 12);
   if (!layout)
-    return cb == runTeam && pyramidRoute(c) == PyramidField &&
-           word(c, itemTable + id * 44 + 28) == 0x080fdef5;
-  if (word(c, itemTable + id * 44 + 36) != 0x080fe5c9)
+    return cb == emeraldAddress(runTeam) && pyramidRoute(c) == PyramidField &&
+           word(c, emeraldAddress(itemTable) + id * 44 + 28) == emeraldAddress(0x080fdef5);
+  if (word(c, emeraldAddress(itemTable) + id * 44 + 36) != emeraldAddress(0x080fe5c9))
     return false;
   if (pyramidRoute(c) == PyramidBattle)
     return layout == 1 && pyramidChallenge(c);
@@ -215,33 +216,33 @@ bool bagMoveTarget(void) {
 // The field callback is consumed before the last loader frame. From
 // there require the live item task, never just the saved item pointer.
 static bool bikeUse(const GameReadPort *c, unsigned cb) {
-  if (cb != 0x080860c9 && cb != 0x080860f5 && cb != 0x08085e5d)
+  if (cb != emeraldAddress(0x080860c9) && cb != emeraldAddress(0x080860f5) && cb != emeraldAddress(0x08085e5d))
     return false;
-  if (c->crc32 != 0x1f1c08fb || !byte(c, 0x03000f2c) ||
-      word(c, 0x0203a0f4) != 0x080fd359 || !fieldBag(c) ||
-      word(c, 0x03005df4) != 0x0809fc25 || byte(c, bag + 9) != 4)
+  if (c->crc32 != emeraldCRC() || !byte(c, 0x03000f2c) ||
+      word(c, 0x0203a0f4) != emeraldAddress(0x080fd359) || !fieldBag(c) ||
+      word(c, 0x03005df4) != emeraldAddress(0x0809fc25) || byte(c, bag + 9) != 4)
     return false;
   unsigned id = half(c, bag + 40);
-  if (!validItem(c, id) || word(c, itemTable + id * 44 + 28) != 0x080fd299)
+  if (!validItem(c, id) || word(c, emeraldAddress(itemTable) + id * 44 + 28) != emeraldAddress(0x080fd299))
     return false;
   unsigned stage = byte(c, 0x030026f8), after = word(c, 0x03005dac);
-  if (cb == 0x080860c9)
-    return !stage && after == 0x080fd125 && word(c, task) == exitBag;
-  if (cb == 0x080860f5 && stage < 3)
-    return after == 0x080fd125;
-  if (after || stage != (cb == 0x080860f5 ? 3 : 0))
+  if (cb == emeraldAddress(0x080860c9))
+    return !stage && after == emeraldAddress(0x080fd125) && word(c, task) == emeraldAddress(exitBag);
+  if (cb == emeraldAddress(0x080860f5) && stage < 3)
+    return after == emeraldAddress(0x080fd125);
+  if (after || stage != (cb == emeraldAddress(0x080860f5) ? 3 : 0))
     return false;
   for (unsigned p = task; p < task + 16 * 40; p += 40)
-    if (byte(c, p + 4) == 1 && word(c, p) == 0x080fd13d)
+    if (byte(c, p + 4) == 1 && word(c, p) == emeraldAddress(0x080fd13d))
       return true;
   return false;
 }
 
 // Special 0197/19 opens the Show picker, returning to the same lobby script.
 static bool apprenticeBag(const GameReadPort *c) {
-  return byte(c, bag + 8) == 9 && word(c, bag + 4) == 0x081ade6d &&
-         c->crc32 == 0x1f1c08fb && word(c, 0x03000e48) == 0x082b6b19 &&
-         word(c, 0x0203731c) == 0x0853b764 && half(c, 0x020375f2) == 6;
+  return byte(c, bag + 8) == 9 && word(c, bag + 4) == emeraldAddress(0x081ade6d) &&
+         c->crc32 == emeraldCRC() && word(c, 0x03000e48) == emeraldAddress(0x082b6b19) &&
+         word(c, 0x0203731c) == emeraldAddress(0x0853b764) && half(c, 0x020375f2) == 6;
 }
 
 bool bagMenuVisible(void) {
@@ -249,9 +250,9 @@ bool bagMenuVisible(void) {
     if (!c || !c->advanced)
       return false;
     unsigned cb = word(c, callback);
-    if ((cb == reloadBag || cb == runBag) && apprenticeBag(c))
+    if ((cb == emeraldAddress(reloadBag) || cb == emeraldAddress(runBag)) && apprenticeBag(c))
       return true;
-    if (cb == pyramidRun)
+    if (cb == emeraldAddress(pyramidRun))
       return pyramidRoute(c) != PyramidNone;
     if (bagMoveTarget())
       return false;
@@ -259,30 +260,30 @@ bool bagMenuVisible(void) {
       return true;
     if (bikeUse(c, cb))
       return true;
-    if (cb != runBag) {
+    if (cb != emeraldAddress(runBag)) {
       // Start has committed to Bag before the old location (possibly
       // battle) is overwritten. The shared loader needs the new route.
-      if (cb == openFieldBag)
-        return word(c, 0x03005df4) == 0x0809fc25;
-      if (cb == reloadBag && (fieldBag(c) || lilycoveBagActions(c)))
+      if (cb == emeraldAddress(openFieldBag))
+        return word(c, 0x03005df4) == emeraldAddress(0x0809fc25);
+      if (cb == emeraldAddress(reloadBag) && (fieldBag(c) || lilycoveBagActions(c)))
         return true;
-      if (cb == returnBag && fieldBag(c) && word(c, team + 4) == returnBag &&
-          byte(c, team + 12) == 0 && word(c, task) == closeTeam)
+      if (cb == emeraldAddress(returnBag) && fieldBag(c) && word(c, team + 4) == emeraldAddress(returnBag) &&
+          byte(c, team + 12) == 0 && word(c, task) == emeraldAddress(closeTeam))
         return true;
       // Returning from the field Bag temporarily destroys both the item
       // list and map. Hold the previous page, with input disabled, only
       // through the reload that rebuilds the Start menu.
-      if ((cb == fieldReturn || cb == 0x080860f5) && fieldBag(c) &&
-          word(c, 0x03005df4) == 0x0809fc25) {
-        if (cb == fieldReturn)
-          return word(c, task) == exitBag;
+      if ((cb == emeraldAddress(fieldReturn) || cb == emeraldAddress(0x080860f5)) && fieldBag(c) &&
+          word(c, 0x03005df4) == emeraldAddress(0x0809fc25)) {
+        if (cb == emeraldAddress(fieldReturn))
+          return word(c, task) == emeraldAddress(exitBag);
         unsigned after = word(c, 0x03005db0);
-        if (after == 0x080af6a5 || after == 0x0809fa01)
+        if (after == emeraldAddress(0x080af6a5) || after == emeraldAddress(0x0809fa01))
           return true;
         if (!after) {
           for (unsigned i = 0; i < 16; ++i) {
             unsigned p = task + 40 * i;
-            if (byte(c, p + 4) == 1 && word(c, p) == 0x080af661)
+            if (byte(c, p + 4) == 1 && word(c, p) == emeraldAddress(0x080af661))
               return true;
           }
         }
@@ -291,8 +292,8 @@ bool bagMenuVisible(void) {
         return true;
       // Fade back to the controlled player's battle, including the
       // distinct successful medicine return through the party menu.
-      if (cb == 0x08059d51 || cb == 0x081b9141 || cb == 0x08059d41 ||
-          cb == 0x080a92f9 || cb == 0x080a933d || cb == 0x08038421)
+      if (cb == emeraldAddress(0x08059d51) || cb == emeraldAddress(0x081b9141) || cb == emeraldAddress(0x08059d41) ||
+          cb == emeraldAddress(0x080a92f9) || cb == emeraldAddress(0x080a933d) || cb == emeraldAddress(0x08038421))
         return partnerBag(c) || localBattleBag(c);
       return recipient(c, cb);
     }
@@ -308,7 +309,7 @@ bool bagMenuVisible(void) {
       return partnerBag(c);
     if (flags == BattleHillPair || flags == BattleHillSingle)
       return localBattleBag(c);
-    return dest == 0x08059d51 && location == 1 &&
+    return dest == emeraldAddress(0x08059d51) && location == 1 &&
            (battlePlainSingle(flags) ||
             flags == BattleTrainerDouble || flags == BattleTwoTrainers);
 }
@@ -317,7 +318,7 @@ static unsigned listData(const GameReadPort *c) {
     unsigned id = half(c, task + 8);
     if (id >= 16) return 0;
     unsigned list = task + 40 * id;
-    if (!byte(c, list + 4) || word(c, list) != 0x081ae459) return 0;
+    if (!byte(c, list + 4) || word(c, list) != emeraldAddress(0x081ae459)) return 0;
     return list + 8;
 }
 
@@ -334,8 +335,8 @@ static bool bagPrinted(const GameReadPort *c, BagMenuState *s, bool question,
   unsigned end = word(c, printer), active = byte(c, printer + 27),
            step = byte(c, printer + 28);
   unsigned start = string4;
-  if (word(c, task) == useResult && end >= noEffect && end <= noEffect + 28)
-    start = noEffect;
+  if (word(c, task) == emeraldAddress(useResult) && end >= emeraldAddress(noEffect) && end <= emeraldAddress(noEffect) + 28)
+    start = emeraldAddress(noEffect);
   if (byte(c, printer + 4) != slot || byte(c, printer + 5) != 1 || active > 1 ||
       step > 6 || end < start || end > start + 256 ||
       (question && (active || end == start || byte(c, end - 1) != 255)))
@@ -410,31 +411,31 @@ static bool bagPrinted(const GameReadPort *c, BagMenuState *s, bool question,
 static bool selectedItem(const GameReadPort *c, BagMenuState *s) {
     s->item = half(c, bag+40);
     return (s->pyramid || validItem(c, s->item)) &&
-           menuText(c, itemTable + s->item * 44, 14, s->itemName,
+           menuText(c, emeraldAddress(itemTable) + s->item * 44, 14, s->itemName,
                     sizeof(s->itemName));
 }
 
 static int currentID(const GameReadPort *c, int pocket, int index);
 
 static bool readTeam(const GameReadPort *c, BagMenuState *s, unsigned cb, unsigned fn) {
-    if (cb != runTeam || fn == closeTeam) {
+    if (cb != emeraldAddress(runTeam) || fn == emeraldAddress(closeTeam)) {
         s->departing = true;
         s->ready = false;
         return true;
     }
     unsigned p = word(c, team);
     if (byte(c, task+4) != 1 || p < 0x02000000 || p > 0x0203ffe8 ||
-        word(c, p) != pickMember || word(c, window) != 0x1c0f0102 ||
+        word(c, p) != emeraldAddress(pickMember) || word(c, window) != 0x1c0f0102 ||
         !selectedItem(c, s)) return false;
     s->memberCount = byte(c, teamCount);
     s->memberCursor = byte(c, team+13);
     s->giving = byte(c, team+15) == 5;
     if (s->memberCount < 1 || s->memberCount > 6 ||
-        (s->memberCursor >= s->memberCount && !(fn == pickMember && s->memberCursor == 7)))
+        (s->memberCursor >= s->memberCount && !(fn == emeraldAddress(pickMember) && s->memberCursor == 7)))
         return false;
     // Before any commitment, the saved Bag position must still identify
     // this item. A successful use may already have removed its last unit.
-    if (fn == pickMember || fn == swapChoice) {
+    if (fn == emeraldAddress(pickMember) || fn == emeraldAddress(swapChoice)) {
         unsigned pos = bag + 12 + 2*s->pocket;
         int index = half(c, pos) + half(c, pos+10);
         if (s->pyramid) {
@@ -444,36 +445,36 @@ static bool readTeam(const GameReadPort *c, BagMenuState *s, unsigned cb, unsign
         } else if (currentID(c, s->pocket, index) != s->item)
           return false;
     }
-    if (fn == pickMember) {
+    if (fn == emeraldAddress(pickMember)) {
         s->prompt = BagTarget;
         return menuText(c, string4, 48, s->message, sizeof(s->message));
     }
     if (s->giving) {
-        if (fn == swapChoice) {
+        if (fn == emeraldAddress(swapChoice)) {
             s->prompt = BagSwapConfirm;
             s->choice = byte(c, menu+2);
             return s->choice < 2 && byte(c, menu+4) == 1 && byte(c, menu+5) == 8 &&
                 printed(c, s, true);
         }
-        if (fn != giveResult && fn != askSwap) return false;
-        if (!byte(c, printer+27) && fn == giveResult) {
+        if (fn != emeraldAddress(giveResult) && fn != emeraldAddress(askSwap)) return false;
+        if (!byte(c, printer+27) && fn == emeraldAddress(giveResult)) {
             s->departing = true;
             s->ready = false;
             return true;
         }
-    } else if (fn == restoreHP || fn == finishHP) {
-        if (word(c, task+36) != finishHP || half(c, task+8) > half(c, task+10)) return false;
+    } else if (fn == emeraldAddress(restoreHP) || fn == emeraldAddress(finishHP)) {
+        if (word(c, task+36) != emeraldAddress(finishHP) || half(c, task+8) > half(c, task+10)) return false;
         s->prompt = BagRestoreHP;
         s->ready = false;
         return true;
-    } else if (fn != useResult) return false;
+    } else if (fn != emeraldAddress(useResult)) return false;
     return printed(c, s, false);
 }
 
 bool bagMemberRead(int index, BagMember *out, uint32_t pixels[1024]) {
     const GameReadPort *c = gameReadFrame();
-    if (!c || !out || word(c, callback) != runTeam ||
-        (!recipient(c, runTeam) && !pyramidTeam(c)) || !byte(c, task + 4) ||
+    if (!c || !out || word(c, callback) != emeraldAddress(runTeam) ||
+        (!recipient(c, emeraldAddress(runTeam)) && !pyramidTeam(c)) || !byte(c, task + 4) ||
         word(c, window) != 0x1c0f0102 || index < 0 || index >= 6 ||
         index >= (int)byte(c, teamCount))
       return false;
@@ -487,7 +488,7 @@ bool bagMemberRead(int index, BagMember *out, uint32_t pixels[1024]) {
     if (!sheet) return false;
     *out = (BagMember){0};
     for (int i = 1; i <= 439; ++i) {
-        if (word(c, 0x0857bca8 + 4*i) == sheet) { out->species = i; break; }
+        if (word(c, emeraldAddress(0x0857bca8) + 4*i) == sheet) { out->species = i; break; }
     }
     if (out->species == 412 && (byte(c, record+19)&7) == 6) {
         strcpy(out->name, "EGG");
@@ -502,7 +503,7 @@ bool bagMemberRead(int index, BagMember *out, uint32_t pixels[1024]) {
     out->hp = half(c, record+86);
     out->maxHP = half(c, record+88);
     // The party record commits first. The visible meter follows task data[0].
-    if (word(c, task) == restoreHP && byte(c, team + 13) == (unsigned)index) {
+    if (word(c, task) == emeraldAddress(restoreHP) && byte(c, team + 13) == (unsigned)index) {
       out->hp = half(c, task + 8);
       out->targetHP = half(c, task + 10);
       if (out->targetHP < out->hp || out->targetHP > out->maxHP)
@@ -514,17 +515,17 @@ bool bagMemberRead(int index, BagMember *out, uint32_t pixels[1024]) {
 static bool itemPrompt(const GameReadPort *c, BagMenuState *s, unsigned fn, unsigned list) {
     if (!selectedItem(c, s)) return false;
     unsigned battleUse = localBattleBag(c) || partnerBag(c)
-                             ? word(c, itemTable + 44 * s->item + 36)
+                             ? word(c, emeraldAddress(itemTable) + 44 * s->item + 36)
                              : 0;
-    bool boost = s->pocket == 0 && battleUse == 0x080fe4b9;
-    if (boost && (fn != printing || word(c, afterPrint) != refresh)) {
+    bool boost = s->pocket == 0 && battleUse == emeraldAddress(0x080fe4b9);
+    if (boost && (fn != emeraldAddress(printing) || word(c, afterPrint) != emeraldAddress(refresh))) {
       // Battle stat items consume a stack before posting the result.
-      if (fn == 0x080fe441) {
+      if (fn == emeraldAddress(0x080fe441)) {
         s->prompt = BagUsing;
         s->ready = false;
         return true;
       }
-      if (fn != printing || word(c, afterPrint) != 0x080fe409 ||
+      if (fn != emeraldAddress(printing) || word(c, afterPrint) != emeraldAddress(0x080fe409) ||
           half(c, task + 28) != 6 || word(c, window) != 0x1b0f0201 ||
           byte(c, 0x0203a140) != 6)
         return false;
@@ -540,12 +541,12 @@ static bool itemPrompt(const GameReadPort *c, BagMenuState *s, unsigned fn, unsi
     }
     // Full storage, capped stats and failed escapes return to this list.
     // A successful escape still waits here for a tap before closing the Bag.
-    bool ball = s->pocket == 1 && battleUse == 0x080fe395;
-    bool escape = s->pocket == 0 && battleUse == 0x080fe5e5;
-    if (fn == printing && half(c, task + 28) == 6 &&
-        ((word(c, afterPrint) == refresh &&
+    bool ball = s->pocket == 1 && battleUse == emeraldAddress(0x080fe395);
+    bool escape = s->pocket == 0 && battleUse == emeraldAddress(0x080fe5e5);
+    if (fn == emeraldAddress(printing) && half(c, task + 28) == 6 &&
+        ((word(c, afterPrint) == emeraldAddress(refresh) &&
           (fieldBag(c) || ball || boost || escape)) ||
-         (word(c, afterPrint) == closing && escape && !s->trainerBattle))) {
+         (word(c, afterPrint) == emeraldAddress(closing) && escape && !s->trainerBattle))) {
       // A final use can remove the stack before this message starts. When
       // redrawing, the stock column immediately overwrites the text buffer.
       if (!byte(c, printer + 27)) {
@@ -558,15 +559,15 @@ static bool itemPrompt(const GameReadPort *c, BagMenuState *s, unsigned fn, unsi
     }
     if (!fieldBag(c))
       return false;
-    if ((fn == 0x080fe125 || fn == 0x080fe165) &&
-        word(c, itemTable + 44*s->item + 28) == 0x080fe0bd) {
+    if ((fn == emeraldAddress(0x080fe125) || fn == emeraldAddress(0x080fe165)) &&
+        word(c, emeraldAddress(itemTable) + 44*s->item + 28) == emeraldAddress(0x080fe0bd)) {
         s->prompt = BagUsing; // REPEL wind-up, no input
         s->ready = false;
         return true;
     }
-    if (fn != amount && fn != yesNo && fn != tossed) return false;
-    if (fn == yesNo && (word(c, 0x0203a138) != 0x081ad0cd ||
-        word(c, 0x0203a13c) != 0x081ad011)) return false;
+    if (fn != emeraldAddress(amount) && fn != emeraldAddress(yesNo) && fn != emeraldAddress(tossed)) return false;
+    if (fn == emeraldAddress(yesNo) && (word(c, 0x0203a138) != emeraldAddress(0x081ad0cd) ||
+        word(c, 0x0203a13c) != emeraldAddress(0x081ad011))) return false;
     if (s->pocket == 2 || s->pocket == 4) return false;
     s->cursor = half(c, task+10);
     s->selectedQuantity = half(c, task+12);
@@ -574,8 +575,8 @@ static bool itemPrompt(const GameReadPort *c, BagMenuState *s, unsigned fn, unsi
     if (s->quantity < 1 || s->quantity > s->selectedQuantity ||
         s->selectedQuantity > (s->pocket == 3 ? 999 : 99)) return false;
     // Window destruction and rebuilding the list can span multiple VBlanks.
-    if ((fn != tossed && word(c, window) == 0xff) ||
-        (fn == tossed && (half(c, 0x030022ec)&3) && byte(c, string4) != byte(c, 0x085e8ef9))) {
+    if ((fn != emeraldAddress(tossed) && word(c, window) == 0xff) ||
+        (fn == emeraldAddress(tossed) && (half(c, 0x030022ec)&3) && byte(c, string4) != byte(c, emeraldAddress(0x085e8ef9)))) {
         s->changing = true;
         s->ready = false;
         return true;
@@ -583,10 +584,10 @@ static bool itemPrompt(const GameReadPort *c, BagMenuState *s, unsigned fn, unsi
     if (!list || s->cursor != (int)(half(c, list+24) + half(c, list+26)) ||
         s->cursor+1 >= (int)half(c, list+12) || currentID(c, s->pocket, s->cursor) != s->item)
         return false;
-    if (fn == amount) {
+    if (fn == emeraldAddress(amount)) {
       return word(c, window) == 0x05111801 && tossAmount(c, s);
     }
-    if (fn == yesNo) {
+    if (fn == emeraldAddress(yesNo)) {
         s->choice = byte(c, menu+2);
         if (word(c, window) != 0x050f1801 || byte(c, menu+4) != 1 ||
             byte(c, menu+5) != 6 || s->choice > 1) return false;
@@ -626,7 +627,7 @@ static bool loadingPocket(const GameReadPort *c, BagMenuState *s,
     if ((unsigned)s->pocket >= sizeof(capacities) ||
         limit != capacities[s->pocket])
       return false;
-    if (word(c, callback) == 0x08038421) {
+    if (word(c, callback) == emeraldAddress(0x08038421)) {
       unsigned fade = (half(c, 0x02037fd8) >> 6) & 31;
       if (fade <= 16)
         s->lift = 16 - fade;
@@ -645,7 +646,7 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
     unsigned cb = word(c, callback);
     PyramidTransfer transit = pyramidTransfer(c, cb);
     bool pyramid =
-        cb == pyramidRun || pyramidTeam(c) || transit.route != PyramidNone;
+        cb == emeraldAddress(pyramidRun) || pyramidTeam(c) || transit.route != PyramidNone;
     if (pyramid)
       pocket = 0;
     if (pocket >= 5) return false;
@@ -662,7 +663,7 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
     }
     if (pyramid) {
       out->pyramid = pyramidRoute(c);
-      if (cb == pyramidRun)
+      if (cb == emeraldAddress(pyramidRun))
         return pyramidRead(c, out, actions);
     }
     if (bikeUse(c, cb)) {
@@ -671,21 +672,21 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
       return selectedItem(c, out);
     }
     unsigned lady = lilycoveBagActions(c);
-    if ((cb == reloadBag && (lady || apprenticeBag(c))) || cb == openFieldBag ||
-        ((cb == reloadBag || cb == returnBag) && fieldBag(c)))
+    if ((cb == emeraldAddress(reloadBag) && (lady || apprenticeBag(c))) || cb == emeraldAddress(openFieldBag) ||
+        ((cb == emeraldAddress(reloadBag) || cb == emeraldAddress(returnBag)) && fieldBag(c)))
       return loadingPocket(c, out, BagEnteringField);
     if (openingItems(c, cb))
       return loadingPocket(c, out, BagEnteringBattle);
-    if (cb != runBag) return readTeam(c, out, cb, fn);
+    if (cb != emeraldAddress(runBag)) return readTeam(c, out, cb, fn);
     out->blending = blenderBag(c);
     out->trainerBattle = byte(c,bag+8) == 1 && (word(c,0x02022fec) & 8);
     if (p < 0x02000000 || p > 0x0203f700 || !byte(c, task + 4)) return false;
     // After declining a TM/HM, the prompt is already gone but its
     // task survives while the cartridge rebuilds the pocket. Show the
     // current inventory with input suspended until the cursor is live.
-    if (fn == yesNo && fieldBag(c) && pocket == 2 &&
-        word(c, afterPrint) == 0x080fe025 && word(c, window) == 0xff &&
-        word(c, 0x0203a138) == 0x080fe03d && word(c, 0x0203a13c) == refresh) {
+    if (fn == emeraldAddress(yesNo) && fieldBag(c) && pocket == 2 &&
+        word(c, afterPrint) == emeraldAddress(0x080fe025) && word(c, window) == 0xff &&
+        word(c, 0x0203a138) == emeraldAddress(0x080fe03d) && word(c, 0x0203a13c) == emeraldAddress(refresh)) {
       unsigned machine = half(c, bag + 40);
       return machine >= 289 && machine <= 346 &&
              loadingPocket(c, out, BagEnteringField) &&
@@ -696,13 +697,13 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
     unsigned list = listData(c);
     // The emulated VBlank can also catch the old choose task between
     // destroying its list and assigning the flip callback on the next line.
-    if (fn == flip || fn == closing || fn == exitBag || (!list && fn == choose)) {
-        out->departing = fn == closing || fn == exitBag;
+    if (fn == emeraldAddress(flip) || fn == emeraldAddress(closing) || fn == emeraldAddress(exitBag) || (!list && fn == emeraldAddress(choose))) {
+        out->departing = fn == emeraldAddress(closing) || fn == emeraldAddress(exitBag);
         out->changing = !out->departing;
         out->ready = false;
         return true;
     }
-    if (fn != choose && fn != context && fn != shortContext)
+    if (fn != emeraldAddress(choose) && fn != emeraldAddress(context) && fn != emeraldAddress(shortContext))
         return itemPrompt(c, out, fn, list);
     if (!list) return false;
     int count = half(c, list + 12), visible = half(c, list + 14);
@@ -711,15 +712,15 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
     if (count < 1 || count > limit + 1 || count > 65 || visible < 1 || visible > 8 ||
         first + visible > count || cursor >= visible) return false;
     int n = 0, selected = -1, stock = -1;
-    if (fn == context || fn == shortContext) {
+    if (fn == emeraldAddress(context) || fn == emeraldAddress(shortContext)) {
         n = byte(c, p + 0x828);
         selected = byte(c, menu+2);
         stock = half(c, task + 12);
         unsigned options = word(c, p + 0x820);
         if (lady &&
-            (fn != shortContext || options != (n == 1 ? 0x08614046 : lady)))
+            (fn != emeraldAddress(shortContext) || options != (n == 1 ? emeraldAddress(0x08614046) : lady)))
           return false;
-        bool valid = fn == shortContext ? (n == 1 || n == 2) : (n == 4 || n == 6);
+        bool valid = fn == emeraldAddress(shortContext) ? (n == 1 || n == 2) : (n == 4 || n == 6);
         // Items and Key Items build their field grid in the live Bag
         // (Use / Check, Register / Deselect). Battle uses static tables.
         bool dynamic = fieldBag(c) && (pocket == 0 || pocket == 4) &&
@@ -729,7 +730,7 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
         for (int i = 0; i < n; i++) {
             int id = byte(c, options + i);
             if (id > 9 && id != 14 && !(out->blending && id == 10) &&
-                !(id == 11 && options == 0x0861404b && apprenticeBag(c)) &&
+                !(id == 11 && options == emeraldAddress(0x0861404b) && apprenticeBag(c)) &&
                 !(lady && (id == 12 || id == 13)))
               return false;
             actions[i] = id;
@@ -738,7 +739,7 @@ bool bagMenuRead(BagMenuState *out, uint8_t actions[6]) {
     }
     // The list task starts before the stock tiles arrive. During
     // fade-in the cursor is live, but use the slots until input opens.
-    if (fn == choose && !out->ready &&
+    if (fn == emeraldAddress(choose) && !out->ready &&
         (fieldBag(c) || lady || apprenticeBag(c)))
       out->entry = BagEnteringField;
     out->first = first;
@@ -821,7 +822,7 @@ bool bagEntryRead(int index, char label[72], int *quantity) {
           return true;
         }
         unsigned id = pyramidPreview(c, index, quantity);
-        return id && menuText(c, itemTable + 44 * id, 14, label, 72);
+        return id && menuText(c, emeraldAddress(itemTable) + 44 * id, 14, label, 72);
       }
       unsigned p = word(c, pyramidMenu);
       unsigned name = word(c, p + 0x824 + 8 * index);
@@ -847,13 +848,13 @@ bool bagEntryRead(int index, char label[72], int *quantity) {
           return false;
         int n = id >= 339 ? snprintf(label, 72, "HM%02d ", id - 338)
                           : snprintf(label, 72, "№%02d ", id - 288);
-        if (!menuText(c, 0x0831977c + 13 * move, 13, label + n, 72 - n))
+        if (!menuText(c, emeraldAddress(0x0831977c) + 13 * move, 13, label + n, 72 - n))
           return false;
         if (id >= 339)
           return true;
       } else {
         int n = state.pocket == 3 ? snprintf(label, 72, "№%02d ", id - 132) : 0;
-        if (!menuText(c, itemTable + id * 44, 14, label + n, 72 - n))
+        if (!menuText(c, emeraldAddress(itemTable) + id * 44, 14, label + n, 72 - n))
           return false;
         if (state.pocket == 4)
           return true;
@@ -920,15 +921,15 @@ bool bagDescriptionRead(char detail[256]) {
     if (state.pyramid && !id)
       return false;
     if (id < 0) return false;
-    unsigned ptr = word(c, itemTable + id*44 + 20);
+    unsigned ptr = word(c, emeraldAddress(itemTable) + id*44 + 20);
     return ptr >= 0x08000000 && ptr <= 0x08ffff80 && menuText(c, ptr, 128, detail, 256);
 }
 
 bool bagIconRead(uint32_t pixels[1024]) {
     if (!pixels || !bagMenuVisible()) return false;
     const GameReadPort *c = gameReadFrame();
-    bool pyramid = word(c, callback) == pyramidRun;
-    if (!pyramid && word(c, callback) != runBag)
+    bool pyramid = word(c, callback) == emeraldAddress(pyramidRun);
+    if (!pyramid && word(c, callback) != emeraldAddress(runBag))
       return false;
     unsigned state = word(c, pyramid ? pyramidMenu : bag);
     if (state < 0x02000000 || state > 0x0203f700) return false;

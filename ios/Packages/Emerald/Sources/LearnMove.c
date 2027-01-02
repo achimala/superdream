@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "LearnMove.h"
 #include "BagIcon.h"
@@ -23,10 +24,10 @@ enum {
 };
 
 static bool emerald(const GameReadPort *c) {
-    if (!c || !c->advanced || word(c, 0x080000ac) != 0x45455042 ||
+    if (!c || !c->advanced || word(c, 0x080000ac) != emeraldCode() ||
         byte(c, 0x080000bc)) return false;
     uint32_t crc = c->crc32;
-    return crc == 0x1f1c08fb;
+    return crc == emeraldCRC();
 }
 
 static bool romText(const GameReadPort *c, unsigned p, char *out, unsigned capacity) {
@@ -39,7 +40,7 @@ bool learnMoveDetail(int id, int pp, int boosts, LearnMoveDetail *out) {
     const GameReadPort *c = gameReadFrame();
     if (!out || id < 1 || id > 354 || boosts < 0 || boosts > 3 || pp < -1 ||
         (pp == -1 && boosts) || !emerald(c)) return false;
-    unsigned data = 0x0831c898 + 12*id, contest = 0x0858c2b4 + 8*id;
+    unsigned data = emeraldAddress(0x0831c898) + 12*id, contest = emeraldAddress(0x0858c2b4) + 8*id;
     unsigned type = byte(c, data+2), effect = byte(c, contest), category = byte(c, contest+1) & 7;
     int base = byte(c, data+4), maximum = base + base*boosts/5;
     if (type > 17 || effect > 47 || category > 4 || !base || pp > maximum) return false;
@@ -49,17 +50,17 @@ bool learnMoveDetail(int id, int pp, int boosts, LearnMoveDetail *out) {
     *out = (LearnMoveDetail){.move = {
         .id = id, .pp = pp < 0 ? base : pp, .maxPP = maximum,
         .power = byte(c, data+1), .accuracy = byte(c, data+3), .category = category,
-        .appeal = byte(c, 0x0858cdcc + 4*effect + 1)/10,
-        .jam = byte(c, 0x0858cdcc + 4*effect + 2)/10
+        .appeal = byte(c, emeraldAddress(0x0858cdcc) + 4*effect + 1)/10,
+        .jam = byte(c, emeraldAddress(0x0858cdcc) + 4*effect + 2)/10
     }};
     for (int i = 0; i < 8; ++i)
-        if (half(c, 0x08329eea + 2*i) == (unsigned)id) out->hm = true;
+        if (half(c, emeraldAddress(0x08329eea) + 2*i) == (unsigned)id) out->hm = true;
     PartyMove *m = &out->move;
-    return romText(c, 0x0831977c + 13*id, m->name, sizeof(m->name)) &&
-           romText(c, 0x0831ae38 + 7*type, m->type, sizeof(m->type)) &&
-           romText(c, word(c, 0x0861c524 + 4*(id-1)), m->description, sizeof(m->description)) &&
-           romText(c, categories[category], out->contest, sizeof(out->contest)) &&
-           romText(c, word(c, 0x08587c50 + 4*effect), m->effect, sizeof(m->effect));
+    return romText(c, emeraldAddress(0x0831977c) + 13*id, m->name, sizeof(m->name)) &&
+           romText(c, emeraldAddress(0x0831ae38) + 7*type, m->type, sizeof(m->type)) &&
+           romText(c, word(c, emeraldAddress(0x0861c524) + 4*(id-1)), m->description, sizeof(m->description)) &&
+           romText(c, emeraldAddress(categories[category]), out->contest, sizeof(out->contest)) &&
+           romText(c, word(c, emeraldAddress(0x08587c50) + 4*effect), m->effect, sizeof(m->effect));
 }
 
 // Read only what window zero has actually printed. Both callers expand
@@ -110,11 +111,11 @@ static bool message(const GameReadPort *c, LearnMoveState *s) {
 static bool battlePage(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
     // PC and communication bytes can outlive their script. Only the
     // level-up script's exact print / choice instructions own this UI.
-    if (word(c, battleMain) != 0x0803e019) return false;
+    if (word(c, battleMain) != emeraldAddress(0x0803e019)) return false;
     unsigned pc = word(c, script), step = byte(c, learnStep);
-    if (cb != battle) return pc == 0x082dabf4 && step == 3;
+    if (cb != emeraldAddress(battle)) return pc == emeraldAddress(0x082dabf4) && step == 3;
     s->step = pc;
-    switch (pc) {
+    switch (emeraldKey(pc)) {
         case 0x082dabe3: case 0x082dabe4: case 0x082dabf9:
         case 0x082dac08: case 0x082dac10:
             return true; // script dispatch, before the printer owns window zero
@@ -122,7 +123,7 @@ static bool battlePage(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
         case 0x082dac03: // Stop learning?
             if (step != 1) return step <= 5;
             if (word(c, 0x02024068)) return false;
-            s->mode = pc == 0x082dabf4 ? LearnReplace : LearnStop;
+            s->mode = pc == emeraldAddress(0x082dabf4) ? LearnReplace : LearnStop;
             break;
         case 0x082dac19: case 0x082dac1a: case 0x082dac1d:
             // Learning into an empty slot jumps straight to this fanfare.
@@ -148,24 +149,24 @@ static unsigned activeTask(const GameReadPort *c, unsigned function) {
 // Its battle PC and expanded text can both persist long after control returns.
 static bool trainerVictory(const GameReadPort *c) {
     return word(c, 0x02022fec) == 0x0c && byte(c, 0x0202433a) == 1 &&
-           !word(c, 0x02024068) && word(c, script) == 0x082da96c &&
-           word(c, callback+4) == 0x080b1919 && byte(c, 0x03000f2c);
+           !word(c, 0x02024068) && word(c, script) == emeraldAddress(0x082da96c) &&
+           word(c, callback+4) == emeraldAddress(0x080b1919) && byte(c, 0x03000f2c);
 }
 
 // Phases 15 and 16 also close ordinary evolutions. Match the entire
 // finished line against the ROM template, evolved nickname and move.
 static bool finishedResult(const GameReadPort *c, unsigned t, unsigned step, LearnMoveState *s) {
     unsigned slot = half(c, t+28), count = byte(c, partyCount);
-    if (!trainerVictory(c) || word(c, battleMain) != waitEvolution ||
+    if (!trainerVictory(c) || word(c, battleMain) != emeraldAddress(waitEvolution) ||
         half(c, t+14) != 0x81 || half(c, t+26) || slot >= count || count > 6 ||
         byte(c, printer+27) || byte(c, printer+28)) return false;
-    unsigned pattern = step == 9 ? 0x085c9bba : 0x085c9c59;
+    unsigned pattern = step == 9 ? emeraldAddress(0x085c9bba) : emeraldAddress(0x085c9c59);
     unsigned p = displayed;
     for (;;) {
         unsigned ch = byte(c, pattern++);
         if (ch == 0xfd) {
             unsigned index = byte(c, pattern++);
-            unsigned src = index ? 0x0831977c + 13*s->candidate : playerParty + 100*slot + 8;
+            unsigned src = index ? emeraldAddress(0x0831977c) + 13*s->candidate : playerParty + 100*slot + 8;
             unsigned limit = index ? 12 : 10;
             for (unsigned i = 0; i < limit && byte(c, src+i) != 0xff; ++i)
                 if (byte(c, p++) != byte(c, src+i)) return false;
@@ -203,23 +204,23 @@ bool learnMoveReturning(int candidate, uint32_t fadedAt) {
     unsigned main = word(c, battleMain);
     switch (word(c, callback)) {
         case battle:
-            return (main == waitEvolution || main == checkEvolution || main == endBattle) &&
-                   !activeTask(c, evolutionTask) && ((half(c, fade-3) >> 6) & 31) == 16;
+            return (main == emeraldAddress(waitEvolution) || main == emeraldAddress(checkEvolution) || main == emeraldAddress(endBattle)) &&
+                   !activeTask(c, emeraldAddress(evolutionTask)) && ((half(c, fade-3) >> 6) & 31) == 16;
         case returnField: case reloadField:
             // The loader resets palettes and installs overworld tasks under black.
-            return main == endBattle && word(c, callback-4) == 0x08085e05 &&
+            return main == emeraldAddress(endBattle) && word(c, callback-4) == emeraldAddress(0x08085e05) &&
                    byte(c, 0x030026f8) <= 3;
         default: return false;
     }
 }
 
 static bool evolutionPage(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
-    unsigned t = activeTask(c, evolutionTask);
+    unsigned t = activeTask(c, emeraldAddress(evolutionTask));
     if (!t) return false;
     unsigned state = half(c, t+8), step = half(c, t+20);
     s->step = state*256 + step;
     s->evolution = true;
-    if (cb == returnEvolution) return state == 22 && step == 6;
+    if (cb == emeraldAddress(returnEvolution)) return state == 22 && step == 6;
     if ((state == 15 && step == 9) || (state == 16 && (step == 9 || step == 11))) {
         return finishedResult(c, t, step, s) && (state == 15 || resultFade(c, s));
     }
@@ -247,35 +248,35 @@ static bool picker(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
     if (p < 0x02000000 || p > 0x0203be00 || (p & 3) || word(c, p) != playerParty ||
         byte(c, p+0x40bc) != 3 || half(c, p+0x40c4) != (unsigned)s->candidate) return false;
     unsigned dest = word(c, p+4);
-    if (dest == returnEvolution) {
+    if (dest == emeraldAddress(returnEvolution)) {
         if (!evolutionPage(c, dest, s)) return false;
-    } else if (dest == returnTeaching) {
+    } else if (dest == emeraldAddress(returnTeaching)) {
       if ((!s->machine && !s->tutor) ||
           byte(c, p + 0x40be) != byte(c, partyState + 13))
         return false;
-    } else if (dest == returnReminder) {
+    } else if (dest == emeraldAddress(returnReminder)) {
         if (!s->reminder || byte(c, p+0x40be) != half(c, reminderSlot)) return false;
-    } else if (dest != returnBattle || !battlePage(c, dest, s)) return false;
+    } else if (dest != emeraldAddress(returnBattle) || !battlePage(c, dest, s)) return false;
     // The loader publishes the pointer several frames before it copies
     // the Pokémon. Keep the prior page inert until the task takes over.
-    if (cb == loadSummary) return true;
+    if (cb == emeraldAddress(loadSummary)) return true;
 
     // Task zero is still the evolution task in the second flow.
-    unsigned t = activeTask(c, selectMove);
-    if (!t && !activeTask(c, enter) && !activeTask(c, leave)) {
-        unsigned turn = activeTask(c, turnPage);
-        if (!turn) turn = activeTask(c, finishPage);
+    unsigned t = activeTask(c, emeraldAddress(selectMove));
+    if (!t && !activeTask(c, emeraldAddress(enter)) && !activeTask(c, emeraldAddress(leave))) {
+        unsigned turn = activeTask(c, emeraldAddress(turnPage));
+        if (!turn) turn = activeTask(c, emeraldAddress(finishPage));
         // Machine teaching and the Reminder share the Contest -> Battle scroll.
         // Both retain the picker continuation but neither accepts input.
-        if (!turn && (s->reminder || dest == returnTeaching) &&
+        if (!turn && (s->reminder || dest == emeraldAddress(returnTeaching)) &&
             byte(c, p + 0x40c0) == 2) {
-          turn = activeTask(c, 0x081c0cc5);
+          turn = activeTask(c, emeraldAddress(0x081c0cc5));
           if (!turn)
-            turn = activeTask(c, 0x081c0d45);
+            turn = activeTask(c, emeraldAddress(0x081c0d45));
         }
         if (turn) {
-            if (word(c, turn+36) != selectMove) return false;
-        } else if (!activeTask(c, rejectHM)) return false;
+            if (word(c, turn+36) != emeraldAddress(selectMove)) return false;
+        } else if (!activeTask(c, emeraldAddress(rejectHM))) return false;
         else s->mode = LearnBlocked;
     }
     unsigned slot = byte(c, p+0x40be), count = byte(c, partyCount);
@@ -297,7 +298,7 @@ static bool picker(const GameReadPort *c, unsigned cb, LearnMoveState *s) {
         s->known[i] = (LearnSlot){id, byte(c, p+0x8c+i), (byte(c, p+0x78) >> (2*i)) & 3};
     }
     if (s->mode == LearnBlocked) {
-        if (!romText(c, 0x085ea4cb, s->message, sizeof(s->message))) return false;
+        if (!romText(c, emeraldAddress(0x085ea4cb), s->message, sizeof(s->message))) return false;
     } else s->mode = LearnPicker;
     s->ready = (t || s->mode == LearnBlocked) && !(byte(c, fade) & 128);
     return true;
@@ -315,9 +316,9 @@ bool learnMoveRead(LearnMoveState *out) {
         case loadSummary: case runSummary: {
             unsigned p = word(c, summary);
             if (p < 0x02000000 || p > 0x0203be00 || (p&3)) return false;
-            if (word(c, p+4) == returnTeaching && !teaching(c, cb, &s)) return false;
-            if (word(c, p+4) == returnReminder) {
-                if (!atReminder(c, 0x08201418)) return false;
+            if (word(c, p+4) == emeraldAddress(returnTeaching) && !teaching(c, cb, &s)) return false;
+            if (word(c, p+4) == emeraldAddress(returnReminder)) {
+                if (!atReminder(c, emeraldAddress(0x08201418))) return false;
                 s.reminder = true;
                 s.candidate = half(c, p+0x40c4);
             }

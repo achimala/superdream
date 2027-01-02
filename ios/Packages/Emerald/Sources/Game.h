@@ -1,3 +1,4 @@
+#include "Edition.h"
 #ifndef GAME_H
 #define GAME_H
 #include "Factory.h"

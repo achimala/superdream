@@ -13,23 +13,12 @@ struct TileKey {
     let safari: Bool
     var label: String { "\(bank.rawValue)/\(code)" }
 
-    init(tileset: Int, code: Int, safari: Bool = false, cottage: Bool = false) throws {
-        self.safari = safari
-        switch tileset {
-        case 0x3dfb6c where cottage: bank = .cottage
-        case 0x3df7dc where safari: bank = .lilycove
-        case 0x3df704: bank = .general
-        case 0x3df71c: bank = .petalburg
-        case 0x3df734: bank = .rustboro
-        case 0x3df884: bank = .building
-        case 0x3dfaf4: bank = .home
-        case 0x3dfb0c: bank = .lab
-        case 0x3dfa94: bank = .truck
-        case 0x3df8b4: bank = .center
-        case 0x3dfb9c: bank = .stone
-        case 0x3dfb3c: bank = .hall
-        default: throw TerrainError("unsupported tileset \(tileset)")
+    init(bank: Bank?, code: Int, safari: Bool = false, cottage: Bool = false) throws {
+        guard let bank, bank != .cottage || cottage, bank != .lilycove || safari else {
+            throw TerrainError("unsupported tileset")
         }
+        self.safari = safari
+        self.bank = bank
         self.code = code
     }
 

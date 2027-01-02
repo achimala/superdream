@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "BagText.h"
 #include "Game.h"
 #include "GameRead.h"
@@ -25,7 +26,7 @@ static unsigned task(const GameReadPort *g, unsigned fn) {
 
 static bool label(const GameReadPort *g, unsigned list, unsigned index,
                   char *dst, size_t n) {
-  unsigned entry = 0x0858b760 + 8 * list, actions = g->word(entry);
+  unsigned entry = emeraldAddress(0x0858b760) + 8 * list, actions = g->word(entry);
   if (index >= g->word(entry + 4) || actions < 0x08000000 ||
       actions > 0x08ffffc0)
     return false;
@@ -40,7 +41,7 @@ static bool label(const GameReadPort *g, unsigned list, unsigned index,
 static bool desk(const GameReadPort *g, unsigned pc, ContestEntryState *s,
                  ContestEntryRow *rows) {
   unsigned list, width;
-  switch (pc) {
+  switch (emeraldKey(pc)) {
   case 0x08279d65:
     s->phase = ContestDesk;
     list = 2;
@@ -66,7 +67,7 @@ static bool desk(const GameReadPort *g, unsigned pc, ContestEntryState *s,
   }
   unsigned count = g->word(0x0858b764 + 8 * list), win = windows + 12;
   if (count < 3 || count > 6 || g->byte(pc - 5) != 0x6f ||
-      g->byte(pc - 2) != list || !task(g, 0x080e2059) ||
+      g->byte(pc - 2) != list || !task(g, emeraldAddress(0x080e2059)) ||
       g->word(win) != (0x10100 | width << 24) ||
       g->byte(win + 4) != 2 * count || g->half(0x0600f800) != 0xe214 ||
       g->half(0x0600f800 + 64 * (2 * count + 1) + 2 * (width + 1)) != 0xe21c ||
@@ -131,7 +132,7 @@ static bool member(const GameReadPort *g, unsigned i, ContestEntryRow *row) {
   unsigned mon = 0x020244ec + 100 * i, species;
   if ((g->byte(mon + 19) & 7) == 6) {
     row->species = 412;
-    return menuText(g, 0x085e8264, 4, row->name, sizeof row->name);
+    return menuText(g, emeraldAddress(0x085e8264), 4, row->name, sizeof row->name);
   }
   if (growthData(g, mon, &species) < 0 || !species || species > 411)
     return false;
@@ -143,21 +144,21 @@ static bool member(const GameReadPort *g, unsigned i, ContestEntryRow *row) {
 
 static bool picker(const GameReadPort *g, ContestEntryState *s,
                    ContestEntryRow *rows) {
-  if (g->word(party + 4) != 0x081b9471 || g->byte(party + 12) != 2 ||
+  if (g->word(party + 4) != emeraldAddress(0x081b9471) || g->byte(party + 12) != 2 ||
       g->byte(party + 15) != 11)
     return false;
   // The exit task survives the palette's active bit by one fully dark
   // frame. Keep the ink shaded until the task releases the picker.
-  bool leaving = task(g, 0x081b12f9) != 0;
+  bool leaving = task(g, emeraldAddress(0x081b12f9)) != 0;
   s->fading = leaving || (g->byte(0x02037fdb) & 128) != 0;
   if (s->fading)
     s->shade = (g->half(0x02037fd8) >> 6) & 31;
   // Declining cancellation replaces window 8 (Yes/No) with the roster
   // prompt before the next dispatch changes the task. Window 6's printer
   // still points past the end of the newly expanded message that frame.
-  bool choice = task(g, 0x081b1709) != 0;
+  bool choice = task(g, emeraldAddress(0x081b1709)) != 0;
   bool resumed = choice && g->word(windows + 8 * 12) == 0x15110102;
-  if (task(g, 0x081b16d5) || (choice && !resumed)) {
+  if (task(g, emeraldAddress(0x081b16d5)) || (choice && !resumed)) {
     if (!prefix(g, 6, s->prompt))
       return false;
     s->phase = ContestCancelPrint;
@@ -168,11 +169,11 @@ static bool picker(const GameReadPort *g, ContestEntryState *s,
     s->cursor = g->byte(selection + 2);
     return s->cursor < 2 && g->byte(selection + 4) == 1 &&
            g->byte(selection + 5) == 8 &&
-           menuText(g, 0x085eae62, 4, rows[0].name, sizeof rows[0].name) &&
-           menuText(g, 0x085eae66, 4, rows[1].name, sizeof rows[1].name);
+           menuText(g, emeraldAddress(0x085eae62), 4, rows[0].name, sizeof rows[0].name) &&
+           menuText(g, emeraldAddress(0x085eae66), 4, rows[1].name, sizeof rows[1].name);
   }
   unsigned count = g->byte(0x020244e9), slot = g->byte(party + 13);
-  if ((!task(g, 0x081b1371) && !resumed && !leaving) || !count || count > 6 ||
+  if ((!task(g, emeraldAddress(0x081b1371)) && !resumed && !leaving) || !count || count > 6 ||
       (slot >= count && slot != 7))
     return false;
   s->phase = ContestParty;
@@ -196,7 +197,7 @@ static bool entrant(const GameReadPort *g, unsigned index,
 
 static bool showcase(const GameReadPort *g, ContestEntryState *s,
                      ContestEntryRow *rows) {
-  unsigned t = task(g, 0x080f8ee9), index = g->half(0x020375e4);
+  unsigned t = task(g, emeraldAddress(0x080f8ee9)), index = g->half(0x020375e4);
   if (!t || index >= 4 || g->word(windows + 12) != 0x08040b00 ||
       g->byte(windows + 16) != 8 || g->half(t + 18) != 1 ||
       !entrant(g, index, rows) || g->half(t + 10) != rows->species ||
@@ -209,8 +210,8 @@ static bool showcase(const GameReadPort *g, ContestEntryState *s,
   // final entrant's completely quiet reception when no hearts appeared.
   for (unsigned i = 0; i < 64; ++i) {
     unsigned obj = 0x02020630 + 68 * i;
-    if ((g->byte(obj + 62) & 5) == 1 && g->word(obj + 28) == 0x080b4725 &&
-        g->word(obj + 16) == 0x082ec6a8)
+    if ((g->byte(obj + 62) & 5) == 1 && g->word(obj + 28) == emeraldAddress(0x080b4725) &&
+        g->word(obj + 16) == emeraldAddress(0x082ec6a8))
       ++s->hearts;
   }
   return true;
@@ -223,20 +224,20 @@ static bool showcase(const GameReadPort *g, ContestEntryState *s,
 static bool hall(const GameReadPort *g, unsigned save, ContestEntryState *s,
                  ContestEntryRow *rows) {
   unsigned depth = g->byte(script), caller = g->word(script + 16);
-  if (depth < 3 || depth > 20 || g->word(script + 12) != 0x0823b82e ||
+  if (depth < 3 || depth > 20 || g->word(script + 12) != emeraldAddress(0x0823b82e) ||
       g->byte(0x02039f25) != 3 || g->half(save + 0x139c + 2 * 0x88) == 5)
     return false;
   unsigned scene = g->word(script + 20);
-  if (caller == 0x08279fce && (scene == 0x0827a0ff || scene == 0x0827a104 ||
-                               scene == 0x0827a109 || scene == 0x0827a10e))
+  if (caller == emeraldAddress(0x08279fce) && (scene == emeraldAddress(0x0827a0ff) || scene == emeraldAddress(0x0827a104) ||
+                               scene == emeraldAddress(0x0827a109) || scene == emeraldAddress(0x0827a10e)))
     return showcase(g, s, rows);
 
-  if (caller == 0x08279fce && scene == 0x0827a12d) {
+  if (caller == emeraldAddress(0x08279fce) && scene == emeraldAddress(0x0827a12d)) {
     s->phase = ContestVote;
     // VAR_0x4001 belongs to the crowd animation only inside this call.
-    if (depth >= 4 && g->word(script + 24) == 0x0827a243)
+    if (depth >= 4 && g->word(script + 24) == emeraldAddress(0x0827a243))
       s->ballot = g->half(save + 0x139e);
-  } else if (caller == 0x08279fd3 && scene == 0x0827a816) {
+  } else if (caller == emeraldAddress(0x08279fd3) && scene == emeraldAddress(0x0827a816)) {
     s->phase = ContestResult;
   } else
     return false;
@@ -247,8 +248,8 @@ static bool hall(const GameReadPort *g, unsigned save, ContestEntryState *s,
     return false;
   // The timed voting message ends with no key wait. The generic message
   // printer also reports idle after EOS while the audience is moving.
-  s->waiting = dialog.waiting && (g->word(script + 8) == 0x08271330 ||
-                                  g->word(script + 8) == 0x08271331);
+  s->waiting = dialog.waiting && (g->word(script + 8) == emeraldAddress(0x08271330) ||
+                                  g->word(script + 8) == emeraldAddress(0x08271331));
   s->count = 4;
   for (unsigned i = 0; i < 4; ++i)
     if (!entrant(g, i, &rows[i]))
@@ -261,8 +262,8 @@ bool contestEntryRead(ContestEntryState *s, ContestEntryRow rows[7]) {
   if (!g || !s || !rows)
     return false;
   unsigned cb = g->word(0x030022c4);
-  if ((cb != 0x08085e5d && cb != 0x081b01b1) || !g->byte(0x03000f2c) ||
-      g->byte(0x03003124) || g->word(0x080000ac) != 0x45455042 ||
+  if ((cb != emeraldAddress(0x08085e5d) && cb != emeraldAddress(0x081b01b1)) || !g->byte(0x03000f2c) ||
+      g->byte(0x03003124) || g->word(0x080000ac) != emeraldCode() ||
       g->byte(0x080000bc))
     return false;
   unsigned save = g->word(0x03005d8c), pc = g->word(script + 8);
@@ -274,13 +275,13 @@ bool contestEntryRead(ContestEntryState *s, ContestEntryRow rows[7]) {
   *s = (ContestEntryState){.frame = g->frame};
   memset(rows, 0, 7 * sizeof(*rows));
   if (map == 0x040d) {
-    if (!g->byte(script) || g->word(script + 12) != 0x0821a56c)
+    if (!g->byte(script) || g->word(script + 12) != emeraldAddress(0x0821a56c))
       return false;
-    if (cb == 0x08085e5d)
+    if (cb == emeraldAddress(0x08085e5d))
       return desk(g, pc, s, rows);
-    if (pc != 0x08279e1c || !picker(g, s, rows))
+    if (pc != emeraldAddress(0x08279e1c) || !picker(g, s, rows))
       return false;
-  } else if (cb != 0x08085e5d || !hall(g, save, s, rows))
+  } else if (cb != emeraldAddress(0x08085e5d) || !hall(g, save, s, rows))
     return false;
 
   unsigned c = g->half(category), r = g->half(rank);

@@ -84,7 +84,7 @@ struct Enhancements: View {
   @AppStorage("updateGraphicsOnWiFi") private var autoUpdates = true
   @AppStorage("autoCheckGraphicsPacks") private var autoCheck = false
 
-  private var revision: String { item.digest }
+  private var revision: String { package?.revision ?? item.digest }
   private var active: Bool { mounted != nil }
   private var supported: Bool { package != nil }
   private var canImportModels: Bool { package?.canImportModels == true }

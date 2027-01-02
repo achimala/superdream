@@ -36,8 +36,7 @@ typedef struct {
   int count, fade;
   int loading;
   bool title, ready, leaving;
-  uint16_t letters[24 * 5];
-  uint32_t strokes[10 * 8];
+  uint8_t ink[40 * 24]; // 192 × 40 wordmark, low bit first per row
 } HallEnding;
 bool hallEnding(HallEnding *out);
 typedef struct {
@@ -53,7 +52,7 @@ typedef struct {
     char text[80];
     bool heading;
 } CreditLine;
-enum { CreditSlides = 71, CreditPages = 57, CreditLines = 5 };
+enum { CreditSlides = 71, CreditLines = 5 };
 bool creditsRead(CreditSignal *out);
 bool creditsPage(int page, CreditLine lines[CreditLines]);
 bool creditsRoll(int32_t species[CreditSlides]);

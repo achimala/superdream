@@ -1,3 +1,4 @@
+#include "Edition.h"
 // BPEE rev 0. All addresses below belong to this specific cartridge.
 #include "BootService.h"
 #include "GameRead.h"
@@ -54,7 +55,7 @@ static bool message(const GameReadPort *g, BootServiceState *s,
     const char *letter = b == 0xfe ? "\n" : glyph(b, false, ascii);
     // Status 4 uses a Japanese-encoded diagnostic under the English
     // font. Preserve its actual blank and box glyphs, without translating.
-    if (source == 0x085e8440 && !letter) {
+    if (source == emeraldAddress(0x085e8440) && !letter) {
       if (b == 0x50)
         letter = "▯";
       if (b == 0x98 || b == 0x46 || b == 0x37 || b == 0x1f)
@@ -75,21 +76,21 @@ static bool notice(const GameReadPort *g, BootServiceState *s, unsigned fn) {
       g->byte(printer7 + 27) > 1)
     return false;
   s->mode = BootNotice;
-  if (fn == 0x0802fb51 && (g->half(0x03000db8) & 0xff0)) {
+  if (fn == emeraldAddress(0x0802fb51) && (g->half(0x03000db8) & 0xff0)) {
     unsigned next = g->word(printer7);
     bool second =
         next > 0x085e848d || (next == 0x085e848d && !g->byte(printer7 + 28));
-    return message(g, s, second ? 0x085e848d : 0x085e8453);
+    return message(g, s, second ? 0x085e848d : emeraldAddress(0x085e8453));
   }
-  if (fn != 0x0802fa5d)
+  if (fn != emeraldAddress(0x0802fa5d))
     return false;
   switch (g->half(status)) {
   case 2:
-    return message(g, s, 0x085e8405);
+    return message(g, s, emeraldAddress(0x085e8405));
   case 4:
-    return message(g, s, 0x085e8440);
+    return message(g, s, emeraldAddress(0x085e8440));
   case 255:
-    return message(g, s, 0x085e83c2);
+    return message(g, s, emeraldAddress(0x085e83c2));
   default:
     return false;
   }
@@ -97,21 +98,21 @@ static bool notice(const GameReadPort *g, BootServiceState *s, unsigned fn) {
 
 static bool erase(const GameReadPort *g, BootServiceState *s, unsigned cb,
                   unsigned fn) {
-  bool closing = cb == 0x0817afd5;
+  bool closing = cb == emeraldAddress(0x0817afd5);
   if (g->half(0x04000000) != 0x1940 || !window(g, 0, 0x1a0f0300, 0x000b0f04) ||
       g->byte(task + 4) != !closing)
     return false;
   // The instant printer removes the choice window before publishing
   // its successor function. That VBlank already shows the busy text.
-  bool accepted = !closing && fn == 0x0817ad41 &&
+  bool accepted = !closing && fn == emeraldAddress(0x0817ad41) &&
                   g->byte(windows + 12) == 255 && (g->half(0x030022ee) & 1) &&
                   !g->byte(menu + 2);
-  if (fn == 0x0817adc1 || accepted) {
+  if (fn == emeraldAddress(0x0817adc1) || accepted) {
     s->mode = BootClearing;
     s->busy = !closing;
-    return message(g, s, 0x085efaaa);
+    return message(g, s, emeraldAddress(0x085efaaa));
   }
-  if (fn != 0x0817ad41)
+  if (fn != emeraldAddress(0x0817ad41))
     return false;
   s->mode = BootErase;
   if (!closing) {
@@ -119,11 +120,11 @@ static bool erase(const GameReadPort *g, BootServiceState *s, unsigned cb,
     if (!window(g, 1, 0x05020300, 0x00730f04) || g->byte(menu + 15) != 1 ||
         g->byte(menu + 1) != 1 || s->cursor > 1 || g->byte(menu + 3) ||
         g->byte(menu + 4) != 1 ||
-        !menuText(g, 0x085ee491, 7, s->answers, sizeof s->answers))
+        !menuText(g, emeraldAddress(0x085ee491), 7, s->answers, sizeof s->answers))
       return false;
     s->ready = true;
   }
-  return message(g, s, 0x085efa8f);
+  return message(g, s, emeraldAddress(0x085efa8f));
 }
 
 // Immediate printers leave no text pointer. Where several results share a
@@ -149,7 +150,7 @@ static bool timeAt(const GameReadPort *g, BootTime *t, unsigned p,
 }
 
 static bool clockPage(const GameReadPort *g, BootServiceState *s, unsigned fn) {
-  if (fn != 0x0809f201 || g->byte(task + 4) != 1 ||
+  if (fn != emeraldAddress(0x0809f201) || g->byte(task + 4) != 1 ||
       g->half(0x04000000) != 0x1140 || !window(g, 0, 0x13010100, 0x01550f09) ||
       !window(g, 1, 0x1b0f0200, 0x00e90f04))
     return false;
@@ -158,56 +159,56 @@ static bool clockPage(const GameReadPort *g, BootServiceState *s, unsigned fn) {
   if (phase == 5 || phase == 6) {
     s->ready = phase == 5;
     if (g->half(status) == 0 || g->half(status) == 2)
-      return message(g, s, 0x085ecaa7);
+      return message(g, s, emeraldAddress(0x085ecaa7));
     // TrySavingData (08153338) records 1 or FF on the two return
     // paths. Require the matching single-line result in the window.
     if (!ink(g, 1, 1, 1) || ink(g, 1, 2, 1))
       return false;
     switch (g->half(0x03006294)) {
     case 1:
-      return ink(g, 1, 1, 10) && message(g, s, 0x085eca8a);
+      return ink(g, 1, 1, 10) && message(g, s, emeraldAddress(0x085eca8a));
     case 255:
-      return ink(g, 1, 1, 8) && !ink(g, 1, 1, 10) && message(g, s, 0x085eca9a);
+      return ink(g, 1, 1, 8) && !ink(g, 1, 1, 10) && message(g, s, emeraldAddress(0x085eca9a));
     default:
       return false;
     }
   }
   if (phase == 4) {
     s->busy = true;
-    return message(g, s, 0x085eca4f);
+    return message(g, s, emeraldAddress(0x085eca4f));
   }
   if ((phase != 2 && phase != 3) || g->half(task + 10) != 1 ||
-      !menuText(g, 0x085ee68a, 4, s->day, sizeof s->day))
+      !menuText(g, emeraldAddress(0x085ee68a), 4, s->day, sizeof s->day))
     return false;
   unsigned child = task + 40, action = g->word(child);
-  if (phase == 2 && action == 0x0809f0f9 && g->half(child + 8) == 1) {
+  if (phase == 2 && action == emeraldAddress(0x0809f0f9) && g->half(child + 8) == 1) {
     unsigned block = g->word(0x03005d90);
     s->mode = BootCompare;
     s->ready = g->byte(child + 4) == 1;
     return block >= 0x02000000 && block <= 0x0203ff58 &&
            timeAt(g, &s->now, 0x03005cf8, 1) &&
            timeAt(g, &s->previous, block + 0xa0, 1) &&
-           menuText(g, 0x085eca0d, 24, s->present, sizeof s->present) &&
-           menuText(g, 0x085eca22, 24, s->prior, sizeof s->prior) &&
-           message(g, s, 0x085ec9ec);
+           menuText(g, emeraldAddress(0x085eca0d), 24, s->present, sizeof s->present) &&
+           menuText(g, emeraldAddress(0x085eca22), 24, s->prior, sizeof s->prior) &&
+           message(g, s, emeraldAddress(0x085ec9ec));
   }
   // B discards the edit. The ROM closes the field window and
   // reinitializes it from the previous time, leaving the prompt up.
-  if ((phase == 3 && action == 0x0809ef01) ||
-      (action == 0x0809eda1 && g->half(child + 12) == 6 &&
+  if ((phase == 3 && action == emeraldAddress(0x0809ef01)) ||
+      (action == emeraldAddress(0x0809eda1) && g->half(child + 12) == 6 &&
        g->byte(windows + 24) == 255))
-    return message(g, s, 0x085eca38);
-  if (phase != 3 || (action != 0x0809ede9 && action != 0x0809edb9) ||
+    return message(g, s, emeraldAddress(0x085eca38));
+  if (phase != 3 || (action != emeraldAddress(0x0809ede9) && action != emeraldAddress(0x0809edb9)) ||
       g->byte(child + 4) != 1 || g->half(child + 24) != 2 ||
       !window(g, 2, 0x15090400, 0x00bf0f02))
     return false;
   s->mode = BootEdit;
   s->cursor = g->half(child + 12);
-  s->ready = action == 0x0809ede9;
+  s->ready = action == emeraldAddress(0x0809ede9);
   return s->cursor >= 1 && s->cursor <= (s->ready ? 5 : 6) &&
          timeAt(g, &s->now, child + 14, 2) &&
-         menuText(g, 0x085ee690, 8, s->confirm, sizeof s->confirm) &&
-         message(g, s, 0x085eca38);
+         menuText(g, emeraldAddress(0x085ee690), 8, s->confirm, sizeof s->confirm) &&
+         message(g, s, emeraldAddress(0x085eca38));
 }
 
 static bool backup(const GameReadPort *g, BootServiceState *s, unsigned cb) {
@@ -216,29 +217,29 @@ static bool backup(const GameReadPort *g, BootServiceState *s, unsigned cb) {
       !window(g, 1, 0x02090e00, 0x00a90f02))
     return false;
   s->mode = BootBackup;
-  s->ready = cb == 0x08179391 || cb == 0x081793e1;
-  s->busy = cb == 0x08178fdd || cb == 0x08179289;
-  if (cb == 0x08178fdd)
-    return message(g, s, 0x085ec816);
+  s->ready = cb == emeraldAddress(0x08179391) || cb == emeraldAddress(0x081793e1);
+  s->busy = cb == emeraldAddress(0x08178fdd) || cb == emeraldAddress(0x08179289);
+  if (cb == emeraldAddress(0x08178fdd))
+    return message(g, s, emeraldAddress(0x085ec816));
   // The check, retries and flash writes run inside one callback across
   // many VBlanks. Its temporary message changes before the callback does.
-  if (cb == 0x08179289)
-    return message(g, s, ink(g, 0, 1, 22) ? 0x085ec816 : 0x085ec917);
-  if (cb == 0x08179391 || ink(g, 0, 5, 21))
-    return message(g, s, 0x085ec86f);
+  if (cb == emeraldAddress(0x08179289))
+    return message(g, s, ink(g, 0, 1, 22) ? emeraldAddress(0x085ec816) : emeraldAddress(0x085ec917));
+  if (cb == emeraldAddress(0x08179391) || ink(g, 0, 5, 21))
+    return message(g, s, emeraldAddress(0x085ec86f));
   if (!ink(g, 0, 5, 20) && ink(g, 0, 1, 16))
-    return message(g, s, 0x085ec8d4);
-  return message(g, s, g->word(0x03006214) ? 0x085ec9a2 : 0x085ec94f);
+    return message(g, s, emeraldAddress(0x085ec8d4));
+  return message(g, s, g->word(0x03006214) ? emeraldAddress(0x085ec9a2) : emeraldAddress(0x085ec94f));
 }
 
 bool bootServiceRead(BootServiceState *out) {
   const GameReadPort *g = gameReadFrame();
-  if (!out || !g || !g->advanced || g->crc32 != 0x1f1c08fb)
+  if (!out || !g || !g->advanced || g->crc32 != emeraldCRC())
     return false;
   unsigned cb = g->word(0x030022c4), fn = g->word(task);
   BootServiceState s = {.cursor = -1};
   bool ok;
-  switch (cb) {
+  switch (emeraldKey(cb)) {
   case 0x0817ade5:
   case 0x0817afd5:
     ok = erase(g, &s, cb, fn);

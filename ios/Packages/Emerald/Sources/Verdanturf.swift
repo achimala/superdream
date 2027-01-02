@@ -33,10 +33,10 @@ final class Verdanturf {
   }
 
   func sample() {
-    guard let c = gameReadFrame()?.pointee, c.advanced, c.crc32 == 0x1f1c_08fb,
-      c.word(0x0300_22c4) == 0x0808_5e5d || c.word(0x0300_22c4) == 0x0808_5e51
+    guard let c = gameReadFrame()?.pointee, c.advanced, c.crc32 == emeraldCRC(),
+      c.word(0x0300_22c4) == emeraldAddress(0x0808_5e5d) || c.word(0x0300_22c4) == emeraldAddress(0x0808_5e51)
     else { return resetIfNeeded() }
-    let pan = c.word(0x0300_22c4) == 0x0808_5e51
+    let pan = c.word(0x0300_22c4) == emeraldAddress(0x0808_5e51)
     let map = Int(pan ? regionPlace() : regionMap())
     switch map {
     case VerdanturfLobby, VerdanturfCorridor, VerdanturfCourt: break

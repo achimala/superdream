@@ -1,3 +1,4 @@
+#include "Edition.h"
 // Private to BattleReader.c. English Emerald's Safari trainer has a controller
 // and execution bit but no battle mon. Never borrow a party member for it.
 static bool safariPlayer(Core *c, BattleFrame *f) {
@@ -15,21 +16,21 @@ static bool safariPlayer(Core *c, BattleFrame *f) {
   b->command = BattleIdle;
   unsigned fn = b->controller = word(c, controllers);
   if (!(f->executing & 1))
-    return fn == 0x08159389;
+    return fn == emeraldAddress(0x08159389);
   int cmd = b->command = byte(c, bufferA);
-  switch (fn) {
+  switch (emeraldKey(fn)) {
   case 0x0815955d:
-    return cmd == BattleTrainerIntro && f->mainFunction == 0x0803af81;
+    return cmd == BattleTrainerIntro && f->mainFunction == emeraldAddress(0x0803af81);
   case 0x081595ad:
-    return cmd == BattleThrowMon && f->mainFunction == 0x0803b629;
+    return cmd == BattleThrowMon && f->mainFunction == emeraldAddress(0x0803b629);
   case 0x08159595:
     // A full party and PC reject the throw inside action selection.
     // BPEE dispatches the selection printer and waits for A/B before
     // restoring the grid. There is no capture or ball deduction.
     b->stringID = half(c, bufferA + 2);
     if (cmd == BattlePrintSelection) {
-      if (f->mainFunction != 0x0803be75 || f->outcome || f->executing != 1 ||
-          word(c, scriptPC) != 0x082dab14 || b->stringID != 344 ||
+      if (f->mainFunction != emeraldAddress(0x0803be75) || f->outcome || f->executing != 1 ||
+          word(c, scriptPC) != emeraldAddress(0x082dab14) || b->stringID != 344 ||
           byte(c, playerCount) != 6)
         return false;
     } else if (cmd != BattlePrint)
@@ -38,21 +39,21 @@ static bool safariPlayer(Core *c, BattleFrame *f) {
     return true;
   case 0x08159a55: // drawing the grid, not yet accepting keys
   case 0x081593d9:
-    return cmd == BattleChooseAction && f->mainFunction == 0x0803be75 &&
+    return cmd == BattleChooseAction && f->mainFunction == emeraldAddress(0x0803be75) &&
            !f->outcome && f->safariBalls &&
-           (fn == 0x08159a55 ||
+           (fn == emeraldAddress(0x08159a55) ||
             cursor(f, BattleActionCursor, 0, byte(c, actions), 4));
   case 0x08159661:
   case 0x08159699: // fades around the separate case callback
-    return cmd == BattleChooseItem && f->mainFunction == 0x0803be75;
+    return cmd == BattleChooseItem && f->mainFunction == emeraldAddress(0x0803be75);
   case 0x08159625:
     b->argument = byte(c, bufferA + 1);
     return cmd == BattleThrowBall && b->argument <= 4 &&
-           f->script == (b->argument == 4 ? 0x082dbd84 : 0x082dbdd4);
+           f->script == (b->argument == 4 ? emeraldAddress(0x082dbd84) : emeraldAddress(0x082dbdd4));
   case 0x081596d5:
     b->animation = byte(c, bufferA + 1);
     return cmd == BattleAnimation && b->animation == 4 &&
-           f->script == 0x082dbeda;
+           f->script == emeraldAddress(0x082dbeda);
   default:
     return false;
   }
@@ -63,7 +64,7 @@ static bool safariPlayer(Core *c, BattleFrame *f) {
 // 08159a94 draws this ROM string in two columns (CLEAR_TO 56).
 static bool safariMenu(Core *c, BattleFrame *f) {
   const unsigned size = sizeof(f->safariActions[0]);
-  return menuTextUntil(c, 0x085cca54, 5, f->safariActions[0], size, 0xfc) &&
+  return menuTextUntil(c, emeraldAddress(0x085cca54), 5, f->safariActions[0], size, 0xfc) &&
          menuTextUntil(c, 0x085cca5b, 6, f->safariActions[1], size, 0xfe) &&
          menuTextUntil(c, 0x085cca61, 8, f->safariActions[2], size, 0xfc) &&
          menuText(c, 0x085cca6b, 4, f->safariActions[3], size);

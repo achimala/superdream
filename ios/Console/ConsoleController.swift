@@ -21,7 +21,7 @@ import PlatformKit
   // Check the selection again after asynchronous validation to avoid showing
   // retired artwork if the user changes it while browsing.
   func previewArtwork(_ item: Cartridge) async {
-    let revision = item.digest
+    let revision = registered[item.digest]?.revision ?? item.digest
     guard !inspected.contains(revision), let package = registered[revision] else { return }
     let storage = Library.directory
     let job = Task.detached(priority: .utility) {
@@ -32,7 +32,7 @@ import PlatformKit
     guard let root = try? await job.value, !Task.isCancelled, !inspected.contains(revision),
       (try? InstalledContent.root(for: revision, storage: storage)) == root
     else { return }
-    Library.projections[revision] = package.projectionURL(in: root)
+    Library.projections[item.digest] = package.projectionURL(in: root)
   }
   private var session: GameSession? { playing as? GameSession }
   private var started = false
@@ -40,13 +40,15 @@ import PlatformKit
 
   public init(packages: [GamePackage.Type], downloads: [String: PackDownload] = [:]) {
     self.downloads = downloads
-    registered = Dictionary(uniqueKeysWithValues: packages.map { ($0.revision, $0) })
+    registered = Dictionary(uniqueKeysWithValues: packages.flatMap { package in
+      package.cartridgeDigests.map { ($0, package) }
+    })
     super.init(nibName: nil, bundle: nil)
     Library.recognizes = { [registered] in registered[$0] != nil }
     Library.projections = [:]
     Library.label = { [weak self] key in
-      guard let self, available[key] != nil else { return nil }
-      return registered[key]?.label
+      guard let self, let package = registered[key], available[package.revision] != nil else { return nil }
+      return package.label
     }
   }
 
@@ -54,18 +56,22 @@ import PlatformKit
     inspected.insert(revision)
     available[revision] = root
     unavailable[revision] = nil
-    Library.projections[revision] = root.flatMap { registered[revision]?.projectionURL(in: $0) }
+    guard let package = registered[revision] else { return }
+    let projection = root.flatMap { package.projectionURL(in: $0) }
+    for digest in package.cartridgeDigests { Library.projections[digest] = projection }
   }
 
   func manage(_ item: Cartridge, from shelf: UIViewController, imported: Bool, refreshed: @escaping (Bool) -> Void) {
-    let id = item.digest
+    let id = registered[item.digest]?.revision ?? item.digest
     guard shelf.presentedViewController == nil else { return }
     let package = registered[id]
+    // Retiring shared artwork must first stop any user of that pack.
+    let usesPack = current.flatMap { registered[$0]?.revision } == id
     let page = Enhancements(
       item: item, package: package, stage: (shelf as? HoloShelf)?.stage,
       store: ContentStore(storage: Library.directory, assemble: package?.artworkAssembly),
       download: downloads[id],
-      imported: imported, runningGame: current == item.slot,
+      imported: imported, runningGame: current == item.slot || usesPack,
       initialRoot: available[id], validationError: unavailable[id],
       play: { [weak shelf] in
         guard let shelf, let sheet = shelf.presentedViewController else { return }
@@ -76,7 +82,7 @@ import PlatformKit
       },
       beforeChange: { [weak self] in
         guard let self else { throw SaveBackup.Failure.busy }
-        if current == item.slot {
+        if current == item.slot || usesPack {
           try stop()
           refreshed(true)
         }
@@ -128,7 +134,7 @@ import PlatformKit
     try stop()
     // Opening one cartridge must never wait on a different title's assets.
     // The shelf has no active session while a selected package is inspected.
-    let revision = item.digest
+    let revision = registered[item.digest]?.revision ?? item.digest
     guard let package = registered[revision], !inspected.contains(revision) else {
       try mount(item)
       return
@@ -177,7 +183,7 @@ import PlatformKit
 
   private func mount(_ item: Cartridge) throws {
     let child: UIViewController
-    if let root = available[item.digest], let package = registered[item.digest] {
+    if let package = registered[item.digest], let root = available[package.revision] {
       #if DEBUG && targetEnvironment(simulator)
         var item = item
         if CommandLine.arguments.contains("-UITest"), CommandLine.arguments.contains("-Study"),

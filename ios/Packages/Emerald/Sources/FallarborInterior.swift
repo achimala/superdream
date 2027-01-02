@@ -9,7 +9,7 @@
     // camera object without drawing an extra person.
     static func camera(_ cast: ArraySlice<FieldActor>) -> FieldActor? {
       let map = regionMap()
-      guard contains(map), let g = gameReadFrame()?.pointee, g.crc32 == 0x1f1c_08fb,
+      guard contains(map), let g = gameReadFrame()?.pointee, g.crc32 == emeraldCRC(),
         !cast.contains(where: { $0.id == 255 })
       else { return nil }
       let slot = g.byte(0x0203_7594)
@@ -35,9 +35,9 @@
       } else {
         guard gameLocked(), z == 1 else { return nil }
         if map == FallarborLobby {
-          guard x == 6, pc == 0x0820_01f7 || pc == 0x0820_01fd else { return nil }
+          guard x == 6, pc == emeraldAddress(0x0820_01f7) || pc == emeraldAddress(0x0820_01fd) else { return nil }
         } else {
-          guard x == 2, pc == 0x0820_06e5 || pc == 0x0820_06eb else { return nil }
+          guard x == 2, pc == emeraldAddress(0x0820_06e5) || pc == emeraldAddress(0x0820_06eb) else { return nil }
         }
       }
       return FieldActor(

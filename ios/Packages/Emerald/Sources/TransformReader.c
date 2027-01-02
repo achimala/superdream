@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "TransformReader.h"
 #include <math.h>
@@ -157,7 +158,7 @@ static float settle(float near, int scroll) {
 
 bool transformSpot(float *x, float *z) {
     const GameReadPort *reader = gameReadFrame();
-    if (!reader || reader->word(0x030022c4) != 0x08085e5d) return false;
+    if (!reader || reader->word(0x030022c4) != emeraldAddress(0x08085e5d)) return false;
     unsigned save = reader->word(0x03005d8c);
     if (save < 0x02000000 || save >= 0x02040000) return false;
     *x = (int16_t)reader->half(save);
@@ -166,7 +167,7 @@ bool transformSpot(float *x, float *z) {
 }
 bool transformField(TransformPicture *out, uint32_t *ground, uint32_t *cast, uint32_t *sign) {
     const GameReadPort *reader = gameReadFrame();
-    if (!reader || reader->word(0x030022c4) != 0x08085e5d) return false;
+    if (!reader || reader->word(0x030022c4) != emeraldAddress(0x08085e5d)) return false;
     unsigned save = reader->word(0x03005d8c);
     if (save < 0x02000000 || save >= 0x02040000) return false;
     float px = (int16_t)reader->half(save), pz = (int16_t)reader->half(save + 2);
@@ -238,7 +239,7 @@ static void discs(const TransformPicture *p, uint32_t *ground, uint32_t *bare, i
 bool transformBattle(TransformPicture *out, uint32_t *ground, uint32_t *cast, uint32_t *sign,
                      uint32_t *bare, int disc[8]) {
     const GameReadPort *reader = gameReadFrame();
-    if (!reader || reader->word(0x030022c4) != 0x08038421) return false;
+    if (!reader || reader->word(0x030022c4) != emeraldAddress(0x08038421)) return false;
     Claim claims[TransformCards];
     memset(out, 0, sizeof(*out));
     unsigned count = reader->byte(0x0202406c);

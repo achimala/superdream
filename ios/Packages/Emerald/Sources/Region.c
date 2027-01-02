@@ -1,3 +1,4 @@
+#include "Edition.h"
 // Field readback for the exact BPEE profile. The saved map number can
 // change before the new grid arrives. Reject that intermediate state.
 #include "GameRead.h"
@@ -31,7 +32,7 @@ static unsigned alternateRegion(unsigned id) {
 static unsigned mapHeader(const GameReadPort *c, unsigned id) {
     unsigned group = id & 255;
     if (group >= 34) return 0;
-    unsigned table = c->word(0x08486578 + group * 4);
+    unsigned table = c->word(emeraldAddress(0x08486578) + group * 4);
     if (table < 0x08000000 || table >= 0x09000000) return 0;
     unsigned header = c->word(table + (id >> 8) * 4);
     return header >= 0x08000000 && header < 0x09000000 ? header : 0;
@@ -41,7 +42,7 @@ static unsigned mapHeader(const GameReadPort *c, unsigned id) {
 // every actor. Reject layout-only presentation IDs and non-cartridge data.
 uint32_t regionEventTable(int id) {
     const GameReadPort *c = gameReadFrame();
-    if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || id < 0 || id > 0xffff)
+    if (!c || !c->advanced || c->crc32 != emeraldCRC() || id < 0 || id > 0xffff)
         return 0;
     unsigned header = mapHeader(c, id);
     if (!header || (header & 3) || header > 0x09000000 - 8) return 0;
@@ -71,7 +72,7 @@ static bool loadedAlternate(const GameReadPort *c, unsigned index, unsigned save
                             unsigned header, unsigned layout) {
     return index && header && save >= 0x02000000 && save <= 0x02040000-52 &&
            !(save & 3) && c->half(save + 0x32) == index &&
-           layout == c->word(0x08481dd4 + (index - 1) * 4) &&
+           layout == c->word(emeraldAddress(0x08481dd4) + (index - 1) * 4) &&
            c->word(0x0203731c) == c->word(header + 4);
 }
 
@@ -100,14 +101,14 @@ static int regionLayout(const GameReadPort *c) {
     if (loadedAlternate(c, alternateRegion(id), save, header, layout)) return (int)id;
     // The storm changes the lagoon's water metatiles and makes a temporary
     // reef in front of the gym. Read its real collision until the city clears.
-    if (id == 0x0700 && layout == 0x08469200 && save <= 0x02040000-52 &&
-        c->half(save+0x32) == 357 && c->word(0x0203731c) == 0x08527574)
+    if (id == 0x0700 && layout == emeraldAddress(0x08469200) && save <= 0x02040000-52 &&
+        c->half(save+0x32) == 357 && c->word(0x0203731c) == emeraldAddress(0x08527574))
         return (int)id;
     // Only the professor's lab swaps in this postgame gift table.
-    if (id == 0x401 && layout == 0x08480dac) return (int)id;
+    if (id == 0x401 && layout == emeraldAddress(0x08480dac)) return (int)id;
     // Route 111 without Mirage Tower is the ordinary first visit. Both
     // layouts share the same 40 x 140 field and live object coordinates.
-    if (id == 0x1a00 && layout == 0x08470bd8) return (int)id;
+    if (id == 0x1a00 && layout == emeraldAddress(0x08470bd8)) return (int)id;
     if (layout < 0x08000000 || layout >= 0x09000000 || layout != c->word(header))
         return -1;
     return (int)id;
@@ -123,7 +124,7 @@ int regionDestination(void) {
 
 int regionMap(void) {
     const GameReadPort *c = gameReadFrame();
-    if (!c || c->word(0x030022c4) != 0x08085e5d) return -1;
+    if (!c || c->word(0x030022c4) != emeraldAddress(0x08085e5d)) return -1;
     return regionLayout(c);
 }
 
@@ -173,7 +174,7 @@ int regionProps(int mapID, FieldProp *result, int capacity) {
       return 0;
     // The field remains visible during the challenge pan. Keep its props
     // while the matching grid exists, without re-enabling field movement.
-    if (c->word(0x030022c4) != 0x08085e5d) {
+    if (c->word(0x030022c4) != emeraldAddress(0x08085e5d)) {
         RegionPhase phase = regionPhase();
         if (phase != RegionBattlePan && phase != RegionBattleLoad) return 0;
     }
@@ -225,7 +226,7 @@ static int fieldCall(const GameReadPort *c, bool flash, unsigned *mon) {
     unsigned task = 0x03005e00 + i * 40;
     if (c->byte(task + 4) != 1)
       continue;
-    switch (c->word(task)) {
+    switch (emeraldKey(c->word(task))) {
     case 0x081b5751: // return to field after choosing an HM in Party
       if (flash)
         return FieldFlashPrepare;
@@ -250,10 +251,10 @@ int fieldObstacleRead(FieldObstacle *out) {
     const GameReadPort *c = gameReadFrame();
     if (!out || !c || !gameLocked()) return 0;
     unsigned phase, graphic, partner = 0;
-    switch (c->word(0x03000e48)) {
+    switch (emeraldKey(c->word(0x03000e48))) {
     case 0: { // Flash is invoked from Party, before setflashradius.
-      if (c->word(0x0203ceec) != 0x08137179 ||
-          c->word(0x0203cec8) != 0x080860c9 || c->byte(0x02037318 + 21) != 1 ||
+      if (c->word(0x0203ceec) != emeraldAddress(0x08137179) ||
+          c->word(0x0203cec8) != emeraldAddress(0x080860c9) || c->byte(0x02037318 + 21) != 1 ||
           regionMap() < 0)
         return 0;
       unsigned level = c->byte(c->word(0x03005d8c) + 0x30);
@@ -347,8 +348,8 @@ int linerPassenger(int localID, FieldActor *out) {
   if (!out || !c || !gameLocked() || (map != 0x0909 && map != 0x0a0d))
     return -1;
   unsigned pc = c->word(0x03000e48), pause = c->half(0x020375c8);
-  if ((pc != 0x082721e5 && pc != 0x082721ef) || pause > 60 ||
-      (pc == 0x082721ef && pause))
+  if ((pc != emeraldAddress(0x082721e5) && pc != emeraldAddress(0x082721ef)) || pause > 60 ||
+      (pc == emeraldAddress(0x082721ef) && pause))
     return -1;
   unsigned player = 0, ship = 0;
   for (unsigned i = 0; i < 16; ++i) {
@@ -403,7 +404,7 @@ void shoreFootGrid(uint16_t *cells, int count) {
 // actual task and jump counter so a mid-jump reload resumes in the air.
 int fieldSurfRead(SurfState *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || c->word(0x030022c4) != 0x08085e5d) return 0;
+    if (!out || !c || c->word(0x030022c4) != emeraldAddress(0x08085e5d)) return 0;
     unsigned flags = c->byte(0x02037590);
     bool swimming = flags & 8, diving = (flags & 16) && c->byte(0x02037318+23) == 5;
     if (!swimming && !diving && !gameLocked()) return 0;
@@ -414,13 +415,13 @@ int fieldSurfRead(SurfState *out) {
             unsigned t = 0x03005e00 + i*40;
             if (c->byte(t+4) != 1) continue;
             unsigned fn = c->word(t);
-            if (swimming && fn == 0x080b8d85) phase = 1;
-            if (!swimming && fn == 0x0808c815) phase = 4;
+            if (swimming && fn == emeraldAddress(0x080b8d85)) phase = 1;
+            if (!swimming && fn == emeraldAddress(0x0808c815)) phase = 4;
             // Task_UseDive remains active through the field partner call.
             // Use the scrolling offset in that child task to time the
             // stroke. A held A, the Yes/No menu or Surf alone never fires it.
-            if (fn == 0x080b750d && c->half(t+8) == 2) dive = true;
-            if (fn == 0x080b8555) {
+            if (fn == emeraldAddress(0x080b750d) && c->half(t+8) == 2) dive = true;
+            if (fn == emeraldAddress(0x080b8555)) {
                 int scroll = -(int16_t)c->half(t+18);
                 if (scroll >= 0 && scroll <= 1248) call = 1 + scroll/16;
             }
@@ -465,10 +466,10 @@ int fieldCableRead(FieldCable *out) {
     const GameReadPort *c = gameReadFrame();
     if (!c || !out) return 0;
     unsigned script = c->word(0x03000e48);
-    int source = script == 0x0822ab65 ? 19 : script == 0x0822ac99 ? 0x113 : -1;
+    int source = script == emeraldAddress(0x0822ab65) ? 19 : script == emeraldAddress(0x0822ac99) ? 0x113 : -1;
     if (source < 0 || regionLayout(c) != source) return 0;
     int tick = -1;
-    switch (c->word(0x030022c4)) {
+    switch (emeraldKey(c->word(0x030022c4))) {
     case 0x08085e5d: case 0x0814fcc9:
         if (!gameLocked()) return 0;
         break;
@@ -497,7 +498,7 @@ int truckFrame(void) {
     const GameReadPort *c = gameReadFrame();
     if (!c || regionMap() != 0x2819 || !gameLocked()) return -1;
     unsigned task = 0x03005e00 + 4 * 40;
-    if (c->byte(task + 4) != 1 || c->word(task) != 0x080fb36d) return -1;
+    if (c->byte(task + 4) != 1 || c->word(task) != emeraldAddress(0x080fb36d)) return -1;
     int age = c->half(task + 10);
     switch (c->half(task + 8)) {
     case 0: return age < 90 ? age : -1;
@@ -509,7 +510,7 @@ int truckFrame(void) {
         unsigned slot = 0x03005e00 + child * 40;
         if (c->byte(slot + 4) == 0) return 654;
         unsigned fn = c->word(slot);
-        if (fn != 0x080fb1ad && fn != 0x080fb2c1) return -1;
+        if (fn != emeraldAddress(0x080fb1ad) && fn != emeraldAddress(0x080fb2c1)) return -1;
         int step = c->half(slot + 8) + 6*c->half(slot + 10);
         return step >= 1 && step < 114 ? 540 + step : -1;
     }
@@ -528,44 +529,44 @@ static bool facilityEntry(const GameReadPort *c, unsigned callback) {
   unsigned id = c->half(0x02038bca), count = c->byte(0x020244e9);
   bool pike =
       (flags == PikeSingle || flags == PikePair || flags == PikeWild) &&
-      (callback == 0x08085e5d || callback == 0x08085e51) &&
+      (callback == emeraldAddress(0x08085e5d) || callback == emeraldAddress(0x08085e51)) &&
       pikeRoster(c, flags, regionLayout(c),
-                 script + (callback == 0x08085e5d && flags != PikeWild));
-  bool arena = (callback == 0x08085e5d && script == 0x08257b94) ||
-               (callback == 0x08085e51 && script == 0x08257b95);
-  bool tent = (callback == 0x08085e5d && script == 0x08209a0a) ||
-              (callback == 0x08085e51 && script == 0x08209a0b);
-  bool tower = (callback == 0x08085e5d && script == 0x08242136) ||
-               (callback == 0x08085e51 && script == 0x08242137);
-  unsigned next = script + (callback == 0x08085e5d);
+                 script + (callback == emeraldAddress(0x08085e5d) && flags != PikeWild));
+  bool arena = (callback == emeraldAddress(0x08085e5d) && script == emeraldAddress(0x08257b94)) ||
+               (callback == emeraldAddress(0x08085e51) && script == emeraldAddress(0x08257b95));
+  bool tent = (callback == emeraldAddress(0x08085e5d) && script == emeraldAddress(0x08209a0a)) ||
+              (callback == emeraldAddress(0x08085e51) && script == emeraldAddress(0x08209a0b));
+  bool tower = (callback == emeraldAddress(0x08085e5d) && script == emeraldAddress(0x08242136)) ||
+               (callback == emeraldAddress(0x08085e51) && script == emeraldAddress(0x08242137));
+  unsigned next = script + (callback == emeraldAddress(0x08085e5d));
   bool challenge =
-      (callback == 0x08085e5d || callback == 0x08085e51) &&
-      ((next == 0x0824c468 &&
+      (callback == emeraldAddress(0x08085e5d) || callback == emeraldAddress(0x08085e51)) &&
+      ((next == emeraldAddress(0x0824c468) &&
         (flags == BattleDomeSingle || flags == BattleDomeDouble)) ||
-       (id == 1022 && flags == BattleFactorySingle && next == 0x0825b104) ||
-       ((script == 0x0825aee7 || script == 0x0825aee8) &&
+       (id == 1022 && flags == BattleFactorySingle && next == emeraldAddress(0x0825b104)) ||
+       ((script == emeraldAddress(0x0825aee7) || script == emeraldAddress(0x0825aee8)) &&
         (flags == BattleFactorySingle || flags == BattleFactoryDouble)) ||
        (tower && (flags == BattleTowerMulti || flags == BattleTowerDouble)));
   // The maze keeps its script PC through the entire pan and takes
   // the wild transition even for trainers. The summit uses waitstate.
   bool pyramid =
       pyramidBattle(flags) &&
-      (callback == 0x08085e5d || callback == 0x08085e51) &&
+      (callback == emeraldAddress(0x08085e5d) || callback == emeraldAddress(0x08085e51)) &&
       pyramidRoster(c, flags, regionLayout(c),
                     id == PyramidKing && flags == PyramidSingle ? next
                                                                 : script);
   if (!pike && !tent && !arena && !tower && !challenge && !pyramid)
     return false;
   int map = regionLayout(c);
-  if (c->crc32 != 0x1f1c08fb ||
+  if (c->crc32 != emeraldCRC() ||
       (tent && !slateportBattle(c, flags, map, id, count)) ||
       (arena && !battleArenaRoster(flags, map, id, count)) ||
       (challenge && !challengeRoster(c, flags, map, id, count)) ||
       (tower && !challenge && !battleTowerRoster(flags, map, id, count)))
     return false;
   unsigned start = flags == PikeWild || (pyramid && map == PyramidFloorMap)
-                       ? 0x080b05f1
-                       : 0x08163a8d;
+                       ? emeraldAddress(0x080b05f1)
+                       : emeraldAddress(0x08163a8d);
   for (unsigned i = 0; i < 16; ++i) {
     unsigned p = 0x03005e00 + 40 * i;
     if (c->byte(p + 4) == 1 && c->word(p) == start)
@@ -677,7 +678,7 @@ static bool frontierStage(const GameReadPort *c, int map) {
   unsigned pc = c->word(0x03000e48);
   switch (map) {
   case 0x0f1a: // partner hall exit
-    return facility == 0 && mode == 2 && pc == 0x08243ef5;
+    return facility == 0 && mode == 2 && pc == emeraldAddress(0x08243ef5);
   case 0x101a: // pair walk-on
   case 0x111a: // paired court
     return facility == 0 && mode == 2;
@@ -703,16 +704,16 @@ static bool frontierStage(const GameReadPort *c, int map) {
 
 bool facilityCamera(int map, FieldActor *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || c->crc32 != 0x1f1c08fb ||
-      c->word(0x030022c4) != 0x08085e5d || regionLayout(c) != map)
+  if (!c || !out || c->crc32 != emeraldCRC() ||
+      c->word(0x030022c4) != emeraldAddress(0x08085e5d) || regionLayout(c) != map)
     return false;
   unsigned object = slateportCamera(c, map);
   if (!object) {
     // The Factory releases the entry lock for one tick before starting
     // its walk-on. The hidden camera object remains installed throughout.
     bool arriving = map == BattleFactoryRoom && !c->word(0x03000e48) &&
-                    c->word(0x03005e00) == 0x080ab1b1 &&
-                    c->word(0x030022cc) == 0x08086391;
+                    c->word(0x03005e00) == emeraldAddress(0x080ab1b1) &&
+                    c->word(0x030022cc) == emeraldAddress(0x08086391);
     if (!frontierStage(c, map) || (!c->byte(0x03000f2c) && !arriving))
       return false;
     unsigned index = c->byte(0x02037594);
@@ -742,7 +743,7 @@ bool facilityCamera(int map, FieldActor *out) {
 // sampling NPCs and the palette, including after a mid-script restore.
 int fieldDoorExit(RegionPhase phase, FieldActor *anchor) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !anchor || c->crc32 != 0x1f1c08fb)
+  if (!c || !anchor || c->crc32 != emeraldCRC())
     return -1;
   unsigned pc = c->word(0x03000e48);
   bool entering = phase == RegionEnter;
@@ -750,16 +751,16 @@ int fieldDoorExit(RegionPhase phase, FieldActor *anchor) {
   int map;
   if (entering)
     map = 0x1a00;
-  else if (closing && pc == 0x081dc3d4)
+  else if (closing && pc == emeraldAddress(0x081dc3d4))
     map = 0;
-  else if (closing && (pc == 0x0823f18e || pc == 0x0823f194))
+  else if (closing && (pc == emeraldAddress(0x0823f18e) || pc == emeraldAddress(0x0823f194)))
     map = 0x051a;
-  else if ((closing && pc == 0x08241b11) ||
-           (phase == RegionFade && (pc == 0x08241b34 || pc == 0x08241b35)))
+  else if ((closing && pc == emeraldAddress(0x08241b11)) ||
+           (phase == RegionFade && (pc == emeraldAddress(0x08241b34) || pc == emeraldAddress(0x08241b35))))
     map = 0x071a;
-  else if (phase == RegionFade && (pc == 0x081dc3e3 || pc == 0x081dc3e4))
+  else if (phase == RegionFade && (pc == emeraldAddress(0x081dc3e3) || pc == emeraldAddress(0x081dc3e4)))
     map = 0;
-  else if (phase == RegionFade && (pc == 0x0823f12e || pc == 0x0823f134))
+  else if (phase == RegionFade && (pc == emeraldAddress(0x0823f12e) || pc == emeraldAddress(0x0823f134)))
     map = 0x051a;
   else
     return -1;
@@ -776,9 +777,9 @@ int fieldDoorExit(RegionPhase phase, FieldActor *anchor) {
     // escort and player out of view, then warps directly to the court.
     bool corridor = map == 0x071a;
     bool found =
-        corridor && !c->byte(events + 1) && c->word(0x08241b2c) == 0xff081a39 &&
+        corridor && !c->byte(events + 1) && c->word(emeraldAddress(0x08241b2c)) == 0xff081a39 &&
         (closing || regionDestination() == BattleTowerRoom) &&
-        (unsigned)x < c->word(0x0844d130) && (unsigned)z < c->word(0x0844d134);
+        (unsigned)x < c->word(emeraldAddress(0x0844d130)) && (unsigned)z < c->word(emeraldAddress(0x0844d134));
     for (unsigned j = 0; j < c->byte(events + 1); ++j) {
       unsigned door = warps + 8 * j;
       if (c->half(door) == x && c->half(door + 2) == z)
@@ -789,7 +790,7 @@ int fieldDoorExit(RegionPhase phase, FieldActor *anchor) {
     float t = entering || corridor ? 0 : 1;
     for (unsigned j = 0; closing && j < 16; ++j) {
       unsigned p = 0x03005e00 + 40 * j;
-      if (c->byte(p + 4) != 1 || c->word(p) != 0x0808a655)
+      if (c->byte(p + 4) != 1 || c->word(p) != emeraldAddress(0x0808a655))
         continue;
       if (c->half(p + 8) != 0x0849 || c->half(p + 10) != 0x6fa0 ||
           c->half(p + 20) != x + 7 || c->half(p + 22) != z + 7 ||
@@ -817,11 +818,11 @@ int fieldDoorExit(RegionPhase phase, FieldActor *anchor) {
 // actual delay operand and counter, including after a mid-script restore.
 float fieldScopeRemaining(int localID) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || c->crc32 != 0x1f1c08fb || c->word(0x030022c4) != 0x08085e5d ||
-      !gameLocked() || c->word(0x03000e44) != 0x08099d95)
+  if (!c || c->crc32 != emeraldCRC() || c->word(0x030022c4) != emeraldAddress(0x08085e5d) ||
+      !gameLocked() || c->word(0x03000e44) != emeraldAddress(0x08099d95))
     return 0;
   unsigned pc = c->word(0x03000e48);
-  if ((pc != 0x081f56dd && pc != 0x081e2661) || c->byte(pc - 3) != 0x28)
+  if ((pc != emeraldAddress(0x081f56dd) && pc != emeraldAddress(0x081e2661)) || c->byte(pc - 3) != 0x28)
     return 0;
   unsigned length = c->byte(pc - 2) | (c->byte(pc - 1) << 8);
   unsigned left = c->half(0x020375c8);
@@ -862,7 +863,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
   unsigned callback = c->word(0x030022c4);
   if (facilityEntry(c, callback))
     return RegionBattlePan;
-  switch (callback) {
+  switch (emeraldKey(callback)) {
   case 0x0819a515:
   case 0x0819dc1d:
     return factoryBoardSetup(c, callback) ? RegionFactorySetup : RegionIdle;
@@ -875,7 +876,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
     // callbacks at a cave mouth. Accept only those timed passes.
     if (c->byte(0x03005e04) != 1)
       return RegionIdle;
-    switch (c->word(0x03005e00)) {
+    switch (emeraldKey(c->word(0x03005e00))) {
     case 0x08137405:
     case 0x08137421:
     case 0x081374c5:
@@ -897,7 +898,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
   case 0x08038421:
     // Eight setup frames before BattleReader can identify both slots.
     // Never bridge a selection, a move, a switch or an unknown script.
-    switch (c->word(0x03005d04)) {
+    switch (emeraldKey(c->word(0x03005d04))) {
     case 0x08039ecd:
     case 0x0803abc1:
     case 0x0803ac35:
@@ -922,7 +923,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
     // BPEE sets the battle-started bit (4) after the overworld pan.
     // Only admit the local battle types the live readers can stage.
     // Steven starts a separate local multi-battle task after selection.
-    unsigned startTask = 0x080b05f1;
+    unsigned startTask = emeraldAddress(0x080b05f1);
     switch (c->word(0x02022fec) | 4u) {
     case 4:
     case 12:
@@ -947,23 +948,23 @@ RegionPhase regionReadPhase(WarpPad *landing) {
     case BattleHillSingle:
     case BattleHillPair:
       if (!hillTemplates(c, c->word(0x03005d8c)) ||
-          c->word(0x03000e48) != 0x08271455)
+          c->word(0x03000e48) != emeraldAddress(0x08271455))
         return RegionIdle;
       break;
     case BattlePalaceSingle:
     case BattlePalaceDouble:
-      if (c->crc32 != 0x1f1c08fb || c->word(0x03000e48) != 0x0824fe20 ||
+      if (c->crc32 != emeraldCRC() || c->word(0x03000e48) != emeraldAddress(0x0824fe20) ||
           !palaceRoster(c->word(0x02022fec) | 4u, regionLayout(c),
                         c->half(0x02038bca), c->byte(0x020244e9),
                         c->word(FacilityTrainerPool)))
         return RegionIdle;
-      startTask = 0x08163a8d;
+      startTask = emeraldAddress(0x08163a8d);
       break;
     case BattleStevenTeam:
-      if (c->crc32 != 0x1f1c08fb || c->word(0x03000e48) != 0x08224050 ||
+      if (c->crc32 != emeraldCRC() || c->word(0x03000e48) != emeraldAddress(0x08224050) ||
           regionLayout(c) != 0x0a0e || c->half(0x02038bce) != 3075)
         return RegionIdle;
-      startTask = 0x08163a8d;
+      startTask = emeraldAddress(0x08163a8d);
       break;
     default:
       return RegionIdle;
@@ -989,8 +990,8 @@ RegionPhase regionReadPhase(WarpPad *landing) {
   unsigned script = c->word(0x03000e48);
   if (islandScript(c, script) || caveScript(c, script))
     return RegionScript;
-  bool resting = script == 0x08272085 || script == 0x08272089 ||
-                 ((script == 0x0820bc62 || script == 0x0820bc66) &&
+  bool resting = script == emeraldAddress(0x08272085) || script == emeraldAddress(0x08272089) ||
+                 ((script == emeraldAddress(0x0820bc62) || script == emeraldAddress(0x0820bc66)) &&
                   regionLayout(c) == 0x0809);
   RegionPhase phase = resting ? RegionRest : RegionIdle;
   bool caption = false;
@@ -1000,7 +1001,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
     unsigned p = 0x03005e00 + 40 * i;
     if (c->byte(p + 4) != 1)
       continue;
-    switch (c->word(p)) {
+    switch (emeraldKey(c->word(p))) {
     case 0x080fb36d: // Moving truck and its vibration/braking child
     case 0x080fb0f9:
     case 0x080fb1ad:
@@ -1038,7 +1039,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
       // Route 111 keeps a passive background task alive on every step.
       // It can coexist with an ordinary door or a trainer approach.
       unsigned effect = c->word(0x0203cf18);
-      if (regionLayout(c) != 0x1a00 || c->word(0x02037318) != 0x083f8324 ||
+      if (regionLayout(c) != 0x1a00 || c->word(0x02037318) != emeraldAddress(0x083f8324) ||
           effect < 0x02000000 || effect > 0x02040000 - 200 ||
           c->byte(effect) != i)
         return RegionIdle;
@@ -1046,32 +1047,32 @@ RegionPhase regionReadPhase(WarpPad *landing) {
         if (c->word(p + j))
           return RegionIdle;
       if (phase == RegionIdle &&
-          (script == 0x0827135d || script == 0x08271440 ||
-           script == 0x08271455 || script == 0x081f139b ||
-           script == 0x08271330 || script == 0x082742d5 ||
-           script == 0x082742e5 ||
+          (script == emeraldAddress(0x0827135d) || script == emeraldAddress(0x08271440) ||
+           script == emeraldAddress(0x08271455) || script == emeraldAddress(0x081f139b) ||
+           script == emeraldAddress(0x08271330) || script == emeraldAddress(0x082742d5) ||
+           script == emeraldAddress(0x082742e5) ||
            // Rock Smash: read the prompt, then clear its yes/no frame.
-           script == 0x082907a7 || script == 0x08271338 ||
-           script == 0x0827133b))
+           script == emeraldAddress(0x082907a7) || script == emeraldAddress(0x08271338) ||
+           script == emeraldAddress(0x0827133b)))
         phase = RegionScript;
       break;
     }
     case 0x08138911: // Petalburg Gym, special 0x94 after a room battle
-      if (script != 0x0820574a || regionLayout(c) != 0x0108 ||
+      if (script != emeraldAddress(0x0820574a) || regionLayout(c) != 0x0108 ||
           c->half(script - 4) != 0x9425 || c->half(script - 2) != 0x2700 ||
-          c->byte(0x0202433a) != BattleWon || c->word(0x03005d04) != 0x0803df71)
+          c->byte(0x0202433a) != BattleWon || c->word(0x03005d04) != emeraldAddress(0x0803df71))
         return RegionIdle;
       if (phase == RegionIdle)
         phase = RegionScript;
       break;
     case 0x08139af5: // Tower elevator motor, sixteen alternating offsets
-      if (script != 0x08241a0e || regionLayout(c) != 0x061a ||
+      if (script != emeraldAddress(0x08241a0e) || regionLayout(c) != 0x061a ||
           c->half(p + 10) > 2 || c->half(p + 12) >= 16 || c->half(p + 18) != 16)
         return RegionIdle;
       phase = RegionLift;
       break;
     case 0x08139c81: // Accompanying floor indicator
-      if (script != 0x08241a0e || regionLayout(c) != 0x061a)
+      if (script != emeraldAddress(0x08241a0e) || regionLayout(c) != 0x061a)
         return RegionIdle;
       break;
     case 0x080aeca9: // The storm task persists during walks, warps and Dive.
@@ -1092,15 +1093,15 @@ RegionPhase regionReadPhase(WarpPad *landing) {
       unsigned left = c->half(p + 12), interval = c->half(p + 14);
       if (!left || c->half(p + 10) >= interval)
         return RegionIdle;
-      if (map == 0x4e18 && script == 0x0823933d && interval == 3 && left <= 8)
+      if (map == 0x4e18 && script == emeraldAddress(0x0823933d) && interval == 3 && left <= 8)
         phase = RegionTremor;
-      else if (map == 0x4e18 && script == 0x08239372 && interval == 5 &&
+      else if (map == 0x4e18 && script == emeraldAddress(0x08239372) && interval == 5 &&
                left <= 20)
         phase = RegionQuake;
-      else if (map == 0x0d18 && script == 0x082306d4 && interval == 5 &&
+      else if (map == 0x0d18 && script == emeraldAddress(0x082306d4) && interval == 5 &&
                left <= 8)
         phase = RegionRockfall;
-      else if (map == 0x0d18 && script == 0x082306f5 && interval == 3 &&
+      else if (map == 0x0d18 && script == emeraldAddress(0x082306f5) && interval == 3 &&
                left <= 16)
         phase = RegionReveal;
       else
@@ -1113,14 +1114,14 @@ RegionPhase regionReadPhase(WarpPad *landing) {
         phase = RegionScript;
       break;
     case 0x0813b8b1: // Pike curtain, three four-tick stages
-      if (script != 0x0825bb50 || !pikeField(c, regionLayout(c)) ||
+      if (script != emeraldAddress(0x0825bb50) || !pikeField(c, regionLayout(c)) ||
           c->half(p + 14) > 2 || c->half(p + 8) > 4 || c->half(p + 10) > 4 ||
           c->half(p + 12) > 4)
         return RegionIdle;
       phase = RegionScript;
       break;
     case 0x080a370d:
-      if (script == PikeStrike && regionLayout(c) == PikeRoom &&
+      if (script == emeraldAddress(PikeStrike) && regionLayout(c) == PikeRoom &&
           pikeField(c, PikeRoom)) {
         phase = RegionScript;
         break;
@@ -1141,8 +1142,8 @@ RegionPhase regionReadPhase(WarpPad *landing) {
       // A lockall may spend one tick waiting for moving objects to stop
       // before Surf or another field prompt. The printer does not exist
       // yet. Check both the running task and the script it suspended.
-      if (c->crc32 != 0x1f1c08fb || c->byte(p + 7) != 80 ||
-          c->byte(0x03000e41) != 2 || c->word(0x03000e44) != 0x080983c5 ||
+      if (c->crc32 != emeraldCRC() || c->byte(p + 7) != 80 ||
+          c->byte(0x03000e41) != 2 || c->word(0x03000e44) != emeraldAddress(0x080983c5) ||
           script <= 0x08000000 || script >= 0x09000000 ||
           c->byte(script - 1) != 0x69)
         return RegionIdle;
@@ -1154,7 +1155,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
         break;
       // The Pyramid pickup fanfare starts two frames before the message
       // window. Still require the ordinary task and overlay checks below.
-      if (script == 0x08271c63 && regionLayout(c) == PyramidFloorMap) {
+      if (script == emeraldAddress(0x08271c63) && regionLayout(c) == PyramidFloorMap) {
         if (phase == RegionIdle)
           phase = RegionScript;
         break;
@@ -1162,8 +1163,8 @@ RegionPhase regionReadPhase(WarpPad *landing) {
       // The fanfare for an item, badge or registration starts while
       // the text task is still building its window. Match both tasks;
       // an unrelated fanfare is not enough to claim the scene.
-      if (script == 0x08271330 || script == 0x08271c63 ||
-          script == 0x08271b9b || script == 0x0822968b) {
+      if (script == emeraldAddress(0x08271330) || script == emeraldAddress(0x08271c63) ||
+          script == emeraldAddress(0x08271b9b) || script == emeraldAddress(0x0822968b)) {
         award = true;
         break;
       }
@@ -1209,8 +1210,8 @@ RegionPhase regionReadPhase(WarpPad *landing) {
   }
   // waitdooranim lasts through task teardown.
   if (phase == RegionIdle &&
-      (script == 0x081dc3d4 || script == 0x0823f18e || script == 0x0823f194 ||
-       (script == 0x08241b11 && regionLayout(c) == 0x071a)))
+      (script == emeraldAddress(0x081dc3d4) || script == emeraldAddress(0x0823f18e) || script == emeraldAddress(0x0823f194) ||
+       (script == emeraldAddress(0x08241b11) && regionLayout(c) == 0x071a)))
     phase = RegionScript;
   if (pad || spin) {
     if (script || (phase != RegionIdle && phase != RegionScript) ||
@@ -1232,18 +1233,18 @@ RegionPhase regionReadPhase(WarpPad *landing) {
   // the location ribbon too. Require its entire retired tile grid and
   // keep the separate underwater test for Dive.
   if ((phase == RegionIdle || phase == RegionScript) && script >= 0x08000000 &&
-      script < 0x09000000 && script != 0x08290b5b && c->crc32 == 0x1f1c08fb &&
+      script < 0x09000000 && script != emeraldAddress(0x08290b5b) && c->crc32 == emeraldCRC() &&
       c->word(bg) == 0xe21ee21d && retiringCaption(c, bg)) {
     caption = true;
     phase = RegionScript;
   }
   bool surface =
-      phase == RegionIdle && script == 0x08290b5b && c->byte(0x03000e41) == 2;
+      phase == RegionIdle && script == emeraldAddress(0x08290b5b) && c->byte(0x03000e41) == 2;
   bool mapName = (phase != RegionIdle || surface) &&
                  c->word(bg) == 0xe21ee21d &&
                  c->word(bg + 4 * 64 + 20) == 0xe23ae239;
   if (mapName && (surface || (phase == RegionFade && !script)) &&
-      c->crc32 == 0x1f1c08fb) {
+      c->crc32 == emeraldCRC()) {
     SurfState ride;
     if (fieldSurfRead(&ride) == 5) {
       caption = true;
@@ -1256,7 +1257,7 @@ RegionPhase regionReadPhase(WarpPad *landing) {
   // Preserve any visible original window, including multi-choice and
   // save prompts. A recognized text box has its own native overlay.
   caption = mapName && (caption || phase == RegionDoor);
-  if (!caption && phase == RegionFade && !script && c->crc32 == 0x1f1c08fb) {
+  if (!caption && phase == RegionFade && !script && c->crc32 == emeraldCRC()) {
     int from = regionLayout(c), to = regionDestination();
     if (((from & 255) == 24 && (to & 255) == 24) ||
         (from == 0x2800 && to == ShoalEntrance) ||
@@ -1293,11 +1294,11 @@ int fieldSpringRead(SpringState *out) {
         if (!c->byte(task + 4)) continue;
         unsigned fn = c->word(task);
         if (mapID == 0x104) {
-            if (fn == 0x080b7a8d) kind = 1;
-            if (fn == 0x080b7891) kind = 4;
+            if (fn == emeraldAddress(0x080b7a8d)) kind = 1;
+            if (fn == emeraldAddress(0x080b7891)) kind = 4;
         } else {
-            if (fn == 0x080b6b95) kind = 2;
-            if (fn == 0x080b75f1) kind = 3;
+            if (fn == emeraldAddress(0x080b6b95)) kind = 2;
+            if (fn == emeraldAddress(0x080b75f1)) kind = 3;
         }
         if (kind) break;
     }
@@ -1371,7 +1372,7 @@ static int summitAction(const GameReadPort *c) {
     unsigned pc = c->word(0x03000e48);
     unsigned cursor = c->word(0x02039d98);
     bool camera = false;
-    switch (pc) {
+    switch (emeraldKey(pc)) {
     // The return visit uses a different event, skips the first ascent
     // camera sequence and holds on the same challenge pose for a cry.
     case 0x0823972c: return 1040 - c->half(0x020375c8);
@@ -1382,11 +1383,11 @@ static int summitAction(const GameReadPort *c) {
     case 0x082397c1: case 0x08239808: break;
     case 0x082397c2: return 345;
     case 0x082397df: case 0x082397fd: {
-        int start = pc == 0x082397df ? 347 : 374;
-        int period = pc == 0x082397df ? 3 : 5;
+        int start = pc == emeraldAddress(0x082397df) ? 347 : 374;
+        int period = pc == emeraldAddress(0x082397df) ? 3 : 5;
         for (unsigned i = 0; i < 16; ++i) {
             unsigned task = 0x03005e00 + 40*i;
-            if (!c->byte(task+4) || c->word(task) != 0x081395bd) continue;
+            if (!c->byte(task+4) || c->word(task) != emeraldAddress(0x081395bd)) continue;
             int left = c->half(task+12), sub = c->half(task+10);
             if (left > 0 && left <= 8 && sub <= period)
                 return start + (8-left)*period + sub - 1;
@@ -1397,7 +1398,7 @@ static int summitAction(const GameReadPort *c) {
     case 0x082397fe: return 414;
     case 0x08271330: case 0x08271331:
         // Shared dialogue helper. Only handle a call from this event.
-        return c->word(0x03000e4c) == 0x08239813 ? 538 : -1;
+        return c->word(0x03000e4c) == emeraldAddress(0x08239813) ? 538 : -1;
     case 0x08239817: return 647 - c->half(0x020375c8);
     case 0x08239826: camera = true; break;
     default: return -1;
@@ -1411,16 +1412,16 @@ static int summitAction(const GameReadPort *c) {
         int left = c->half(sprite+52);
         int moved = c->half(sprite+54);
         if (camera) {
-            unsigned step = cursor - (pc == 0x082397b4 ? 0x08239859 : 0x0823985d);
+            unsigned step = cursor - (pc == emeraldAddress(0x082397b4) ? emeraldAddress(0x08239859) : emeraldAddress(0x0823985d));
             if (step > 2 || moved < 1 || moved > 31) return -1;
-            return (pc == 0x082397b4 ? 0 : 648) + 31*step + moved - 1;
+            return (pc == emeraldAddress(0x082397b4) ? 0 : 648) + 31*step + moved - 1;
         }
-        if (pc == 0x082397c1) {
-            unsigned step = cursor - 0x0823983b;
+        if (pc == emeraldAddress(0x082397c1)) {
+            unsigned step = cursor - emeraldAddress(0x0823983b);
             if (step > 15 || left > 15) return -1;
             return 110 + 16*step - (step >= 1 ? 8 : 0) - left;
         }
-        unsigned step = cursor - 0x0823984c;
+        unsigned step = cursor - emeraldAddress(0x0823984c);
         static const int holds[] = {471,487,495,511,519};
         if (step < 5 && left <= 15) return holds[step] - left;
         if (step > 11) return -1;
@@ -1443,7 +1444,7 @@ int fieldAwakeningFrame(void) {
     if (!sea && map != 0x5b18) return -1;
     const GameReadPort *c = gameReadFrame();
     const unsigned pc = c->word(0x03000e48);
-    const unsigned delta = pc - (sea ? 0x08234ea2 : 0x0823a5a3);
+    const unsigned delta = pc - (sea ? 0x08234ea2 : emeraldAddress(0x0823a5a3));
     if (delta > 94) return -1;
     const int delay = c->half(0x020375c8);
     if (delta == 3) return 156 - delay;  // expanding orb
@@ -1455,7 +1456,7 @@ int fieldAwakeningFrame(void) {
     for (unsigned i = 0; i < 16; ++i) {
         unsigned t = 0x03005e00 + i * 40;
         if (!c->byte(t + 4)) continue;
-        switch (c->word(t)) {
+        switch (emeraldKey(c->word(t))) {
         case 0x080b0319: blend = t + 8; break;
         case 0x080afecd: expand = t + 8; break;
         case 0x081395bd: shake = t + 8; break;
@@ -1474,7 +1475,7 @@ int fieldAwakeningFrame(void) {
         // Two slow body lengths, then a two-tile rush on departure.
         // The script pointer advances before the movement starts. Get
         // sub-tile time from the active sprite even on a 16-frame hold.
-        const unsigned start = sea ? 0x08235040 : 0x0823a672;
+        const unsigned start = sea ? emeraldAddress(0x08235040) : emeraldAddress(0x0823a672);
         unsigned step = 0;
         for (int i = 0; i < 16; ++i) {
             unsigned cmd = c->word(0x02039d8c + i * 4) - start;
@@ -1531,12 +1532,12 @@ static int calderaMovie(const GameReadPort *c, bool arrival) {
     int height = c->half(screen+12);
     unsigned child = c->byte(screen+44) ? c->word(screen+40) : 0;
     int age = c->half(screen+48);
-    switch (fn) {
+    switch (emeraldKey(fn)) {
     case 0x081d7135: return 1;
     case 0x081d691d: case 0x081d736d:
         return state ? 28 + state : 6;
     case 0x081d7601:
-        if (!arrival && child == 0x081d7229) {
+        if (!arrival && child == emeraldAddress(0x081d7229)) {
             // The rain plane advances by 128 units on the slowest layer.
             unsigned shift = c->half(screen+58);
             return 6 + shift/128;
@@ -1551,7 +1552,7 @@ static int calderaMovie(const GameReadPort *c, bool arrival) {
         return 479;
     }
     if (!arrival) return -1;
-    switch (fn) {
+    switch (emeraldKey(fn)) {
     case 0x081d7f4d: return 480;
     case 0x081d7fc1:
         if (state == 2) return 534 + timer;
@@ -1568,33 +1569,33 @@ static int calderaMovie(const GameReadPort *c, bool arrival) {
     case 0x081d8bed: return 1591;
     case 0x081d8db5: return 1614;
     case 0x081d8e81: case 0x081d9035:
-        return child == 0x081d8fb1 ? 1620 + age : 2574 + timer;
+        return child == emeraldAddress(0x081d8fb1) ? 1620 + age : 2574 + timer;
     default: return -1;
     }
 }
 
 int fieldCalderaRead(CalderaState *out) {
     const GameReadPort *c = gameReadFrame();
-    if (!out || !c || c->word(0x02037318) != 0x08469200 ||
+    if (!out || !c || c->word(0x02037318) != emeraldAddress(0x08469200) ||
         regionLayout(c) != 0x0700) return 0;
     unsigned cb = c->word(0x030022c4);
     unsigned pc = c->word(0x03000e48);
-    bool field = cb == 0x08085e5d;
+    bool field = cb == emeraldAddress(0x08085e5d);
     *out = (CalderaState){ .clock = c->word(0x030022e0) };
     // The combatants are gone. The script takes one final palette fade
     // to replace the reef layout before unlocking the real camera.
-    if (pc == 0x081e5ccc || pc == 0x081e5ccd) return 0;
+    if (pc == emeraldAddress(0x081e5ccc) || pc == emeraldAddress(0x081e5ccd)) return 0;
     if (!gameLocked()) return field;
-    if (pc == 0x081e5aa8 || pc == 0x081e5c4e) {
-        out->arrival = pc == 0x081e5c4e;
+    if (pc == emeraldAddress(0x081e5aa8) || pc == emeraldAddress(0x081e5c4e)) {
+        out->arrival = pc == emeraldAddress(0x081e5c4e);
         out->cinematic = 1;
-        if (cb == 0x081d6775) return 2;
-        if (cb == 0x081d67d1) {
+        if (cb == emeraldAddress(0x081d6775)) return 2;
+        if (cb == emeraldAddress(0x081d67d1)) {
             out->seed = calderaMovie(c,out->arrival);
             return out->seed >= 0 ? 2 : 0;
         }
         // The map is restored before the script releases its camera.
-        if (cb != 0x080861cd && cb != 0x080860f5 && !field) return 0;
+        if (cb != emeraldAddress(0x080861cd) && cb != emeraldAddress(0x080860f5) && !field) return 0;
         out->seed = out->arrival ? 2609 : 381;
         return 2;
     }
@@ -1602,8 +1603,8 @@ int fieldCalderaRead(CalderaState *out) {
     unsigned save = c->word(0x03005d8c);
     int x = c->half(save), z = c->half(save+2);
     int delay = c->half(0x020375c8);
-    out->arrival = pc >= 0x081e5c21;
-    switch (pc) {
+    out->arrival = pc >= emeraldAddress(0x081e5c21);
+    switch (emeraldKey(pc)) {
     case 0x081e5a92: out->seed = -150 - 16*(z-44 + 31-x); break;
     case 0x081e5c2e: out->seed = -162 - 16*(44-z + x-31); break;
     case 0x081e5a98: case 0x081e5c34: out->seed = -88 - delay; break;
@@ -1613,12 +1614,12 @@ int fieldCalderaRead(CalderaState *out) {
     case 0x081e5abd: out->seed = 479; break;
     // Alternating approaches and the three camera shakes on impact.
     case 0x081e5ad3: case 0x081e5b13: case 0x081e5b53: {
-        int pass = (pc - 0x081e5ad3)/64;
+        int pass = (pc - emeraldAddress(0x081e5ad3))/64;
         out->seed = 481 + pass*264;
         // One side gets three long holds and the other nine short
         // holds. Find the first queued command in the current pass.
         unsigned cmd = c->word(0x02039d90);
-        unsigned hold = pass == 1 ? cmd-0x081e5bc3 : cmd-0x081e5bb9;
+        unsigned hold = pass == 1 ? cmd-emeraldAddress(0x081e5bc3) : cmd-emeraldAddress(0x081e5bb9);
         unsigned count = pass == 1 ? 9 : 6;
         if (hold >= count) { out->seed += 144; break; }
         for (int i=0; i<16; i++) {
@@ -1635,10 +1636,10 @@ int fieldCalderaRead(CalderaState *out) {
         break;
     }
     case 0x081e5aeb: case 0x081e5b2b: case 0x081e5b6b:
-        out->seed = 635 + 264*((pc-0x081e5aeb)/64); break;
+        out->seed = 635 + 264*((pc-emeraldAddress(0x081e5aeb))/64); break;
     case 0x081e5afc: case 0x081e5b3c: case 0x081e5b7c:
-        out->seed = 675 + 264*((pc-0x081e5afc)/64); break;
-    case 0x081e5afd: case 0x081e5b3d: out->seed = pc == 0x081e5afd ? 743 : 1007; break;
+        out->seed = 675 + 264*((pc-emeraldAddress(0x081e5afc))/64); break;
+    case 0x081e5afd: case 0x081e5b3d: out->seed = pc == emeraldAddress(0x081e5afd) ? 743 : 1007; break;
     case 0x081e5b97: out->seed = 1273 + 16*(z-44 + 31-x); break;
     case 0x081e5c5e: out->seed = 2640; break;
     case 0x081e5c5f: out->seed = 2706; break;
@@ -1666,15 +1667,15 @@ static bool traderContext(const GameReadPort *c) {
 // releases input but before the script resumes. This grants no controls.
 bool trendTalkField(void) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !c->advanced || c->crc32 != 0x1f1c08fb || !gameLocked() ||
+  if (!c || !c->advanced || c->crc32 != emeraldCRC() || !gameLocked() ||
       (c->half(0x04000000) & 0x180) != 0x100 || c->half(0x04000008) != 0x1f08)
     return false;
   unsigned caller = c->word(0x03000e4c);
-  switch (c->word(0x03000e48)) {
+  switch (emeraldKey(c->word(0x03000e48))) {
   case 0x081e9923: // Dewford boy facing the player
     return regionMap() == 0x0b00;
   case 0x08271e83: // Returning from his two-word Easy Chat form
-    return caller == 0x081e9964 && regionMap() == 0x0b00;
+    return caller == emeraldAddress(0x081e9964) && regionMap() == 0x0b00;
   case 0x0828e4d5: // Trader facing the player
   case 0x0828e51a: // 116 is still building the window
   case 0x0828e51b: // Special 116, stock
@@ -1682,8 +1683,8 @@ bool trendTalkField(void) {
     return traderContext(c);
   case 0x08271338: // Question printer opening
   case 0x0827133b: // Answer border retiring
-    return (caller == 0x0828e4de || caller == 0x0828e539 ||
-            caller == 0x0828e5bc) &&
+    return (caller == emeraldAddress(0x0828e4de) || caller == emeraldAddress(0x0828e539) ||
+            caller == emeraldAddress(0x0828e5bc)) &&
            traderContext(c);
   default:
     return false;

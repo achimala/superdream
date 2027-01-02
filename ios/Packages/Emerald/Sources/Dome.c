@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald. The tree cursor indexes screen rows, not seed order.
 // BPEE 193bdc walks a different graph after each round. Follow one edge
 // at a time so even a diagonal tap goes through the cartridge's own input.
@@ -25,7 +26,7 @@ unsigned domeDirection(unsigned from, unsigned to, unsigned round) {
   for (unsigned i = 0; i < end; ++i) {
     unsigned row = queue[i];
     for (unsigned d = 0; d < 4; ++d) {
-      unsigned next = c->byte(0x0860cbf1 + row * 20 + round * 4 + d);
+      unsigned next = c->byte(emeraldAddress(0x0860cbf1) + row * 20 + round * 4 + d);
       if (next >= 32 || next == from || first[next])
         continue;
       first[next] = i ? first[row] : keys[d];
@@ -72,13 +73,13 @@ static bool scout(const GameReadPort *c, unsigned slot, unsigned id,
       if (move > 354)
         return false;
       for (unsigned k = 0; k < 16; ++k)
-        score[k] += c->byte(0x0860b358 + move * 16 + k);
+        score[k] += c->byte(emeraldAddress(0x0860b358) + move * 16 + k);
     }
     for (unsigned j = 0; j < 6; ++j) {
       unsigned ev =
           mask ? (mask & (1u << j) ? 510 / __builtin_popcount(mask & 63) : 0)
                : c->byte(p + (id == player ? 8 : 6) + j);
-      int change = j ? (int8_t)c->byte(0x0831e818 + nature * 5 + j - 1) : 0;
+      int change = j ? (int8_t)c->byte(emeraldAddress(0x0831e818) + nature * 5 + j - 1) : 0;
       if (change < 0)
         reduced[j]++;
       unsigned amount = ev * (change < 0 ? 90 : change > 0 ? 110 : 100) / 100;
@@ -89,7 +90,7 @@ static bool scout(const GameReadPort *c, unsigned slot, unsigned id,
   unsigned style = 0;
   for (; style < 31; ++style) {
     unsigned k = 0;
-    while (k < 16 && score[k] >= c->byte(0x0860c988 + style * 16 + k))
+    while (k < 16 && score[k] >= c->byte(emeraldAddress(0x0860c988) + style * 16 + k))
       ++k;
     if (k == 16)
       break;
@@ -122,28 +123,28 @@ static bool scout(const GameReadPort *c, unsigned slot, unsigned id,
     line = (nh ? 0 : 21) +
            ((nh ? nh : nl) == 1
                 ? 15 + pair[0]
-                : c->byte(0x0860d349 + pair[0]) + pair[1] - pair[0] - 1);
+                : c->byte(emeraldAddress(0x0860d349) + pair[0]) + pair[1] - pair[0] - 1);
   }
-  return label(c, 0x0860d1d0 + 4 * (id == leader ? 16 : slot), s->heading,
+  return label(c, emeraldAddress(0x0860d1d0) + 4 * (id == leader ? 16 : slot), s->heading,
                sizeof s->heading) &&
-         label(c, 0x0860d214 + 4 * style, s->style, sizeof s->style) &&
-         label(c, 0x0860d294 + 4 * line, s->training, sizeof s->training);
+         label(c, emeraldAddress(0x0860d214) + 4 * style, s->style, sizeof s->style) &&
+         label(c, emeraldAddress(0x0860d294) + 4 * line, s->training, sizeof s->training);
 }
 
 static bool team(const GameReadPort *c, unsigned save, unsigned slot,
                  DomeTeam *t, DomeState *s) {
   if (slot >= 16)
     return false;
-  t->row = c->byte(0x0860d1c0 + slot);
+  t->row = c->byte(emeraldAddress(0x0860d1c0) + slot);
   if (t->row >= 16)
     return false;
   unsigned id = c->half(save + 0xd24 + slot * 4) & 1023;
   unsigned role =
       id == leader ? c->byte(0x08317e21)
-                   : c->byte(0x0831f5ca +
-                             (id == player ? 60 : c->byte(trainers + id * 52)));
+                   : c->byte(emeraldAddress(0x0831f5ca) +
+                             (id == player ? 60 : c->byte(emeraldAddress(trainers) + id * 52)));
   if (role > 65 ||
-      !menuText(c, 0x0830fcd4 + role * 13, 13, t->role, sizeof t->role))
+      !menuText(c, emeraldAddress(0x0830fcd4) + role * 13, 13, t->role, sizeof t->role))
     return false;
   unsigned data[3];
   char *names[] = {t->first, t->second, t->third};
@@ -160,11 +161,11 @@ static bool team(const GameReadPort *c, unsigned save, unsigned slot,
     } else {
       if (species >= 882)
         return false;
-      data[i] = sets + species * 16;
+      data[i] = emeraldAddress(sets) + species * 16;
       species = c->half(data[i]);
     }
     if (!species || species > 411 ||
-        !menuText(c, 0x083185c8 + species * 11, 11, names[i], sizeof t->first))
+        !menuText(c, emeraldAddress(0x083185c8) + species * 11, 11, names[i], sizeof t->first))
       return false;
   }
   return s->match || scout(c, slot, id, data, s);
@@ -176,19 +177,19 @@ static bool work(unsigned p) {
 
 bool domeRead(DomeState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!out || !c || c->word(0x030022c4) != 0x08194b55)
+  if (!out || !c || c->word(0x030022c4) != emeraldAddress(0x08194b55))
     return false;
   unsigned tree = 0, card = 0, setup = 0, results = 0;
   for (unsigned p = tasks; p < tasks + 16 * 40; p += 40) {
     if (c->byte(p + 4) != 1)
       continue;
-    if (c->word(p) == 0x08190401 || c->word(p) == 0x08194221)
+    if (c->word(p) == emeraldAddress(0x08190401) || c->word(p) == emeraldAddress(0x08194221))
       setup = p;
-    if (c->word(p) == 0x08194951)
+    if (c->word(p) == emeraldAddress(0x08194951))
       results = p;
-    if (c->word(p) == treeTask)
+    if (c->word(p) == emeraldAddress(treeTask))
       tree = p;
-    if (c->word(p) == cardTask)
+    if (c->word(p) == emeraldAddress(cardTask))
       card = p;
   }
   // Between fades the parent is suspended and its allocation freed.
@@ -200,8 +201,8 @@ bool domeRead(DomeState *out) {
   if (!tree && !card && !results)
     return false;
   unsigned save = c->word(0x03005d90);
-  if (!work(save) || save > 0x0203f000 || c->word(0x0203bc88) != trainers ||
-      c->word(0x0203bc8c) != sets)
+  if (!work(save) || save > 0x0203f000 || c->word(0x0203bc88) != emeraldAddress(trainers) ||
+      c->word(0x0203bc8c) != emeraldAddress(sets))
     return false;
   unsigned round = c->half(save + 0xcb2),
            cursor = tree ? c->half(tree + 10) : 0;
@@ -216,7 +217,7 @@ bool domeRead(DomeState *out) {
   unsigned me = 16, survivors = 0;
   for (unsigned row = 0; row < 16; ++row) {
     DomeSeed *seed = &s.seeds[row];
-    unsigned slot = c->byte(order + row);
+    unsigned slot = c->byte(emeraldAddress(order) + row);
     if (slot >= 16)
       return false;
     unsigned record = c->half(save + 0xd24 + slot * 4), id = record & 1023;
@@ -232,7 +233,7 @@ bool domeRead(DomeState *out) {
     } else {
       if (id >= 300 && id != leader)
         return false;
-      unsigned name = id == leader ? 0x08317e24 : trainers + id * 52 + 4;
+      unsigned name = id == leader ? 0x08317e24 : emeraldAddress(trainers) + id * 52 + 4;
       if (!menuText(c, name, 8, seed->name, sizeof seed->name))
         return false;
     }
@@ -298,7 +299,7 @@ bool domeRead(DomeState *out) {
                  (depth <= s.seeds[row].wins && depth < 4 ? 16 : 0);
       s.match = depth != 0;
       if (depth)
-        s.cursor = c->byte(0x0860d1a0 + row / 2 * 4 + depth - 1);
+        s.cursor = c->byte(emeraldAddress(0x0860d1a0) + row / 2 * 4 + depth - 1);
     } else {
       if (cursor < 16 || cursor > 30 || depth > 2)
         return false;
@@ -308,18 +309,18 @@ bool domeRead(DomeState *out) {
         unsigned slot = c->byte(p + 17 + depth / 2);
         if (slot >= 16)
           return false;
-        row = c->byte(0x0860d1c0 + slot);
+        row = c->byte(emeraldAddress(0x0860d1c0) + slot);
       }
     }
     if (s.match) {
       if (s.cursor < 16 || s.cursor > 30 ||
           !team(c, save, c->byte(p + 17), &s.left, &s) ||
           !team(c, save, c->byte(p + 18), &s.right, &s) ||
-          !label(c, 0x0860d350 + 4 * (s.cursor - 16), s.heading,
+          !label(c, emeraldAddress(0x0860d350) + 4 * (s.cursor - 16), s.heading,
                  sizeof s.heading) ||
           !menuText(c, 0x02021fc4, 160, s.commentary, sizeof s.commentary))
         return false;
-    } else if (row >= 16 || !team(c, save, c->byte(order + row), &s.left, &s))
+    } else if (row >= 16 || !team(c, save, c->byte(emeraldAddress(order) + row), &s.left, &s))
       return false;
   }
   *out = s;

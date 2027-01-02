@@ -79,24 +79,24 @@ private struct OpeningNotices {
   let optionNames: [String]
 
   init?() {
-    guard let g = gameReadFrame()?.pointee, g.advanced, g.crc32 == 0x1f1c_08fb,
+    guard let g = gameReadFrame()?.pointee, g.advanced, g.crc32 == emeraldCRC(),
       let tiles = Self.inflate(g, 0x08dc_3d74, end: 0x08dc_3fd4, size: 39 * 32),
       let map = Self.inflate(g, 0x08dc_3fd4, end: 0x08dc_4120, size: 32 * 32 * 2)
     else { return nil }
-    playerPrompt = cartridgeText(0x085e_eabe)
-    boxPrompt = cartridgeText(0x085e_eac9)
-    nicknameSuffix = cartridgeText(0x085e_ead5)
-    optionHeading = cartridgeText(0x085e_e589)
+    playerPrompt = cartridgeText(emeraldAddress(0x085e_eabe))
+    boxPrompt = cartridgeText(emeraldAddress(0x085e_eac9))
+    nicknameSuffix = cartridgeText(emeraldAddress(0x085e_ead5))
+    optionHeading = cartridgeText(emeraldAddress(0x085e_e589))
     // Match OpeningState.options order, including Button Mode before Frame.
     let labels: [UInt32] = [
-      0x085e_e590, 0x085e_e59b, 0x085e_e5a8, 0x085e_e5b5, 0x085e_e5c8, 0x085e_e5bb,
+      emeraldAddress(0x085e_e590), emeraldAddress(0x085e_e59b), emeraldAddress(0x085e_e5a8), emeraldAddress(0x085e_e5b5), emeraldAddress(0x085e_e5c8), emeraldAddress(0x085e_e5bb),
     ]
     optionNames = labels.map { cartridgeText($0).capitalized }
-    registration = cartridgeText(0x085e_8735)
-    suffix = cartridgeText(0x085e_86f3)
+    registration = cartridgeText(emeraldAddress(0x085e_8735))
+    suffix = cartridgeText(emeraldAddress(0x085e_86f3))
     // Read the title and credit from the same English revision as the
     // notice tiles. Artwork, including old packs, never supplies game names.
-    let edition = cartridgeText(0x085e_5c00).split(separator: " ", maxSplits: 1)
+    let edition = cartridgeText(emeraldAddress(0x085e_5c00)).split(separator: " ", maxSplits: 1)
     let credit = cartridgeText(0x085e_e8d1).filter { !$0.isWhitespace }
     guard !registration.isEmpty, !suffix.isEmpty, edition.count == 2,
       (2...10).contains(credit.count), !playerPrompt.isEmpty, !boxPrompt.isEmpty,

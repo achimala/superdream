@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "ContestResults.h"
 #include "BagText.h"
 #include "PartyName.h"
@@ -27,23 +28,23 @@ static bool work(unsigned p, unsigned size) {
 
 static bool label(const GameReadPort *g, unsigned list, unsigned index,
                   char *out) {
-  unsigned actions = g->word(0x0858b760 + 8 * list);
+  unsigned actions = g->word(emeraldAddress(0x0858b760) + 8 * list);
   return menuText(g, g->word(actions + index * 8), 32, out, 32);
 }
 
 bool contestResultsRead(ContestResultsFrame *out, ContestResultsRow rows[4]) {
   const GameReadPort *g = gameReadFrame();
-  if (!g || !g->advanced || !out || !rows || g->crc32 != 0x1f1c08fb)
+  if (!g || !g->advanced || !out || !rows || g->crc32 != emeraldCRC())
     return false;
   unsigned cb = g->word(0x030022c4);
-  if ((cb != 0x080f5b01 && cb != 0x080f5c01) || g->byte(0x02039f2a) ||
+  if ((cb != emeraldAddress(0x080f5b01) && cb != emeraldAddress(0x080f5c01)) || g->byte(0x02039f2a) ||
       g->byte(0x02039f25) != 3)
     return false;
 
-  unsigned task = opening, step = 0, state = 0, scores = 0, revealed = 0;
-  if (cb == 0x080f5c01) {
+  unsigned task = emeraldAddress(opening), step = 0, state = 0, scores = 0, revealed = 0;
+  if (cb == emeraldAddress(0x080f5c01)) {
     if (!g->byte(director + 4) || !g->byte(director + 44) ||
-        g->word(director + 40) != 0x080f68b5)
+        g->word(director + 40) != emeraldAddress(0x080f68b5))
       return false;
     task = g->word(director);
     step = g->half(director + 8);
@@ -72,16 +73,16 @@ bool contestResultsRead(ContestResultsFrame *out, ContestResultsRow rows[4]) {
   case opening:
     break;
   case announce:
-    message = step >= 4 ? 0x085ed1d0 : 0x085ed1b8;
+    message = step >= 4 ? emeraldAddress(0x085ed1d0) : emeraldAddress(0x085ed1b8);
     break;
   case preliminary:
-    message = 0x085ed1d0;
+    message = emeraldAddress(0x085ed1d0);
     break;
   case interlude:
   case appeal:
     out->preliminaryDone = true;
-    if (task == appeal || step >= 1)
-      message = 0x085ed1e9;
+    if (task == emeraldAddress(appeal) || step >= 1)
+      message = emeraldAddress(0x085ed1e9);
     break;
   case standings:
   case victory:
@@ -90,11 +91,11 @@ bool contestResultsRead(ContestResultsFrame *out, ContestResultsRow rows[4]) {
   case finish:
   case fade:
     out->preliminaryDone = out->scored = true;
-    out->victory = task != standings || step >= 5;
-    out->waiting = task == waitA;
+    out->victory = task != emeraldAddress(standings) || step >= 5;
+    out->waiting = task == emeraldAddress(waitA);
     // Winner window opens and closes around scanline 80 (080f65ba,
     // 080f6644). Its half-height drives the light, independent of FPS.
-    if (task == victory) {
+    if (task == emeraldAddress(victory)) {
       unsigned bounds = g->half(0x02022e26);
       int top = bounds >> 8, bottom = bounds & 255;
       if (top + bottom == 160 && top >= 48 && top <= 80)
@@ -129,7 +130,7 @@ bool contestResultsRead(ContestResultsFrame *out, ContestResultsRow rows[4]) {
       if (r->marks > 10)
         return false;
       r->penalty = out->preliminaryDone && g->byte(detail + 16);
-      if (task == preliminary || task == appeal) {
+      if (task == emeraldAddress(preliminary) || task == emeraldAddress(appeal)) {
         int column = g->half(director + 12);
         r->lit = column < r->marks ? column : r->marks;
       }

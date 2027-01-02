@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "DayCare.h"
 #include "PartyName.h"
@@ -56,17 +57,17 @@ static bool guest(const GameReadPort *c,unsigned mon,unsigned window,DayCareGues
 
 bool dayCareRead(DayCareState *s) {
     const GameReadPort *c=gameReadFrame();
-    if (!s || !c || word(c,0x030022c4)!=0x08085e5d ||
+    if (!s || !c || word(c,0x030022c4)!=emeraldAddress(0x08085e5d) ||
         !byte(c,0x03000f2c) || word(c,0x02020010)!=0x0e010f00 ||
         byte(c,0x02020014)!=6) return false;
     unsigned save=word(c,0x03005d8c), window=word(c,0x02020018);
     if (save<0x02000000 || save>0x0203c000 || half(c,save+4)!=0x16 ||
         window<0x02000000 || window>0x0203f580) return false;
     for (unsigned t=0x03005e00;t<0x03006080;t+=40) {
-        if (!byte(c,t+4) || word(c,t)!=0x08071205 || half(c,t+8)>=16) continue;
+        if (!byte(c,t+4) || word(c,t)!=emeraldAddress(0x08071205) || half(c,t+8)>=16) continue;
         unsigned list=0x03005e00+40*half(c,t+8);
-        if (!byte(c,list+4) || word(c,list)!=0x081ae459 ||
-            word(c,list+8)!=0x0832b6c8 || word(c,list+16)!=0x080711b9 ||
+        if (!byte(c,list+4) || word(c,list)!=emeraldAddress(0x081ae459) ||
+            word(c,list+8)!=emeraldAddress(0x0832b6c8) || word(c,list+16)!=emeraldAddress(0x080711b9) ||
             half(c,list+20)!=3 || half(c,list+32) || half(c,list+34)>2) return false;
         *s=(DayCareState){.cursor=half(c,list+34),.ready=!(byte(c,0x02037fdb)&128)};
         return guest(c,save+0x3030,window,&s->first) &&

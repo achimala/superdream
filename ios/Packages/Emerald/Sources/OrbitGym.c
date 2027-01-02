@@ -1,3 +1,4 @@
+#include "Edition.h"
 #include "GameRead.h"
 #include "OrbitGym.h"
 #include <string.h>
@@ -29,7 +30,7 @@ static void readSwitch(const GameReadPort *c, unsigned script, OrbitGymState *s)
     if (!color) return;
     // BPEE's five consecutive 22-byte scripts yield at waitse, then
     // waitmovement twice (the translation and the final change of facing).
-    switch (script - (switchScript + 22 * (color - 1))) {
+    switch (script - (emeraldAddress(switchScript) + 22 * (color - 1))) {
     case 4:  s->phase = OrbitPress; break;
     case 16: s->phase = OrbitSlide; s->travel = 16; break;
     case 20: s->phase = OrbitTurn; s->travel = 16; break;
@@ -51,19 +52,19 @@ static void readWarp(const GameReadPort *c, unsigned save, unsigned script, Orbi
         unsigned t = 0x03005e00 + 40*i;
         if (c->byte(t + 4) != 1) continue;
         unsigned fn = c->word(t);
-        leaving |= fn == 0x080afa0d;
-        arriving |= fn == 0x080af611;
+        leaving |= fn == emeraldAddress(0x080afa0d);
+        arriving |= fn == emeraldAddress(0x080af611);
     }
     if (leaving == arriving || c->half(destination) != OrbitGymMap) return;
     unsigned index = c->byte(destination + 2);
     unsigned x, z, u, v;
     if (index == 255) {
         if (!at(c, destination + 4, 7, 30) ||
-            (leaving && script != returnScript + 9 && script != returnScript + 10)) return;
+            (leaving && script != emeraldAddress(returnScript) + 9 && script != emeraldAddress(returnScript) + 10)) return;
         x = 21; z = 6; u = 7; v = 30;
     } else {
         if (index < 2 || index >= 14) return;
-        unsigned warps = c->word(events + 8);
+        unsigned warps = c->word(emeraldAddress(events) + 8);
         unsigned target = warps + index * 8;
         unsigned sourceID = c->byte(target + 5);
         if (sourceID < 2 || sourceID >= 14) return;
@@ -110,7 +111,7 @@ static bool readTemplates(const GameReadPort *c, unsigned save, OrbitGymPiece *p
         p->trainer = c->byte(t + 12) == 1;
         if (p->trainer) {
             unsigned script = c->word(t + 16);
-            if (script < 0x08220afd || script > 0x08220bfa ||
+            if (script < emeraldAddress(0x08220afd) || script > emeraldAddress(0x08220bfa) ||
                 c->byte(script) != 0x5c) return false;
             // Bytecode operands can be odd-aligned. A GBA halfword load
             // there rotates the preceding byte into the trainer number.
@@ -169,10 +170,10 @@ static bool readObjects(const GameReadPort *c, OrbitGymState *s, OrbitGymPiece *
 
 bool orbitGymRead(OrbitGymState *state, OrbitGymPiece pieces[OrbitGymCount]) {
     const GameReadPort *c = gameReadFrame();
-    if (!state || !pieces || !c || c->word(0x080000ac) != 0x45455042 ||
-        c->byte(0x080000bc) || c->word(0x030022c4) != fieldCB ||
-        c->word(mapHeader) != layout || c->word(mapHeader + 4) != events ||
-        c->word(events) != 0x02090e24) return false;
+    if (!state || !pieces || !c || c->word(0x080000ac) != emeraldCode() ||
+        c->byte(0x080000bc) || c->word(0x030022c4) != emeraldAddress(fieldCB) ||
+        c->word(mapHeader) != emeraldAddress(layout) || c->word(mapHeader + 4) != emeraldAddress(events) ||
+        c->word(emeraldAddress(events)) != 0x02090e24) return false;
     unsigned save = c->word(0x03005d8c);
     if ((save & 3) || save < 0x02000000 || save > 0x02040000 - 0x139c ||
         c->half(save + 4) != OrbitGymMap || c->half(save + 0x32) != 108)

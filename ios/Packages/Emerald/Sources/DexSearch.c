@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald rev. 0. The picker and the filtered list are owned by
 // the cartridge. In particular, never re-run a filter against the save.
 #include "GameRead.h"
@@ -47,7 +48,7 @@ static bool form(const GameReadPort *c, unsigned p, DexSearchState *s) {
     unsigned t = childTask(c);
     if (!t) return false;
     if (!byte(c, t + 4)) { // DestroyTask precedes the parent handoff by one frame.
-        if (word(c, t) != fadeSearch) return false;
+        if (word(c, t) != emeraldAddress(fadeSearch)) return false;
         s->mode = DexLeaving;
         return true;
     }
@@ -59,7 +60,7 @@ static bool form(const GameReadPort *c, unsigned p, DexSearchState *s) {
     for (int i = 0; i < 6; i++) {
         // The ROM descriptor indexes a pair of task data slots. Scrolling
         // moves the window under a stationary cursor after the sixth line.
-        unsigned desc = parameters + 8 * i;
+        unsigned desc = emeraldAddress(parameters) + 8 * i;
         unsigned line = half(c, data + 2 * byte(c, desc + 4));
         unsigned top = half(c, data + 2 * byte(c, desc + 5));
         unsigned count = byte(c, desc + 6);
@@ -76,30 +77,30 @@ static bool form(const GameReadPort *c, unsigned p, DexSearchState *s) {
             // fall through
         case drawTabs: case tabs:
             s->mode = DexTabs;
-            help = word(c, hints + 8 * s->tab);
+            help = word(c, emeraldAddress(hints) + 8 * s->tab);
             break;
         case drawFields: case fields: case drawOptions: case options:
             if (s->tab == 2 || (s->tab == 1 && s->field < 4) ||
                 (s->field == 5 && !s->canSwitch)) return false;
-            s->mode = (fn == drawOptions || fn == options) ? DexOptions : DexFields;
-            help = word(c, hints + 24 + 12 * s->field);
+            s->mode = (fn == emeraldAddress(drawOptions) || fn == emeraldAddress(options)) ? DexOptions : DexFields;
+            help = word(c, emeraldAddress(hints) + 24 + 12 * s->field);
             if (s->mode == DexOptions) {
                 if (s->field == 6) return false;
-                unsigned texts = word(c, parameters + 8 * s->field);
+                unsigned texts = word(c, emeraldAddress(parameters) + 8 * s->field);
                 unsigned detail = word(c, texts + 8 * s->values[s->field]);
                 if (byte(c, detail) != 255) help = detail;
             }
             break;
         case filter: case waitSound:
             s->mode = DexSearching;
-            help = 0x085e875b;
+            help = emeraldAddress(0x085e875b);
             break;
         case report:
             // The old book cursor can exceed the new count until A is pressed.
             s->count = half(c, p + 0x60c);
             if (s->count > (s->values[5] ? 386 : 202)) return false;
             s->mode = s->count ? DexComplete : DexEmpty;
-            help = s->count ? 0x085e8773 : 0x085e8785;
+            help = s->count ? emeraldAddress(0x085e8773) : emeraldAddress(0x085e8785);
             break;
         case exitSearch: case fadeSearch:
             s->mode = DexLeaving;
@@ -107,20 +108,20 @@ static bool form(const GameReadPort *c, unsigned p, DexSearchState *s) {
         default: return false;
     }
     if (s->values[5] && !s->canSwitch) return false;
-    s->ready = fn == tabs || fn == fields || fn == options || fn == report;
+    s->ready = fn == emeraldAddress(tabs) || fn == emeraldAddress(fields) || fn == emeraldAddress(options) || fn == emeraldAddress(report);
     return text(c, help, 96, s->help, sizeof(s->help));
 }
 
 static unsigned snapshot(const GameReadPort *c, DexSearchState *s) {
-    if (!c || !c->advanced || word(c, callback) != 0x080bb775 ||
+    if (!c || !c->advanced || word(c, callback) != emeraldAddress(0x080bb775) ||
         !byte(c, task + 4)) return 0;
     unsigned fn = word(c, task);
-    if (fn != search && (fn < build || fn > closeBook)) return 0;
+    if (fn != emeraldAddress(search) && (fn < emeraldAddress(build) || fn > emeraldAddress(closeBook))) return 0;
     uint32_t crc = c->crc32;
     unsigned p = word(c, viewPtr);
-    if (crc != 0x1f1c08fb || !ram(p, 0x664)) return 0;
+    if (crc != emeraldCRC() || !ram(p, 0x664)) return 0;
     *s = (DexSearchState){.menu = -1};
-    if (fn == search) {
+    if (fn == emeraldAddress(search)) {
         if (!form(c, p, s)) return 0;
     } else {
         unsigned mode = half(c, p + 0x612);
@@ -150,16 +151,16 @@ static unsigned snapshot(const GameReadPort *c, DexSearchState *s) {
                 if (!child) return 0;
                 unsigned sub = word(c, child);
                 if (!byte(c, child + 4)) {
-                    if (sub != leaveInfo) return 0;
+                    if (sub != emeraldAddress(leaveInfo)) return 0;
                     break;
                 }
                 // The same parent lives under Area, Cry and Size.
                 s->tab = byte(c, p + 0x64d);
-                if (s->tab > 3 || (sub != drawInfo && sub != readInfo &&
-                                   sub != turnInfo && sub != leaveInfo))
+                if (s->tab > 3 || (sub != emeraldAddress(drawInfo) && sub != emeraldAddress(readInfo) &&
+                                   sub != emeraldAddress(turnInfo) && sub != emeraldAddress(leaveInfo)))
                   return 0;
                 s->mode = DexResultEntry;
-                s->ready = sub == readInfo;
+                s->ready = sub == emeraldAddress(readInfo);
                 break;
             }
             case backToBook: case closeBook: s->mode = DexLeaving; break;
@@ -186,7 +187,7 @@ int dexSearchOptions(int field, DexSearchOption out[18]) {
     DexSearchState s;
     if (!out || field < 0 || field >= 6 || !snapshot(c, &s) || s.mode == DexLeaving ||
         (field == 5 && !s.canSwitch)) return 0;
-    unsigned desc = parameters + field * 8, table = word(c, desc);
+    unsigned desc = emeraldAddress(parameters) + field * 8, table = word(c, desc);
     int n = byte(c, desc + 6);
     if (n < 1 || n > 18) return 0;
     for (int i = 0; i < n; i++) {
@@ -209,7 +210,7 @@ bool dexSearchList(IndexBookRow *rows, int count) {
     uint16_t ids[387] = {0};
     for (int i = 1; i <= 411; i++) {
         if (i > 251 && i < 277) continue;
-        unsigned n = half(c, national + 2 * (i - 1));
+        unsigned n = half(c, emeraldAddress(national) + 2 * (i - 1));
         if (!n || n > 386 || ids[n]) return false;
         ids[n] = i;
     }
@@ -218,10 +219,10 @@ bool dexSearchList(IndexBookRow *rows, int count) {
         if (!n || n > 386 || !ids[n] || !(flags & 1)) return false;
         unsigned id = ids[n];
         ids[n] = 0;
-        int number = s.national ? n : half(c, hoenn + 2 * (id - 1));
+        int number = s.national ? n : half(c, emeraldAddress(hoenn) + 2 * (id - 1));
         if (number < 1 || number > (s.national ? 386 : 202)) return false;
         rows[i] = (IndexBookRow){.species = id, .number = number, .caught = flags == 3};
-        if (!text(c, names + id * 11, 11, rows[i].name, sizeof(rows[i].name))) return false;
+        if (!text(c, emeraldAddress(names) + id * 11, 11, rows[i].name, sizeof(rows[i].name))) return false;
     }
     return true;
 }
@@ -230,7 +231,7 @@ static unsigned focused(const GameReadPort *c, int row, int species, DexSearchSt
     unsigned p = snapshot(c, s);
     if (!p || !results(s) || row != s->cursor || species < 1 || species > 411 ||
         (species > 251 && species < 277) ||
-        half(c, p + row * 4) != half(c, national + 2 * (species - 1))) return 0;
+        half(c, p + row * 4) != half(c, emeraldAddress(national) + 2 * (species - 1))) return 0;
     return p;
 }
 
@@ -241,11 +242,11 @@ bool dexSearchEntry(int row, int species, IndexBookEntry *out) {
     DexSearchState s;
     unsigned p = focused(c, row, species, &s);
     if (!p || s.mode != DexResultEntry) return false;
-    unsigned foot = word(c, prints + 4 * species);
+    unsigned foot = word(c, emeraldAddress(prints) + 4 * species);
     if (foot < 0x08000000 || foot > 0x08ffffe0) return false;
     for (int i = 0; i < 32; i++) out->footprint[i] = byte(c, foot + i);
     if (!(byte(c, p + 4 * row + 2) & 2)) return true;
-    unsigned a = entries + 32 * half(c, p + 4 * row);
+    unsigned a = emeraldAddress(entries) + 32 * half(c, p + 4 * row);
     out->inches = (half(c, a + 12) * 10000 / 254 + 5) / 10;
     out->tenthsLb = (half(c, a + 14) * 100000 / 4536 + 5) / 10;
     return text(c, a, 12, out->category, sizeof(out->category)) &&

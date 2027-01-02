@@ -334,9 +334,9 @@ struct Duel {
     // in the print buffer for a few ticks after it has closed the cursor.
     let wild = battleWildSingle(f.flags) || safari != nil
     if wild, f.menu == BattleNoCursor, !f.printing,
-      [0x082d_bdc2, 0x082d_bdc3, 0x082d_bdc9].contains(f.script)
+      [emeraldAddress(0x082d_bdc2), emeraldAddress(0x082d_bdc3), emeraldAddress(0x082d_bdc9)].contains(f.script)
     {
-      let prefix = cartridgeText(0x085c_bfdb, until: 0xfe)
+      let prefix = cartridgeText(emeraldAddress(0x085c_bfdb), until: 0xfe)
       if !prefix.isEmpty && page.hasPrefix(prefix) { page = "" }
     }
     cursor = f.cursor

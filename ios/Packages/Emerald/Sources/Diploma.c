@@ -1,3 +1,4 @@
+#include "Edition.h"
 // English Emerald. The designer suspends the script after the diploma
 // special. Neither completing the Dex nor receiving the award owns a frame.
 #include "Game.h"
@@ -30,8 +31,8 @@ static bool inscription(const GameReadPort *c, DiplomaState *s) {
   if (!length || length > 7 || !readPartyName(c, name, length, s->player))
     return false;
   unsigned body = name + length + 8, award = body + 66;
-  s->national = c->byte(award) == c->byte(national);
-  unsigned source = s->national ? national : hoenn;
+  s->national = c->byte(award) == c->byte(emeraldAddress(national));
+  unsigned source = s->national ? emeraldAddress(national) : emeraldAddress(hoenn);
   unsigned size = s->national ? 8 : 5;
   for (unsigned i = 0; i < size; i++)
     if (c->byte(award + i) != c->byte(source + i))
@@ -65,8 +66,8 @@ static bool conversation(const GameReadPort *c, DiplomaState *s) {
   unsigned pc = c->word(scriptPC), depth = c->byte(scriptPC - 8);
   // Subsequent visits call the recognition script instead of jumping
   // to it. Account for that one extra return address on both waits.
-  unsigned repeat = depth && c->word(scriptPC + 4) == 0x082186e7;
-  switch (pc) {
+  unsigned repeat = depth && c->word(scriptPC + 4) == emeraldAddress(0x082186e7);
+  switch (emeraldKey(pc)) {
   case 0x082186d4: // lock
   case 0x08218709: // award fanfare
     if (depth)
@@ -78,12 +79,12 @@ static bool conversation(const GameReadPort *c, DiplomaState *s) {
     break;
   case 0x08271330:
   case 0x08271331: // standard message and button wait
-    if (depth != 2 || c->word(scriptPC + 4) != 0x082186de ||
-        c->word(scriptPC + 8) != 0x08218701)
+    if (depth != 2 || c->word(scriptPC + 4) != emeraldAddress(0x082186de) ||
+        c->word(scriptPC + 8) != emeraldAddress(0x08218701))
       return false;
     break;
   case 0x08272082: // fanfare before the viewer
-    if (depth != 1 + repeat || c->word(scriptPC + 4 + 4 * repeat) != 0x0821871a)
+    if (depth != 1 + repeat || c->word(scriptPC + 4 + 4 * repeat) != emeraldAddress(0x0821871a))
       return false;
     break;
   default:
@@ -94,15 +95,15 @@ static bool conversation(const GameReadPort *c, DiplomaState *s) {
   s->designer = true;
   s->fade = 0;
   FieldDialogue d;
-  if (pc != 0x082186d4 && fieldDialogueRead(&d, s->speech, sizeof s->speech)) {
+  if (pc != emeraldAddress(0x082186d4) && fieldDialogueRead(&d, s->speech, sizeof s->speech)) {
     if (d.choice != -1)
       return false;
-    s->speaking = pc == 0x08271330 || pc == 0x08271331 || pc == 0x08218715;
+    s->speaking = pc == emeraldAddress(0x08271330) || pc == emeraldAddress(0x08271331) || pc == emeraldAddress(0x08218715);
     s->waiting = s->speaking && d.waiting;
   } else {
     // The text printer starts before its first window is copied.
     s->speech[0] = 0;
-    if (pc != 0x082186d4 && c->word(0x020201b0) != certificate)
+    if (pc != emeraldAddress(0x082186d4) && c->word(0x020201b0) != certificate)
       return false;
   }
   return true;
@@ -110,26 +111,26 @@ static bool conversation(const GameReadPort *c, DiplomaState *s) {
 
 bool diplomaRead(DiplomaState *out) {
   const GameReadPort *c = gameReadFrame();
-  if (!c || !out || !c->advanced || c->crc32 != 0x1f1c08fb)
+  if (!c || !out || !c->advanced || c->crc32 != emeraldCRC())
     return false;
   unsigned cb = c->word(callback);
   DiplomaState s = {.fade = 16, .frame = c->frame};
-  if (cb == 0x08085e5d) {
+  if (cb == emeraldAddress(0x08085e5d)) {
     if (!conversation(c, &s))
       return false;
-  } else if (c->word(scriptPC) != designerWait) {
+  } else if (c->word(scriptPC) != emeraldAddress(designerWait)) {
     return false;
-  } else if (cb == viewer) {
+  } else if (cb == emeraldAddress(viewer)) {
     if (c->byte(task + 4) != 1)
       return false;
     unsigned fn = c->word(task);
-    if (fn != opening && fn != reading && fn != closing)
+    if (fn != emeraldAddress(opening) && fn != emeraldAddress(reading) && fn != emeraldAddress(closing))
       return false;
     s.fade = (c->half(0x02037fd8) >> 6) & 31;
     if (s.fade > 16 || !inscription(c, &s))
       return false;
-    s.ready = fn == reading && !s.fade && !(c->half(0x030022ec) & 3);
-  } else if (cb != setup && cb != 0x080861e9 && cb != 0x080860f5) {
+    s.ready = fn == emeraldAddress(reading) && !s.fade && !(c->half(0x030022ec) & 3);
+  } else if (cb != emeraldAddress(setup) && cb != emeraldAddress(0x080861e9) && cb != emeraldAddress(0x080860f5)) {
     return false;
   }
   *out = s;

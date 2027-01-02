@@ -197,7 +197,7 @@ final class FrontierPassHUD: ArcadeBezel {
       ledger.text = "\(trip.trainer)   ·   \(trip.points) BP"
       let scale: CGFloat
       if trip.recording {
-        title.text = cartridgeText(0x085e_d90e).uppercased()
+        title.text = cartridgeText(emeraldAddress(0x085e_d90e)).uppercased()
         let pass = cartridgeText(0x085e_d984, until: 0xad).capitalized
         note.text =
           trip.destination.map { model.facilities[$0].name }
@@ -275,7 +275,7 @@ final class FrontierPassHUD: ArcadeBezel {
         button.backgroundColor = selected ? arcadeGold : arcadePaper.withAlphaComponent(0.09)
       }
     } else {
-      note.text = p.hint.isEmpty ? cartridgeText(0x085e_d91c) + "   ·   \(p.points) BP" : p.hint
+      note.text = p.hint.isEmpty ? cartridgeText(emeraldAddress(0x085e_d91c)) + "   ·   \(p.points) BP" : p.hint
       for (i, seal) in seals.enumerated() {
         let rank = Int(p.symbols[i])
         let focused = (p.focus == 6 || p.focus == i + 7)
@@ -295,7 +295,7 @@ final class FrontierPassHUD: ArcadeBezel {
           row.configure(
             title: [
               "Map", cartridgeText(0x085e_cfab).capitalized,
-              p.record ? cartridgeText(0x085e_d90e) : "No Record",
+              p.record ? cartridgeText(emeraldAddress(0x085e_d90e)) : "No Record",
             ][i],
             symbol: ["map.fill", "person.text.rectangle.fill", "play.rectangle.fill"][i],
             selected: p.focus == i + 1)
