@@ -144,7 +144,7 @@
     },
     "ios/Console/AppSettings.swift": {
       "license": "MIT",
-      "sha256": "e1cc3b61a706dfb40b657ecb356f05596022d5a3cdd2af7c8233a8b51a4746a2",
+      "sha256": "98cdc4ff42ada29fc9def871ef2992c5bdd7fb7cf0e9cbde240a9c13510e6e88",
       "source": "ios/Console/AppSettings.swift"
     },
     "ios/Console/AppUpdates.swift": {
@@ -164,7 +164,7 @@
     },
     "ios/Console/ConsoleController.swift": {
       "license": "MIT",
-      "sha256": "9e59f2664f342b4a4f79c9fdab3e0ba8c8882fd6ebef51dbfdabf158f5b15fe6",
+      "sha256": "8c35dcca9919034efa5c11cb8aff46e3b38112d82b1e6e510f24fb9af5a17fbc",
       "source": "ios/Console/ConsoleController.swift"
     },
     "ios/Console/ContentStore.swift": {
@@ -1054,7 +1054,7 @@
     },
     "ios/Console/Library/SaveBackup.swift": {
       "license": "MIT",
-      "sha256": "277918b982d2a2ecdeb6d1e38d2e7c43132d04ffd143ee799d52ed5ea8752a2a",
+      "sha256": "8b2f26df903eb19790fdddd48e89e0db1eee39d26d3d5e210e15df8e31bf0b24",
       "source": "ios/Console/Library/SaveBackup.swift"
     },
     "ios/Console/Main.swift": {
@@ -1099,7 +1099,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "1da9bddd29c8900afe86bdc537185a6a4b6e0c1cd904590487f6cc4443d0e358",
+      "sha256": "4bba6b27872be0ea362bc81b408a28db08815a6a524c8b0e2e51194c4b7417b8",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -5347,6 +5347,11 @@
       "sha256": "9030ccd7fee7a52adaf75fd6edddf3a1e7cc50100e54269d9c92cb3b6b9e382a",
       "source": "ios/Platform/Engine/Archive.swift"
     },
+    "ios/Platform/Engine/CloudSaveSync.swift": {
+      "license": "MIT",
+      "sha256": "891b735eda64085c3deb431fc6685ab57ac271322e36330937eebe6ea6608d12",
+      "source": "ios/Platform/Engine/CloudSaveSync.swift"
+    },
     "ios/Platform/Engine/Models.swift": {
       "license": "MIT",
       "sha256": "8faf8ffc1ccf1a2225749e107bce77835c047e3b6036ee8faae2b7b6e190c270",
@@ -5359,7 +5364,7 @@
     },
     "ios/Platform/Engine/Session.swift": {
       "license": "MIT",
-      "sha256": "e8619cfa312f82c5e3b887217b078f4a98b4fe6d87cb1a508f6b00d25de61d43",
+      "sha256": "a67496ae55f5b6dbec45bc7e33ce8fca3cfaed631867678b18c94ab45da61f07",
       "source": "ios/Platform/Engine/Session.swift"
     },
     "ios/Platform/Engine/World.swift": {
@@ -5476,6 +5481,11 @@
       "license": "MIT",
       "sha256": "918707d9b03ece379c4e34bb35ac04dbb4d3e3e8d8aab0a8e4742984dfde83cd",
       "source": "ios/Tests/test_autosaves.py"
+    },
+    "ios/Tests/test_cloud_save_sync.py": {
+      "license": "MIT",
+      "sha256": "1823e5c1de6e9bf3d566b6c165902b324dd1227764311bd8e2e15fb71c284a5e",
+      "source": "ios/Tests/test_cloud_save_sync.py"
     },
     "ios/Tests/test_content_store.py": {
       "license": "MIT",

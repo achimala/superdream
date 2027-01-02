@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import PlatformKit
 
 // Only capture autosaves during play. Close the cartridge before accessing either live path.
 // Unlike a save state, the portable file is exactly the battery image. Its filename
@@ -648,8 +649,8 @@ private final class Folder {
           let alert = UIAlertController(
             title: closeActive == nil ? "Game is open" : "Close \(game.title)?",
             message: closeActive == nil
-              ? "Open another cartridge first. This game still has its save open."
-              : "Your quick resume will be saved. Only progress saved inside the game goes into an exported file.",
+                ? "Open another cartridge first. This game still has its save open."
+                : "Your quick resume will be saved. Only progress saved inside the game goes into an exported file.",
             preferredStyle: .alert)
           if let closeActive {
             alert.addAction(
@@ -694,7 +695,7 @@ private final class Folder {
       var parts = [String]()
       if let battery {
         parts.append(
-          battery.bytes == 0 ? "Empty battery file" : "\(battery.bytes.formatted()) bytes")
+          battery.bytes == 0 ? "Empty battery file" : "\(battery.bytes.formatted()) B")
       }
       if resume != nil { parts.append("Quick resume") }
       return parts.isEmpty ? "Empty slot" : parts.joined(separator: " · ")
@@ -710,6 +711,11 @@ private final class Folder {
     @State private var busy = false
     @State private var exporting = false
     @State private var importing = false
+    @State private var pickingCloudFolder = false
+    @State private var cloudFolder: String? = CloudSaveSync.shared.folderName
+    @State private var cloudStatus: String? = CloudSaveSync.shared.lastSummary
+    @State private var cloudSlotStatus: CloudSaveSync.SlotStatus?
+    @State private var cloudSyncing = false
     @State private var output: SaveBackup.Transfer?
     @State private var prompt: Prompt?
     @State private var notice: String?
@@ -718,6 +724,8 @@ private final class Folder {
       case autosave(SaveBackup.Autosave, SaveBackup.Revision)
       case install(SaveBackup.Transfer, SaveBackup.Revision)
       case restore(SaveBackup.Record, SaveBackup.Revision)
+      case cloudForcePush
+      case cloudForcePull
       case error(String)
 
       var title: String {
@@ -725,6 +733,8 @@ private final class Folder {
         case .autosave: "Load this autosave?"
         case .install: "Import battery save?"
         case .restore: "Restore this backup?"
+        case .cloudForcePush: "Upload this device’s save to cloud?"
+        case .cloudForcePull: "Download cloud save to this device?"
         case .error: "Save operation interrupted"
         }
       }
@@ -747,6 +757,7 @@ private final class Folder {
           if let inventory {
             ScrollView {
               VStack(alignment: .leading, spacing: 22) {
+                cloudSyncCard
                 cartridge(inventory.current, exportOnly: inventory.exportOnly)
                 autosaves(inventory)
                 history(inventory)
@@ -788,7 +799,10 @@ private final class Folder {
       .tint(mint)
       .preferredColorScheme(.dark)
       .interactiveDismissDisabled(busy)
-      .onAppear { if inventory == nil { refresh() } }
+      .onAppear {
+        if inventory == nil { refresh() }
+        refreshCloudStatus()
+      }
       .fileExporter(
         isPresented: $exporting, item: output, defaultFilename: output?.filename,
         onCompletion: { result in
@@ -803,10 +817,216 @@ private final class Folder {
         guard let revision = inventory?.current else { return }
         run({ try $0.pick(result.get()) }) { prompt = .install($0, revision) }
       }
+      .fileImporter(isPresented: $pickingCloudFolder, allowedContentTypes: [.folder]) { result in
+        if case .success(let url) = result {
+          do {
+            try CloudSaveSync.shared.configureFolder(url)
+            cloudFolder = CloudSaveSync.shared.folderName
+            handleFirstConnectSync()
+          } catch {
+            show(error)
+          }
+        }
+      }
       .alert(
         prompt?.title ?? "",
         isPresented: Binding(get: { prompt != nil }, set: { if !$0 { prompt = nil } }),
         presenting: prompt, actions: actions, message: message)
+    }
+
+    private var cloudSyncCard: some View {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack(spacing: 12) {
+          Image(systemName: cloudFolder != nil ? "icloud.fill" : "icloud.and.arrow.up")
+            .font(.title2).foregroundStyle(mint)
+            .frame(width: 44, height: 44)
+            .background(mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Cloud Save Sync").font(.headline)
+            if let folder = cloudFolder {
+              Text("Sync folder: \(folder)")
+                .font(.footnote).foregroundStyle(mint)
+            } else {
+              Text("Sync progress automatically between iPhone and iPad via iCloud Drive.")
+                .font(.footnote).foregroundStyle(silver)
+            }
+          }
+        }
+        if let st = cloudSlotStatus, cloudFolder != nil {
+          VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+              Text("This device: \(st.localDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "None")")
+              Text("·").foregroundStyle(silver)
+              Text("Cloud: \(st.remoteDate.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "None")")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(st.identical ? mint : pearl.opacity(0.9))
+          }
+        }
+        if let cloudStatus {
+          Text(cloudStatus).font(.caption).foregroundStyle(mint.opacity(0.9))
+        }
+        if cloudFolder != nil {
+          VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+              Button {
+                triggerCloudSync()
+              } label: {
+                HStack(spacing: 6) {
+                  if cloudSyncing {
+                    ProgressView().tint(Color(red: 0.04, green: 0.10, blue: 0.14))
+                  } else {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                  }
+                  Text("Sync now")
+                }
+                .font(.subheadline.bold()).padding(.horizontal, 16).frame(minHeight: 40)
+              }
+              .foregroundStyle(Color(red: 0.04, green: 0.10, blue: 0.14))
+              .background(mint, in: Capsule())
+              .disabled(cloudSyncing)
+
+              if !CloudSaveSync.shared.isAutomaticICloud {
+                Button {
+                  pickingCloudFolder = true
+                } label: {
+                  Text("Change sync folder")
+                    .font(.subheadline.bold()).padding(.horizontal, 14).frame(minHeight: 40)
+                }
+                .foregroundStyle(pearl)
+                .background(pearl.opacity(0.12), in: Capsule())
+              }
+            }
+            HStack(spacing: 10) {
+              Button {
+                prompt = .cloudForcePush
+              } label: {
+                Label("Use this device → Cloud", systemImage: "icloud.and.arrow.up")
+                  .font(.caption.bold()).padding(.horizontal, 12).frame(minHeight: 36)
+              }
+              .foregroundStyle(pearl)
+              .background(pearl.opacity(0.12), in: Capsule())
+              .disabled(cloudSyncing)
+
+              Button {
+                prompt = .cloudForcePull
+              } label: {
+                Label("Use cloud → This device", systemImage: "icloud.and.arrow.down")
+                  .font(.caption.bold()).padding(.horizontal, 12).frame(minHeight: 36)
+              }
+              .foregroundStyle(pearl)
+              .background(pearl.opacity(0.12), in: Capsule())
+              .disabled(cloudSyncing)
+            }
+          }
+        } else {
+          VStack(alignment: .leading, spacing: 10) {
+            Text("First-time setup: pick the same iCloud Drive folder on both iPad and iPhone, then tap “Use this device → Cloud” on the device with your main save.")
+              .font(.caption).foregroundStyle(silver)
+            Button {
+              pickingCloudFolder = true
+            } label: {
+              Label("Choose iCloud Drive folder", systemImage: "icloud.and.arrow.up")
+                .font(.subheadline.bold()).padding(.horizontal, 16).frame(minHeight: 44)
+            }
+            .foregroundStyle(Color(red: 0.04, green: 0.10, blue: 0.14))
+            .background(mint, in: Capsule())
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(18)
+      .background(mint.opacity(0.08), in: RoundedRectangle(cornerRadius: 22))
+      .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(mint.opacity(0.32)))
+    }
+
+    private func refreshCloudStatus() {
+      let slot = store.digest
+      let dir = Library.directory
+      Task.detached(priority: .userInitiated) {
+        let st = CloudSaveSync.shared.inspectSlot(slot: slot, localDir: dir)
+        await MainActor.run {
+          cloudSlotStatus = st
+        }
+      }
+    }
+
+    private func handleFirstConnectSync() {
+      let slot = store.digest
+      let dir = Library.directory
+      cloudSyncing = true
+      Task.detached(priority: .userInitiated) {
+        let st = CloudSaveSync.shared.inspectSlot(slot: slot, localDir: dir)
+        if st.localDate != nil && st.remoteDate != nil && !st.identical {
+          await MainActor.run {
+            cloudSyncing = false
+            cloudSlotStatus = st
+            cloudStatus = "Both this device and cloud have saves. Choose which direction to sync below."
+          }
+          return
+        }
+        let summary = CloudSaveSync.shared.syncAll(localDir: dir)
+        let after = CloudSaveSync.shared.inspectSlot(slot: slot, localDir: dir)
+        await MainActor.run {
+          cloudSyncing = false
+          cloudFolder = CloudSaveSync.shared.folderName
+          cloudSlotStatus = after
+          cloudStatus = CloudSaveSync.shared.lastSummary ?? summary.message
+          refresh(summary.message)
+        }
+      }
+    }
+
+    private func triggerCloudSync() {
+      guard !cloudSyncing else { return }
+      cloudSyncing = true
+      let slot = store.digest
+      let dir = Library.directory
+      Task.detached(priority: .userInitiated) {
+        let summary = CloudSaveSync.shared.syncAll(localDir: dir)
+        let after = CloudSaveSync.shared.inspectSlot(slot: slot, localDir: dir)
+        await MainActor.run {
+          cloudSyncing = false
+          cloudFolder = CloudSaveSync.shared.folderName
+          cloudSlotStatus = after
+          cloudStatus = CloudSaveSync.shared.lastSummary ?? summary.message
+          refresh(summary.message)
+        }
+      }
+    }
+
+    private func triggerCloudForcePush() {
+      guard !cloudSyncing else { return }
+      cloudSyncing = true
+      let slot = store.digest
+      let dir = Library.directory
+      Task.detached(priority: .userInitiated) {
+        let summary = CloudSaveSync.shared.forcePushAll(localDir: dir)
+        let after = CloudSaveSync.shared.inspectSlot(slot: slot, localDir: dir)
+        await MainActor.run {
+          cloudSyncing = false
+          cloudSlotStatus = after
+          cloudStatus = CloudSaveSync.shared.lastSummary ?? summary.message
+          refresh(summary.message)
+        }
+      }
+    }
+
+    private func triggerCloudForcePull() {
+      guard !cloudSyncing else { return }
+      cloudSyncing = true
+      let slot = store.digest
+      let dir = Library.directory
+      Task.detached(priority: .userInitiated) {
+        let summary = CloudSaveSync.shared.forcePullAll(localDir: dir)
+        let after = CloudSaveSync.shared.inspectSlot(slot: slot, localDir: dir)
+        await MainActor.run {
+          cloudSyncing = false
+          cloudSlotStatus = after
+          cloudStatus = CloudSaveSync.shared.lastSummary ?? summary.message
+          refresh(summary.message)
+        }
+      }
     }
 
     private func cartridge(_ revision: SaveBackup.Revision, exportOnly: Bool) -> some View {
@@ -985,6 +1205,16 @@ private final class Folder {
           }
         }
         Button("Cancel", role: .cancel) {}
+      case .cloudForcePush:
+        Button("Upload & Overwrite Cloud", role: .destructive) {
+          triggerCloudForcePush()
+        }
+        Button("Cancel", role: .cancel) {}
+      case .cloudForcePull:
+        Button("Download & Overwrite This Device", role: .destructive) {
+          triggerCloudForcePull()
+        }
+        Button("Cancel", role: .cancel) {}
       case .restore(let record, let revision):
         if record.saved.resume != nil {
           Button("Restore with quick resume", role: .destructive) {
@@ -1015,13 +1245,16 @@ private final class Folder {
         let size = file.data.count.formatted()
         let check = SaveBackup.Stamp(file.data).hash.prefix(10)
         return Text(
-          "\(name) · \(size) bytes · \(check)\n\nCurrent slot · \(revision.detail)\n\nYour current progress will be backed up. Import replaces the battery save and clears quick resume."
+          "\(name) · \(size) B · \(check)\n\nCurrent slot · \(revision.detail)\n\nYour current progress will be backed up. Import replaces the battery save and clears quick resume."
         )
+      case .cloudForcePush:
+        return Text("This uploads your current progress on this device to the iCloud Drive folder, replacing any older copy in the cloud.")
+      case .cloudForcePull:
+        return Text("This downloads the save from your iCloud Drive folder onto this device. Your current local save is backed up automatically first.")
       case .restore(let record, _):
-        let effect =
-          record.saved.battery == nil || record.saved.battery?.bytes == 0
-          ? "This backup has no battery progress. Restoring it clears the current battery save."
-          : "Restoring the battery alone starts the game without quick resume."
+        let effect = record.saved.battery == nil || record.saved.battery?.bytes == 0
+            ? "This backup has no battery progress. Restoring it clears the current battery save."
+            : "Restoring the battery alone starts the game without quick resume."
         return Text(
           "\(name) · \(record.date.formatted())\n\(record.saved.detail)\n\n\(effect) Your current save and quick resume will be backed up first."
         )
