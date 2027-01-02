@@ -173,7 +173,7 @@ final class Horizon {
       landing = nil
       shelf.fetch(
         visible,
-        ahead: near.map { maps.ground[$0.id] } + ahead.map { maps.far[$0] }, device, wait: !known)
+        ahead: near.map { maps.ground[$0.id] } + ahead.map { maps.far[$0] }, device)
       #if EMERALD_PACKAGE
         loading = maps
         if near.count > 1 {
@@ -202,36 +202,78 @@ final class Horizon {
   }
 }
 
-/// Light packs in memory. They are read off the main thread, ahead of need.
+/// Light packs in memory. Only the visible missing packs wait on the
+/// render thread; the lookahead set is always prefetched off-thread.
 private final class LightPacks: @unchecked Sendable {
-  private let queue = DispatchQueue(label: "horizon", qos: .userInitiated)
+  private let visibleQueue = DispatchQueue(
+    label: "horizon.visible", qos: .userInitiated, attributes: .concurrent)
+  private let aheadQueue = DispatchQueue(
+    label: "horizon.ahead", qos: .background, attributes: .concurrent)
   private let lock = NSLock()
   private var packs = [Int32: MTLBuffer]()
   private var wanted = Set<Int32>()
+  private var loading = Set<Int32>()
+  private var pending = [Int32: DispatchGroup]()
   var isEmpty: Bool { lock.withLock { packs.isEmpty } }
   subscript(_ id: Int32) -> MTLBuffer? { lock.withLock { packs[id] } }
 
-  func fetch(_ now: [Region?], ahead: [Region?], _ device: MTLDevice, wait: Bool = true) {
-    let maps = (now + ahead).compactMap { $0 }
-    let first = lock.withLock {
-      let empty = packs.isEmpty
-      wanted = Set(maps.map(\.key))
-      packs = packs.filter { wanted.contains($0.key) }
-      return empty
-    }
-    let work: @Sendable ([Region]) -> Void = { [self] maps in
-      for map in maps {
-        guard lock.withLock({ wanted.contains(map.key) && packs[map.key] == nil }),
-          let buffer = Packs.buffer(map.file, map.bytes, device)
-        else { continue }
-        lock.withLock { if wanted.contains(map.key) { packs[map.key] = buffer } }
+  @discardableResult
+  func fetch(_ now: [Region?], ahead: [Region?], _ device: MTLDevice) -> Bool {
+    let visible = now.compactMap { $0 }
+    let later = ahead.compactMap { $0 }
+    let keys = Set((visible + later).map(\.key))
+    lock.lock()
+    wanted = keys
+    packs = packs.filter { keys.contains($0.key) }
+    var scheduled = Set<Int32>()
+    var visibleMissing = [Region]()
+    var waiting = [DispatchGroup]()
+    for map in visible where packs[map.key] == nil {
+      if let group = pending[map.key] {
+        // An ahead request for this pack is still in flight; join it when the
+        // map becomes visible instead of skipping it and drawing no terrain.
+        waiting.append(group)
+        continue
       }
+      guard scheduled.insert(map.key).inserted else { continue }
+      loading.insert(map.key)
+      let group = DispatchGroup()
+      group.enter()
+      pending[map.key] = group
+      waiting.append(group)
+      visibleMissing.append(map)
     }
-    // Nothing is on screen yet when a place first opens.
-    if first && wait {
-      queue.sync { work(now.compactMap { $0 }) }
+    var aheadMissing = [Region]()
+    for map in later where packs[map.key] == nil && !loading.contains(map.key) {
+      guard scheduled.insert(map.key).inserted else { continue }
+      loading.insert(map.key)
+      let group = DispatchGroup()
+      group.enter()
+      pending[map.key] = group
+      aheadMissing.append(map)
     }
-    // Never block a crossing on the next horizon's speculative uploads.
-    queue.async { work(maps) }
+    lock.unlock()
+    // Only visible missing maps are awaited; the rest load asynchronously
+    // and never hold up this frame or block behind lookahead work.
+    for map in visibleMissing {
+      visibleQueue.async { [self] in load(map, device) }
+    }
+    if !waiting.isEmpty {
+      for group in waiting { group.wait() }
+    }
+    for map in aheadMissing {
+      aheadQueue.async { [self] in load(map, device) }
+    }
+    return !waiting.isEmpty
+  }
+
+  private func load(_ map: Region, _ device: MTLDevice) {
+    let buffer = Packs.buffer(map.file, map.bytes, device)
+    let group = lock.withLock { () -> DispatchGroup? in
+      if let buffer, wanted.contains(map.key) { packs[map.key] = buffer }
+      loading.remove(map.key)
+      return pending.removeValue(forKey: map.key)
+    }
+    group?.leave()
   }
 }

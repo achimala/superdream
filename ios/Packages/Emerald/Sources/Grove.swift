@@ -174,6 +174,12 @@ final class Grove {
   static func residentTown(_ device: MTLDevice) -> Grove? {
     cache(device).kept["town"] ?? nil
   }
+  /// Nonblocking query for main-thread render paths such as still shadows.
+  static func loaded(_ key: String, _ device: MTLDevice) -> Bool {
+    let cache = Self.cache(device)
+    guard cache.available.contains(key) else { return false }
+    return (cache.kept[key] ?? nil) != nil
+  }
   static func named(_ key: String, _ device: MTLDevice) -> Grove? {
     let cache = Self.cache(device)
     guard cache.available.contains(key) else { return nil }
@@ -181,29 +187,23 @@ final class Grove {
       if cache.order.last != key { cache.order.removeAll { $0 == key }; cache.order.append(key) }
       return known
     }
-    // A worker can finish before its main-queue notification runs.
-    // Leave neighboring foliage in flight instead of unpacking it twice
-    // on the crossing frame. The renderer tracks grove availability in
-    // its shadow key and picks it up when the worker publishes it.
+    // A worker can finish before its main-queue notification runs. Never
+    // construct a grove on the caller's thread: a miss starts a background
+    // load and returns nil so the caller can draw a placeholder this frame.
     if let load = cache.asked[key] {
-      if load.done.wait(timeout: .now()) == .success {
-        cache.asked[key] = nil
-        if let grove = load.result {
-          cache.remember(grove, for: key)
-          return grove
-        }
-      } else if let center = cache.around, key != (center == Region.town ? "town" : name(center)) {
-        return nil
-      } else {
-        cache.asked[key] = nil
+      guard load.done.wait(timeout: .now()) == .success else { return nil }
+      cache.asked.removeValue(forKey: key)
+      if let grove = load.result {
+        if cache.kept[key] == nil { cache.remember(grove, for: key) }
+        if let known = cache.kept[key] ?? nil { return known }
+        return grove
       }
+      if cache.kept[key] == nil { cache.remember(nil, for: key) }
+      return nil
     }
-    let made = cache.plants.flatMap { Grove(key, device, root: cache.root, plants: $0) }
-    if made == nil, FileManager.default.fileExists(atPath: cache.root.appendingPathComponent("grove/\(key).bin").path) {
-      NSLog("Grove: %@ is there but cannot be read", key)
-    }
-    cache.remember(made, for: key)
-    return made
+    guard let plants = cache.plants else { return nil }
+    schedule(key, cache, plants, priority: .userInitiated)
+    return nil
   }
   private static let ahead = DispatchQueue(label: "grove.ahead", qos: .utility)
   /// Start with the visible maps, then read one crossing farther out.
@@ -220,28 +220,32 @@ final class Grove {
     guard let plants = cache.plants else { return }
     request([id] + RegionStream.links(id).map(\.id), cache, plants)
   }
+  private static func schedule(
+    _ key: String, _ cache: Cache, _ plants: Plants, priority: DispatchQoS
+  ) {
+    guard cache.available.contains(key), cache.kept[key] == nil, cache.asked[key] == nil else { return }
+    let device = cache.device, root = cache.root
+    let load = Cache.Request()
+    cache.asked[key] = load
+    ahead.async(group: load.done, qos: priority, flags: .enforceQoS) { [weak cache, weak load] in
+      guard cache != nil, let load else { return }
+      load.result = Grove(key, device, root: root, plants: plants)
+    }
+    load.done.notify(queue: .main) { [weak cache, weak load] in
+      guard let cache, let load, cache.asked[key] === load else { return }
+      cache.asked[key] = nil
+      if let grove = load.result, cache.kept[key] == nil { cache.remember(grove, for: key) }
+    }
+  }
   private static func request(_ maps: [Int32], _ cache: Cache, _ plants: Plants, visible: Int = 0) {
-    let device = cache.device
     // A return link to the center is common. Count distinct places only.
     var seen = Set<Int32>()
     for (index, map) in maps.enumerated() where seen.insert(map).inserted {
       if seen.count > 8 { break }
       let key = map == Region.town ? "town" : name(map)
-      guard cache.available.contains(key), cache.kept[key] == nil, cache.asked[key] == nil else { continue }
-      let load = Cache.Request()
-      cache.asked[key] = load
       // Only the current scene and its direct connections draw this frame.
       let priority: DispatchQoS = index < visible ? .userInitiated : .utility
-      ahead.async(group: load.done, qos: priority, flags: .enforceQoS) {
-        [weak cache, weak load, root = cache.root] in
-        guard cache != nil, let load else { return }
-        load.result = Grove(key, device, root: root, plants: plants)
-      }
-      load.done.notify(queue: .main) { [weak cache, weak load] in
-        guard let cache, let load, cache.asked[key] === load else { return }
-        cache.asked[key] = nil
-        if let grove = load.result, cache.kept[key] == nil { cache.remember(grove, for: key) }
-      }
+      schedule(key, cache, plants, priority: priority)
     }
   }
   private init?(_ key: String, _ device: MTLDevice, root: URL, plants: Plants) {
