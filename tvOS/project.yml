@@ -1,0 +1,34 @@
+name: SuperdreamTV
+targets:
+  SuperdreamTV:
+    type: application
+    platform: tvOS
+    deploymentTarget: "18.0"
+    info:
+      path: Info.plist
+      properties:
+        GCSupportsMultipleMicroGamepads: true
+        GCSupportedGameControllers:
+          - ProfileName: ExtendedGamepad
+          - ProfileName: MicroGamepad
+          - ProfileName: DirectionalGamepad
+    sources:
+      - ../ios/Platform/Engine
+      - ../ios/Console/Core.c
+      - ../tvOS/Player.swift
+      - path: ../.local/TVGame
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.SuperdreamTV
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Superdream TV
+        SWIFT_VERSION: "5.0"
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/../ios/Platform/Core"
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/../.local/mgba-0.10.5/include"
+          - "$(SRCROOT)/../.local/$(PLATFORM_NAME)/include"
+        OTHER_CFLAGS: '"@$(SRCROOT)/../.local/$(PLATFORM_NAME)/defines.rsp"'
+        OTHER_LDFLAGS: '"$(SRCROOT)/../.local/$(PLATFORM_NAME)/libmgba.a" -lz'
+        ARCHS: arm64
