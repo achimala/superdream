@@ -116,6 +116,7 @@ final class IndexBook {
 
   func select(_ intent: Request) {
     guard let s = state, let catalog, s.count > 0, !s.leaving else { return }
+    var action = intent
     let cursor = Int(s.cursor)
     switch intent {
     case .row(let goal):
@@ -129,6 +130,7 @@ final class IndexBook {
       jump = faster ? (goal <= fromEnd ? 1 : 2) : (s.menu >= 0 ? 0 : nil)
     case .shortcut(let i):
       guard s.menu >= 0, (0...3).contains(i) else { return }
+      if i == 0 { action = .back }
     case .viewer(let tab):
       guard s.detail, s.ready, (0...3).contains(tab) else { return }
     case .previous, .next:
@@ -137,7 +139,7 @@ final class IndexBook {
       guard !s.detail, s.menu < 0 else { return }
     case .back: break
     }
-    request = intent
+    request = action
     remaining = 480
   }
 
@@ -823,7 +825,7 @@ extension IndexBook.Catalog {
         cover.addSubview(button)
         button.addAction(
           UIAction { [weak self] _ in
-            self?.request(.shortcut(i))
+            self?.request(i == 0 ? .back : .shortcut(i))
           }, for: .touchUpInside)
       }
       for direction: UISwipeGestureRecognizer.Direction in [.left, .right] {

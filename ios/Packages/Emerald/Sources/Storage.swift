@@ -69,6 +69,17 @@ struct StoragePage: Equatable {
     return (mode == StorageInbox || mode == StorageActions || mode == StorageRecipient
       || mode == StorageErase) && intent == .row(labels.count - 1)
   }
+  func cancels(_ intent: StorageMenu.Request) -> Bool {
+    if cancelsMail(intent) { return true }
+    guard case .row(let i) = intent, labels.indices.contains(i) else { return false }
+    if mode == StorageTags { return i == 5 }
+    if mailbox { return false }
+    // Match the ordinary command labels rather than every final row:
+    // YES/NO prompts and pickers keep their own paths.
+    let title = labels[i].trimmingCharacters(in: .whitespacesAndNewlines)
+      .uppercased().trimmingCharacters(in: CharacterSet(charactersIn: "!."))
+    return ["CANCEL", "CLOSE", "SEE YA", "EXIT", "QUIT", "BACK"].contains(title)
+  }
   func isEgg(_ index: Int) -> Bool {
     mode == StorageRecipient && rowIDs.indices.contains(index) && rowIDs[index] == StorageRecipientEgg
   }
@@ -274,9 +285,10 @@ final class StorageMenu {
       }
       return
     }
-    // CANCEL and NO are B, even at the end of a scrolled list. A back
-    // tap can interrupt the neutral frame between queued cursor edges.
-    let intent: Request = p.cancelsMail(intent) ? .back : intent
+    // CANCEL and cancel-like rows are B, even at the end of a scrolled
+    // list. A back tap can interrupt the neutral frame between queued
+    // cursor edges.
+    let intent: Request = p.cancels(intent) ? .back : intent
     guard p.ready || (intent == .back && navigatingMail) else { return }
     switch intent {
     case .drag: return

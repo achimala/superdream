@@ -70,7 +70,7 @@ private final class PCRow: UIControl {
       accessibilityTraits.insert(.notEnabled)
       badge.image = UIImage(systemName: "nosign")
       badge.tintColor = PCInk.paper
-    } else if page.cancelsMail(.row(index)) {
+    } else if page.cancels(.row(index)) {
       badge.image = UIImage(systemName: "arrow.uturn.backward")
       badge.tintColor = selected ? PCInk.gold : PCInk.mint
     }
@@ -694,7 +694,7 @@ final class StorageHUD: UIView {
   private func send(_ request: StorageMenu.Request) {
     guard let menu, let page = menu.page, page == shown,
       page.ready || (menu.navigatingMail && page.cancelsMail(request)) else { return }
-    if page.cancelsMail(request) { endHold() }
+    if page.cancels(request) { endHold() }
     if request == .row(0) && page.destructive { return }
     haptic.impactOccurred(intensity: 0.59)
     menu.select(request)

@@ -263,6 +263,17 @@ final class BagMenu {
     // Never queue an action on a departing page or a suspended prompt.
     guard let page, page.entry == BagPublished, !changing, page.list || page.ready else { return }
     let notice = page.notice
+    var request = request
+    if case .row(let index) = request, page.list, !page.moving, !page.blending,
+      index == page.count - 1
+    {
+      request = .back
+    }
+    if case .action(let index) = request, !page.blending, page.actions.indices.contains(index),
+      page.actions[index] == 4
+    {
+      request = .back
+    }
     switch request {
     case .row(let index), .scroll(let index):
       guard page.list, (0..<page.count).contains(index) else { return }

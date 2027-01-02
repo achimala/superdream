@@ -131,6 +131,15 @@ final class MarketMenu {
 
   func select(_ request: Request) {
     guard let page, page.ready else { return }
+    var request = request
+    if case .counter(let i) = request, page.mode == MarketCounter, i == 2 {
+      request = .back
+    }
+    if case .row(let i) = request, page.mode == MarketBrowse, page.rows.indices.contains(i),
+      page.rows[i].id == 0
+    {
+      request = .back
+    }
     switch request {
     case .counter(let i): guard page.mode == MarketCounter && (0...2).contains(i) else { return }
     case .row(let i):
@@ -531,7 +540,7 @@ final class MarketHUD: UIView {
     for (i, button) in actions.enumerated() {
       addSubview(button)
       button.addAction(
-        UIAction { [weak self] _ in self?.request(.counter(i)) }, for: .touchUpInside)
+        UIAction { [weak self] _ in self?.request(i == 2 ? .back : .counter(i)) }, for: .touchUpInside)
     }
     for (i, button) in answers.enumerated() {
       addSubview(button)
@@ -752,7 +761,16 @@ final class MarketHUD: UIView {
         let line = MarketStockRow()
         let index = lines.count
         line.addAction(
-          UIAction { [weak self] _ in self?.request(.row(index)) }, for: .touchUpInside)
+          UIAction { [weak self] _ in
+            guard let self, let page = self.menu?.page, page.rows.indices.contains(index) else {
+              return
+            }
+            if page.rows[index].id == 0 {
+              self.request(.back)
+            } else {
+              self.request(.row(index))
+            }
+          }, for: .touchUpInside)
         scroll.addSubview(line)
         lines.append(line)
       }

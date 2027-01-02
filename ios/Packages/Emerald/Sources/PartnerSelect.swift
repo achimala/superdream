@@ -189,6 +189,12 @@ final class PartnerSelect {
   // may be activated. Back (-1) always means the physical B button.
   func select(_ index: Int) {
     guard let page, !suspended else { return }
+    var index = index
+    if page.phase == PartnerActions, page.actions.indices.contains(index),
+      page.actions[index].id == 2
+    {
+      index = -1
+    }
     switch page.phase {
     case PartnerRoster:
       guard page.members.indices.contains(index) || index == 6 || index == 7 || index == -1 else {
@@ -720,7 +726,13 @@ struct PartnerSheet {
     private func tap(_ index: Int) {
       guard let model, let page, page == model.page, !page.departing else { return }
       feedback.impactOccurred(intensity: 0.48)
-      model.select(index)
+      var target = index
+      if page.phase == PartnerActions, page.actions.indices.contains(index),
+        page.actions[index].id == 2
+      {
+        target = -1
+      }
+      model.select(target)
     }
 
     override func accessibilityPerformEscape() -> Bool {

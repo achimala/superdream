@@ -225,8 +225,9 @@ final class StartHUD: UIView {
       addSubview(button)
       button.addAction(
         UIAction { [weak self] _ in
-          self?.feedback.impactOccurred(intensity: 0.5)
-          self?.menu?.select(row: i)
+          guard let self, let page = self.menu?.page else { return }
+          self.feedback.impactOccurred(intensity: 0.5)
+          self.menu?.select(row: page.rows.indices.contains(i) && page.rows[i] == 7 ? -1 : i)
         }, for: .touchUpInside)
     }
   }

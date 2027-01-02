@@ -107,7 +107,7 @@ final class BerryCaseHUD: UIView {
     }
     for (index, row) in rows.enumerated() {
       scroll.addSubview(row)
-      row.addAction(UIAction { [weak self] _ in self?.request(.row(index)) }, for: .touchUpInside)
+      row.addAction(UIAction { [weak self] _ in self?.chooseRow(index) }, for: .touchUpInside)
     }
     shade.backgroundColor = navy.withAlphaComponent(0.93)
     shade.addAction(UIAction { [weak self] _ in self?.request(.back) }, for: .touchUpInside)
@@ -119,13 +119,28 @@ final class BerryCaseHUD: UIView {
     detail.textColor = sea
     for (i, v) in actions.enumerated() {
       addSubview(v)
-      v.addAction(UIAction { [weak self] _ in self?.request(.command(i)) }, for: .touchUpInside)
+      v.addAction(UIAction { [weak self] _ in self?.chooseCommand(i) }, for: .touchUpInside)
     }
   }
   required init?(coder: NSCoder) { fatalError() }
   private func request(_ req: BerryCase.Request) {
     feedback.selectionChanged()
     menu?.select(req)
+  }
+
+  private func chooseRow(_ index: Int) {
+    guard let page else { return }
+    request(!page.moving && index == page.blocks.count ? .back : .row(index))
+  }
+
+  private func chooseCommand(_ index: Int) {
+    guard let page, page.action >= 0, page.message.isEmpty,
+      page.actionIDs.indices.contains(index), page.actionIDs[index] == 2
+    else {
+      request(.command(index))
+      return
+    }
+    request(.back)
   }
   func arrange(_ layout: Layout, available: CGRect) {
     frame = layout.mode == .field ? available : layout.screen
