@@ -259,11 +259,26 @@ class Session(unittest.TestCase):
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("damaged", run.stderr.lower())
 
-    def test_fast_forward_speed_and_mute_transitions(self):
-        self.play(
-            "60", "speed:2", "press", "60", "speed-mute:4", "press", "60", "speed:1", "press", "60", "close"
-        )
-        self.assertEqual(self.counter, 2)
+    def test_undoing_a_load_keeps_the_newer_in_game_save(self):
+        # Without the undo, the quick resume holds the older state instead.
+        for undo, resumed in ((["state-undo", "60"], 4), ([], 2)):
+            with self.subTest(undo=bool(undo)):
+                self.setUp()
+                # The state holds 1. Then an in-game save at 2, and 3 only in memory.
+                self.play("60", "press", "change", "60", "state-save", "press", "change", "60", "close")
+                battery = self.file(".sav").read_bytes()
+                self.assertEqual(self.counter, 2)
+                # Play long enough for the loaded state to replace the quick resume.
+                self.play("60", "state-load:1", "400", *undo, "close")
+                self.assertEqual(self.file(".sav").read_bytes(), battery)
+                # The quick resume alone knows the count in memory.
+                self.assertEqual(self.play("60", "press", "60", "close"), "")
+                self.assertEqual(self.counter, resumed)
+                # The same battery save without a quick resume starts from the in-game save.
+                self.file("-v1.state").unlink()
+                self.file(".sav").write_bytes(battery)
+                self.assertEqual(self.play("60", "press", "60", "close"), "")
+                self.assertEqual(self.counter, 3)
 
 
 if __name__ == "__main__":

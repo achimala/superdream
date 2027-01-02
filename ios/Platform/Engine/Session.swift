@@ -125,7 +125,7 @@ private func identity(_ file: URL) throws -> String {
     guard let panel, selection == nil else { return }
     selection = GridSelection(choice, panel: panel)
   }
-  public let id: String, title: String
+  public let id: String
   public let rate: Double, width: Int, height: Int
   public var display: Data {
     precondition(Self.owner === self)
@@ -137,7 +137,6 @@ private func identity(_ file: URL) throws -> String {
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
     id = item.id
-    title = item.title
     resume = directory.appendingPathComponent(item.id + "-v1.state")
     battery = directory.appendingPathComponent(item.id + ".sav")
     // Check before opening the core, which can create or resize the battery file.
@@ -225,11 +224,6 @@ private func identity(_ file: URL) throws -> String {
     instances = view?.frame() ?? []
     field = instances.isEmpty ? view?.field() : nil
     panel = instances.isEmpty && field == nil ? nil : view?.panel
-  }
-
-  public func setSpeed(_ speed: Int, mute: Bool = false) {
-    precondition(Self.owner === self)
-    gameSetSpeed(Int32(speed), mute)
   }
 
   public func save() throws {

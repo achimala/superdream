@@ -42,8 +42,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     var launchItem: Cartridge!
     var openShelf: (() -> Void)?
     func endSession() throws {
-      fastForward = false
-      gameSetSpeed(1, false)
       if let prefsObserver {
         NotificationCenter.default.removeObserver(prefsObserver)
         self.prefsObserver = nil
@@ -58,8 +56,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       gameClose()
     }
     private let retroOverlay = RetroOverlayView()
-    private let playKeys = PlayKeys()
-    private var fastForward = false
+    private let pauseKey = PauseKey()
     private var undoSnapshot: Data?
     private var currentEnhancement: Enhancement?
     private var prefsObserver: NSObjectProtocol?
@@ -276,8 +273,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     openingHUD.install(in: view, controls: controls)
     clockHUD.install(in: view, controls: controls)
     #if EMERALD_PACKAGE
-      playKeys.isHidden = true
-      view.addSubview(playKeys)
+      pauseKey.isHidden = true
+      view.addSubview(pauseKey)
     #endif
     encounterHUD.plated = native
     pairHUD.plated = native
@@ -333,16 +330,13 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     touch.flip = { [weak self] in self?.flip() }
     #if EMERALD_PACKAGE
       touch.pause = { [weak self] in self?.presentPauseMenu() }
-      touch.toggleSpeed = { [weak self] in self?.toggleFastForward() }
-      playKeys.pause = { [weak self] in self?.presentPauseMenu() }
-      playKeys.toggleSpeed = { [weak self] in self?.toggleFastForward() }
-      playKeys.chooseSpeed = { [weak self] in self?.chooseSpeed($0) }
+      pauseKey.pause = { [weak self] in self?.presentPauseMenu() }
       prefsObserver = NotificationCenter.default.addObserver(
         forName: PlayPreferences.didChangeNotification, object: nil, queue: .main
       ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.syncPlayPreferences() }
+        MainActor.assumeIsolated { self?.syncLooks() }
       }
-      syncPlayPreferences()
+      syncLooks()
     #endif
     touch.camera = { [weak self] in self?.renderer?.camera ?? matrix_identity_float4x4 }
     touch.looking = { [weak self] in
@@ -510,7 +504,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     away = own ? 0 : 60
     if own { controls.isHidden = true }
     #if EMERALD_PACKAGE
-      syncPlayPreferences()
+      syncLooks()
     #endif
     audio.start()
     view.setNeedsLayout()
@@ -553,37 +547,17 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   }
 
   #if EMERALD_PACKAGE
-    private func applySpeed() {
-      guard link?.isPaused != true else { return }
-      let prefs = PlayPreferences.shared
-      gameSetSpeed(Int32(fastForward ? prefs.fastForwardRate : 1), prefs.muteFastForward)
-    }
-
-    private func syncPlayPreferences() {
+    private func syncLooks() {
       let prefs = PlayPreferences.shared
       retroOverlay.overlay = prefs.activeOverlay
       retroOverlay.intensity = CGFloat(prefs.overlayIntensity)
-      let speed = fastForward ? prefs.fastForwardRate : nil
-      playKeys.show(speed: speed)
-      touch.show(speed: speed) { [weak self] in prefs.speedMenu { self?.chooseSpeed($0) } }
-      applySpeed()
-    }
-
-    private func toggleFastForward() {
-      fastForward.toggle()
-      syncPlayPreferences()
-    }
-
-    private func chooseSpeed(_ rate: Int) {
-      fastForward = true
-      PlayPreferences.shared.fastForwardRate = rate
     }
 
     private var showsOriginal: Bool { game?.original == true || game?.playingOpening == true }
 
-    private func updatePlayKeys() {
+    private func updatePauseKey() {
       let transforming = renderer?.transform.active == true
-      playKeys.isHidden = controls.isHidden || !touch.isHidden || transforming
+      pauseKey.isHidden = !pauseKey.seated || controls.isHidden || !touch.isHidden || transforming
       retroOverlay.isHidden = !showsOriginal || transforming
     }
 
@@ -621,7 +595,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         return
       }
       tactile.reset()
-      gameSetSpeed(1, false)
       audio.pause()
       link?.isPaused = true
       letGo()
@@ -635,10 +608,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         capture: { try game.captureState() },
         restore: { [weak self] in try self?.restoreLiveSnapshot($0) },
         undoLoad: { [weak self] in try self?.undoLastLoad() },
-        resume: { [weak self] in
-          self?.resume()
-          self?.syncPlayPreferences()
-        })
+        resume: { [weak self] in self?.resume() })
       let menu = PauseMenu(actions)
       present(menu, animated: true)
       // UIKit can turn a presentation down. Never leave the game paused behind nothing.
@@ -655,7 +625,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   func showLibrary() {
     guard presentedViewController == nil else { return }
     tactile.reset()
-    gameSetSpeed(1, false)
     audio.pause()
     link?.isPaused = true
     letGo()
@@ -820,11 +789,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     #if EMERALD_PACKAGE
       retroOverlay.frame = picture
       retroOverlay.sourceSize = CGSize(width: 240, height: 160)
-      playKeys.frame = view.bounds
-      playKeys.arrange(
-        safe: safe, screen: picture, division: division, keys: controls.keyFramesInSuperview,
+      pauseKey.arrange(
+        in: view.bounds, safe: safe, screen: picture, division: division, keys: controls.keyFramesInSuperview,
         plan: controls.plan, shell: controls.shell)
-      updatePlayKeys()
+      updatePauseKey()
     #endif
     if native, renderer?.transform.active == true { fly() } else { renderer?.transform.seat = nil }
     slide(native && renderer?.transform.active == true ? seated : controls.isHidden ? 0 : 1)
@@ -871,7 +839,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   }
   @objc func pause() {
     tactile.reset()
-    gameSetSpeed(1, false)
     audio.pause()
     link?.isPaused = true
     letGo()
@@ -885,12 +852,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let activeModal = modal?.isBeingDismissed == true ? nil : modal
     let hidden = activeModal != nil && !isOpeningFromLibrary(activeModal)
     link?.isPaused = hidden
-    if !hidden && game != nil {
-      #if EMERALD_PACKAGE
-        applySpeed()
-      #endif
-      audio.start()
-    }
+    if !hidden && game != nil { audio.start() }
   }
   // A first-time Metal compile can outlast the approach to an arena.
   // Keep the last drawable and pause input sampling at this exact tick.
@@ -961,31 +923,18 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     }
     // Present the suspended tick before accepting another input. Keep the
     // display clock current while held so there is no burst of catch-up.
-    #if EMERALD_PACKAGE
-      let speed =
-        (fastForward && renderer?.transform.active != true)
-        ? PlayPreferences.shared.fastForwardRate : 1
-    #else
-      let speed = 1
-    #endif
-    let ticks = resumedFrame ? 0 : min(AudioSync.maxTicks * speed, due * speed)
+    let ticks = resumedFrame ? 0 : due
     let canMove = living && !covered && renderer?.transform.active != true
     let strike =
       !covered && (renderer?.movingBattle(game) != nil || renderer?.movingPair(game) == true)
     let walking = canMove && (field?.follow.walking ?? 0) != 0
     motion.update(
-      sender, moving: (walking || strike) && speed == 1,
+      sender, moving: walking || strike,
       display: view.window?.screen)
-    let fast = speed == 1 && motion.fast && sender.targetTimestamp - sender.timestamp < 1 / 66.0
+    let fast = motion.fast && sender.targetTimestamp - sender.timestamp < 1 / 66.0
     let smooth = canMove && fast && !strike
     if !smooth { previousField = nil }
     for i in 0..<ticks {
-      let startField = game.field
-      let startRoaming = roaming
-      let startMenu = game.hasMenuPage
-      let startPanels = game.panels.visible
-      let startDialogue = game.dialogue.page != nil
-      let startOpening = game.playingOpening
       if unclaimedTicks == 0 && roaming != living {
         letGo()
         living = roaming
@@ -1015,25 +964,15 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
           holdScene(game, at: sender.timestamp)
           return
         }
-        if speed > 1 { break }
       } else {
         unclaimedTicks = 0
       }
       tactile.update(game.original ? nil : (game.profile as? EmeraldProfile)?.encounter,
                      at: sender.targetTimestamp)
-      if speed == 1 { audio.sample(game) }
+      audio.sample(game)
       if game.pending {
         holdScene(game, at: sender.timestamp)
         return
-      }
-      // Yield immediately to refreshHUD on mode, menu, dialogue or panel changes
-      // so fast-forward bursts never leave touch controls or native HUDs out of sync.
-      if speed > 1,
-        game.field != startField || roaming != startRoaming || game.hasMenuPage != startMenu
-          || game.panels.visible != startPanels || (game.dialogue.page != nil) != startDialogue
-          || game.playingOpening != startOpening
-      {
-        break
       }
     }
     // Keep the last complete panel and its drawable together on a handoff.
@@ -1156,7 +1095,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   // screen that stays brings the keys back, and they arrive as it settles.
   private func revealKeys(_ wanted: Bool) {
     #if EMERALD_PACKAGE
-      defer { updatePlayKeys() }
+      defer { updatePauseKey() }
     #endif
     if game?.original == true { ArcadeSeat.cancel() }
     if let left = ArcadeSeat.keys() {

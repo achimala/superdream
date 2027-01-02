@@ -37,7 +37,6 @@ public enum GameAudioSession {
   private var next: Double = 0
   private let engine = AVAudioEngine()
   #if CONSOLE_MODULE
-    var fastForward = false { didSet { applySpeed() } }
     private var undoSnapshot: Data?
     /// The pause menu is open. Returning to the app must not start the game behind it.
     var held = false
@@ -78,11 +77,6 @@ public enum GameAudioSession {
   }
 
   #if CONSOLE_MODULE
-    func applySpeed() {
-      let prefs = PlayPreferences.shared
-      session.setSpeed(fastForward ? prefs.fastForwardRate : 1, mute: prefs.muteFastForward)
-    }
-
     var frame: GameFrame? {
       GameFrame(session.display, width: session.width, height: session.height)
     }
@@ -107,9 +101,6 @@ public enum GameAudioSession {
     #endif
     guard link == nil else { return }
     next = 0
-    #if CONSOLE_MODULE
-      applySpeed()
-    #endif
     do {
       try GameAudioSession.activate()
       try engine.start()
@@ -126,9 +117,6 @@ public enum GameAudioSession {
     keys = 0
     taps = 0
     engine.stop()
-    #if CONSOLE_MODULE
-      session.setSpeed(1, mute: false)
-    #endif
   }
 
   func renderCurrentFrame() {
@@ -157,14 +145,6 @@ public enum GameAudioSession {
     let time = display.targetTimestamp
     if time < next { return }
     if time - next > 0.05 { next = time }
-    #if CONSOLE_MODULE
-      let speed = fastForward ? PlayPreferences.shared.fastForwardRate : 1
-    #else
-      let speed = 1
-    #endif
-    let stepInterval = 1 / (session.rate * Double(speed))
-    let maxSteps = speed * 2
-    var steps = 0
     repeat {
       var input = keys | taps
       #if DEBUG && targetEnvironment(simulator)
@@ -172,10 +152,8 @@ public enum GameAudioSession {
       #endif
       session.step(input)
       taps = 0
-      next += stepInterval
-      steps += 1
-    } while next <= time && steps < maxSteps
-    if steps >= maxSteps { next = time + stepInterval }
+      next += 1 / session.rate
+    } while next <= time
     renderCurrentFrame()
     #if !CONSOLE_MODULE
       let current: Mode =
@@ -450,7 +428,7 @@ public enum GameAudioSession {
       private let console: Console
       private let deck = DeckShell(), controls = UIView()
       private let overlayView = RetroOverlayView()
-      private let playKeys = PlayKeys()
+      private let pauseKey = PauseKey()
       private let cross = DeckCross(), adaptiveCross = DeckCross()
       private let plastic = VioletPlastic(), pad = VioletPlastic(key: "pad")
       private let haptic = UIImpactFeedbackGenerator(style: .light)
@@ -508,7 +486,7 @@ public enum GameAudioSession {
         controls.addSubview(cross)
         controls.addSubview(adaptiveCross)
         adaptiveCross.addSubview(pad)
-        addSubview(playKeys)
+        addSubview(pauseKey)
         console.screen.accessibilityLabel = "Original display"
         console.screen.isAccessibilityElement = true
         cross.changed = { [weak console] v in
@@ -539,16 +517,7 @@ public enum GameAudioSession {
           buttons[name] = button
           controls.addSubview(button)
         }
-        playKeys.toggleSpeed = { [weak self] in
-          guard let self else { return }
-          console.fastForward.toggle()
-          syncPreferences()
-        }
-        playKeys.chooseSpeed = { [weak self] rate in
-          self?.console.fastForward = true
-          PlayPreferences.shared.fastForwardRate = rate
-        }
-        playKeys.pause = { [weak self] in self?.pause() }
+        pauseKey.pause = { [weak self] in self?.pause() }
         prefsObserver = NotificationCenter.default.addObserver(
           forName: PlayPreferences.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -572,8 +541,6 @@ public enum GameAudioSession {
         let prefs = PlayPreferences.shared
         overlayView.overlay = prefs.activeOverlay
         overlayView.intensity = CGFloat(prefs.overlayIntensity)
-        playKeys.show(speed: console.fastForward ? prefs.fastForwardRate : nil)
-        console.applySpeed()
         console.renderCurrentFrame()
       }
 
@@ -657,7 +624,7 @@ public enum GameAudioSession {
             // so it never jumps between two different layouts during loading.
             if !controls.isHidden { release() }
             controls.isHidden = true
-            playKeys.isHidden = true
+            pauseKey.isHidden = true
             deck.isHidden = true
             plastic.isHidden = true
             console.screen.frame = layout.picture
@@ -677,7 +644,6 @@ public enum GameAudioSession {
         let input = photo ? cross : adaptiveCross
         if input.isHidden { release() }
         controls.isHidden = false
-        playKeys.isHidden = false
         cross.isHidden = !photo
         adaptiveCross.isHidden = photo
         deck.isHidden = !photo
@@ -713,9 +679,8 @@ public enum GameAudioSession {
           }
         }
         keyFrames["pad"] = convert(input.frame, from: controls)
-        playKeys.frame = bounds
-        playKeys.arrange(
-          safe: lastInsets, screen: layout.picture, division: lastDivision, keys: keyFrames,
+        pauseKey.arrange(
+          in: bounds, safe: lastInsets, screen: layout.picture, division: lastDivision, keys: keyFrames,
           plan: plan, shell: deck)
       }
     }

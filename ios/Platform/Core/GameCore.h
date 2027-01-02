@@ -6,7 +6,6 @@
 // One core, one owner on the display thread.
 void gameAudio(float *left,float *right,uint32_t frames);
 void gameClearAudio(void);
-void gameSetSpeed(int speed, bool mute);
 void gameClose(void);
 int gameWidth(void);
 int gameHeight(void);
