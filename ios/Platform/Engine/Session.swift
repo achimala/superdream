@@ -112,6 +112,7 @@ private func identity(_ file: URL) throws -> String {
 @MainActor public final class Session {
   private static weak var owner: Session?
   private let resume, battery: URL, size: Int
+  private let slotID: String, storageDirectory: URL
   private var saved: Data?
   private var sinceResume = 0
   private var view: Enhancement?
@@ -136,6 +137,8 @@ private func identity(_ file: URL) throws -> String {
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
     resume = directory.appendingPathComponent(item.id + "-v1.state")
+    slotID = item.id
+    storageDirectory = directory
     battery = directory.appendingPathComponent(item.id + ".sav")
     // Check before opening the core, which can create or resize the battery file.
     let found = FileManager.default.fileExists(atPath: resume.path)
@@ -211,6 +214,7 @@ private func identity(_ file: URL) throws -> String {
     guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else { throw ImportError.snapshot }
     try QuickResume.write(data, to: resume, battery: now)
     saved = now
+    CloudSaveSync.shared.pushAsync(slot: slotID, localDir: storageDirectory)
   }
   public func close() throws {
     guard Self.owner === self else { return }

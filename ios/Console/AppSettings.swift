@@ -1,6 +1,8 @@
 import Combine
+import PlatformKit
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// The library owns this button. An update never presents itself over a game.
 final class AppSettingsButton: UIButton {
@@ -33,13 +35,111 @@ final class AppSettingsButton: UIButton {
   }
 }
 
+@MainActor private final class CloudSyncModel: ObservableObject {
+  @Published var folderName: String?
+  @Published var status: String?
+  @Published var syncing = false
+  @Published var isError = false
+  private var cancellable: AnyCancellable?
+
+  init() {
+    refresh()
+    cancellable = NotificationCenter.default
+      .publisher(for: CloudSaveSync.didChangeNotification)
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in self?.refresh() }
+  }
+
+  func refresh() {
+    folderName = CloudSaveSync.shared.folderName
+    status = CloudSaveSync.shared.lastSummary
+  }
+
+  func selectFolder(_ url: URL) {
+    do {
+      try CloudSaveSync.shared.configureFolder(url)
+      isError = false
+      syncNow()
+    } catch {
+      status = error.localizedDescription
+      isError = true
+    }
+  }
+
+  func syncNow() {
+    guard !syncing else { return }
+    syncing = true
+    isError = false
+    let dir = Library.directory
+    Task.detached(priority: .userInitiated) {
+      let summary = CloudSaveSync.shared.syncAll(localDir: dir)
+      await MainActor.run {
+        self.syncing = false
+        self.folderName = CloudSaveSync.shared.folderName
+        self.status = CloudSaveSync.shared.lastSummary ?? summary.message
+      }
+    }
+  }
+
+  func disconnect() {
+    CloudSaveSync.shared.disconnect()
+    folderName = nil
+    status = nil
+    isError = false
+  }
+}
+
 private struct AppSettings: View {
   @ObservedObject var updates: AppUpdates
+  @StateObject private var cloudSync = CloudSyncModel()
+  @State private var showingSyncFolderPicker = false
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       Form {
+        Section {
+          if let folder = cloudSync.folderName {
+            LabeledContent("Sync folder", value: folder)
+            Button {
+              cloudSync.syncNow()
+            } label: {
+              HStack {
+                Label("Sync now", systemImage: "arrow.triangle.2.circlepath.icloud")
+                Spacer()
+                if cloudSync.syncing { ProgressView() }
+              }
+            }
+            .disabled(cloudSync.syncing)
+            Button {
+              showingSyncFolderPicker = true
+            } label: {
+              Label("Change sync folder", systemImage: "folder.badge.gearshape")
+            }
+            Button(role: .destructive) {
+              cloudSync.disconnect()
+            } label: {
+              Label("Disconnect sync", systemImage: "icloud.slash")
+            }
+          } else {
+            Button {
+              showingSyncFolderPicker = true
+            } label: {
+              Label("Choose iCloud Drive folder", systemImage: "icloud.and.arrow.up")
+            }
+          }
+          if let status = cloudSync.status {
+            Text(status)
+              .font(.footnote)
+              .foregroundStyle(cloudSync.isError ? .red : .mint)
+          }
+        } header: {
+          Text("Cloud Save Sync")
+        } footer: {
+          Text(
+            "Pick the same iCloud Drive folder on your iPhone and iPad to automatically sync game saves and quick resume across devices (no paid developer account required)."
+          )
+        }
         if let release = updates.release {
           Section {
             Label(
@@ -130,6 +230,15 @@ private struct AppSettings: View {
       .tint(.mint)
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
+      .fileImporter(
+        isPresented: $showingSyncFolderPicker,
+        allowedContentTypes: [.folder],
+        allowsMultipleSelection: false
+      ) { result in
+        if case .success(let urls) = result, let url = urls.first {
+          cloudSync.selectFolder(url)
+        }
+      }
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }

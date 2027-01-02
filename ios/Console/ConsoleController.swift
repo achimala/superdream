@@ -182,6 +182,7 @@ import PlatformKit
   }
 
   private func mount(_ item: Cartridge) throws {
+    CloudSaveSync.shared.pullIfNewer(slot: item.slot, localDir: Library.directory)
     let child: UIViewController
     if let package = registered[item.digest], let root = available[package.revision] {
       #if DEBUG && targetEnvironment(simulator)

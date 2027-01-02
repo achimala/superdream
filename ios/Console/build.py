@@ -56,7 +56,7 @@ HOST = (
     ]
     + ["Platform/Host/Player.swift"]
 )
-ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
+ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'CloudSaveSync', 'Models', 'Packs', 'Session', 'World')]
 SHARED = [
     "Platform/Core/" + name + ".h"
     for name in ("GameDriver", "GameReadImpl", "GameRead", "GameCore")
