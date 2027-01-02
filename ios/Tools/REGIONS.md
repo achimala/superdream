@@ -1,11 +1,13 @@
 # Emerald editions
 
-Import an unmodified English or French revision 0
+Import an unmodified English, French, German, Spanish or Italian revision 0
 cartridge through the library and install the Emerald graphics pack as usual.
-French support is in beta. Other languages are limited to offline diagnostics.
+Regional support is in beta. French has checkpoint testing through the postgame. German, Spanish
+and Italian still need gameplay testing. Japanese is recognized by the offline
+checker only.
 
 The console matches exact cartridge digests to the same package. Pack updates,
-personal artwork and enabling or disabling enhancements apply to both editions.
+personal artwork and enabling or disabling enhancements apply to all five.
 Battery saves, resume states and library entries use the actual game digest.
 At launch the package validates the cartridge and binds its address table
 before reading the first frame. The emulator runs the original cartridge.
@@ -75,7 +77,9 @@ cartridge video or a paused unsupported screen. Keep the game and save local.
 [English symbols](https://github.com/40Cakes/pokebot-gen3/blob/main/modules/data/symbols/pokeemerald.sym)
 and [regional overrides](https://github.com/40Cakes/pokebot-gen3/blob/main/modules/data/symbols/patches/language/pokeemerald.yml)
 from 40Cakes, plus symbol listings from the
-[French source](https://github.com/kleeenexfeu/pokeemerald-french/tree/33d96d47a6d1b6c1f658ac463671f61864abbe9a).
+[German source](https://github.com/WalterWoshid/pokeemerald-german/tree/3fec19f6fea2610245e1c9157b3fb0119de1f4d7)
+and [French source](https://github.com/kleeenexfeu/pokeemerald-french/tree/33d96d47a6d1b6c1f658ac463671f61864abbe9a).
+Select GERMAN and apply the German data overlays for the German build.
 Use `arm-none-eabi-nm -anS` on each matching link. The initial listings came
 from partial links through the last read-only object before sound data,
 retaining driver RAM reservations and excluding later sections from matching.
@@ -84,13 +88,16 @@ to use the committed tables.
 
 ```sh
 python3 -B ios/Tools/region_symbols.py pokeemerald.sym pokeemerald.yml \
-  --french fr.nm > /tmp/EditionData.h
+  --german de.nm --french fr.nm > /tmp/EditionData.h
 diff ios/Packages/Emerald/Sources/EditionData.h /tmp/EditionData.h
 ```
 
 The generator checks key RAM locations, matches names and infers some
 interior addresses between nearby labels with equal shifts. Text boundaries
-need separate handling. Neither the app nor the builder
+need separate handling. For Spanish and Italian the app supplements
+public entries with header pointers and unique masked callback matches
+from the local cartridge at launch. Public entries take precedence.
+Missing and ambiguous matches are skipped. Neither the app nor the builder
 accepts an external JSON report as input.
 
 ## Developer checks

@@ -48,8 +48,9 @@ struct EmeraldLayout {
     let banks: [Int: TileKey.Bank]
     var speciesNames: Int { Self.releases[code]!.2 }
 
-    // The offline terrain checker recognizes additional editions.
-    static let supported = releases.filter { ["BPEE", "BPEF"].contains($0.key) }
+    // Japanese has different RAM offsets. It remains available to the
+    // offline terrain checker but must not select the international adapter.
+    static let supported = releases.filter { ["BPEE", "BPEF", "BPED", "BPES", "BPEI"].contains($0.key) }
     static let digests = Set(supported.values.map { $0.0 })
 
     // Regional identities and table locations documented in REGIONS.md.
