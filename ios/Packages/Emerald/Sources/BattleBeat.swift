@@ -331,6 +331,74 @@ struct BattleBeat {
     case memento
     case teeterDance = "teeter dance"
 
+    // Generation III move IDs are stable across languages. Keep the
+    // display spelling and caption fallback separate from scripted effects.
+    private static let byID: [Move] = [
+      .pound, .karateChop, .doubleSlap, .cometPunch, .megaPunch, .payDay,
+      .firePunch, .icePunch, .thunderPunch, .scratch, .viceGrip, .guillotine,
+      .razorWind, .swordsDance, .cut, .gust, .wingAttack, .whirlwind,
+      .fly, .bind, .slam, .vineWhip, .stomp, .doubleKick,
+      .megaKick, .jumpKick, .rollingKick, .sandAttack, .headbutt, .hornAttack,
+      .furyAttack, .hornDrill, .tackle, .bodySlam, .wrap, .takeDown,
+      .thrash, .doubleEdge, .tailWhip, .poisonSting, .twineedle, .pinMissile,
+      .leer, .bite, .growl, .roar, .sing, .supersonic,
+      .sonicBoom, .disable, .acid, .ember, .flamethrower, .mist,
+      .waterGun, .hydroPump, .surf, .iceBeam, .blizzard, .psybeam,
+      .bubbleBeam, .auroraBeam, .hyperBeam, .peck, .drillPeck, .submission,
+      .lowKick, .counter, .seismicToss, .strength, .absorb, .megaDrain,
+      .leechSeed, .growth, .razorLeaf, .solarBeam, .poisonPowder, .stunSpore,
+      .sleepPowder, .petalDance, .stringShot, .dragonRage, .fireSpin, .thunderShock,
+      .thunderbolt, .thunderWave, .thunder, .rockThrow, .earthquake, .fissure,
+      .dig, .toxic, .confusion, .psychic, .hypnosis, .meditate,
+      .agility, .quickAttack, .rage, .teleport, .nightShade, .mimic,
+      .screech, .doubleTeam, .recover, .harden, .minimize, .smokescreen,
+      .confuseRay, .withdraw, .defenseCurl, .barrier, .lightScreen, .haze,
+      .reflect, .focusEnergy, .bide, .metronome, .mirrorMove, .selfDestruct,
+      .eggBomb, .lick, .smog, .sludge, .boneClub, .fireBlast,
+      .waterfall, .clamp, .swift, .skullBash, .spikeCannon, .constrict,
+      .amnesia, .kinesis, .softboiled, .hiJumpKick, .glare, .dreamEater,
+      .poisonGas, .barrage, .leechLife, .lovelyKiss, .skyAttack, .transform,
+      .bubble, .dizzyPunch, .spore, .flash, .psywave, .splash,
+      .acidArmor, .crabhammer, .explosion, .furySwipes, .bonemerang, .rest,
+      .rockSlide, .hyperFang, .sharpen, .conversion, .triAttack, .superFang,
+      .slash, .substitute, .struggle, .sketch, .tripleKick, .thief,
+      .spiderWeb, .mindReader, .nightmare, .flameWheel, .snore, .curse,
+      .flail, .conversion2, .aeroblast, .cottonSpore, .reversal, .spite,
+      .powderSnow, .protect, .machPunch, .scaryFace, .faintAttack, .sweetKiss,
+      .bellyDrum, .sludgeBomb, .mudSlap, .octazooka, .spikes, .zapCannon,
+      .foresight, .destinyBond, .perishSong, .icyWind, .detect, .boneRush,
+      .lockOn, .outrage, .sandstorm, .gigaDrain, .endure, .charm,
+      .rollout, .falseSwipe, .swagger, .milkDrink, .spark, .furyCutter,
+      .steelWing, .meanLook, .attract, .sleepTalk, .healBell, .returnHit,
+      .present, .frustration, .safeguard, .painSplit, .sacredFire, .magnitude,
+      .dynamicPunch, .megahorn, .dragonBreath, .batonPass, .encore, .pursuit,
+      .rapidSpin, .sweetScent, .ironTail, .metalClaw, .vitalThrow, .morningSun,
+      .synthesis, .moonlight, .hiddenPower, .crossChop, .twister, .rainDance,
+      .sunnyDay, .crunch, .mirrorCoat, .psychUp, .extremeSpeed, .ancientPower,
+      .shadowBall, .futureSight, .rockSmash, .whirlpool, .beatUp, .fakeOut,
+      .uproar, .stockpile, .spitUp, .swallow, .heatWave, .hail,
+      .torment, .flatter, .willOWisp, .memento, .facade, .focusPunch,
+      .smellingSalt, .followMe, .naturePower, .charge, .taunt, .helpingHand,
+      .trick, .rolePlay, .wish, .assist, .ingrain, .superpower,
+      .magicCoat, .recycle, .revenge, .brickBreak, .yawn, .knockOff,
+      .endeavor, .eruption, .skillSwap, .imprison, .refresh, .grudge,
+      .snatch, .secretPower, .dive, .armThrust, .camouflage, .tailGlow,
+      .lusterPurge, .mistBall, .featherDance, .teeterDance, .blazeKick, .mudSport,
+      .iceBall, .needleArm, .slackOff, .hyperVoice, .poisonFang, .crushClaw,
+      .blastBurn, .hydroCannon, .meteorMash, .astonish, .weatherBall, .aromatherapy,
+      .fakeTears, .airCutter, .overheat, .odorSleuth, .rockTomb, .silverWind,
+      .metalSound, .grassWhistle, .tickle, .cosmicPower, .waterSpout, .signalBeam,
+      .shadowPunch, .extrasensory, .skyUppercut, .sandTomb, .sheerCold, .muddyWater,
+      .bulletSeed, .aerialAce, .icicleSpear, .ironDefense, .block, .howl,
+      .dragonClaw, .frenzyPlant, .bulkUp, .bounce, .mudShot, .poisonTail,
+      .covet, .voltTackle, .magicalLeaf, .waterSport, .calmMind, .leafBlade,
+      .dragonDance, .rockBlast, .shockWave, .waterPulse, .doomDesire, .psychoBoost,
+    ]
+    static func scripted(_ id: Int32) -> Move? {
+      guard id > 0, Int(id) <= byID.count else { return nil }
+      return byID[Int(id) - 1]
+    }
+
     // BPEE compresses long labels into a 12-character field. For example
     // Thunder Shock is printed as THUNDERSHOCK. Preserve caption spelling.
     private static let names: [String: Move] = Dictionary(
@@ -704,8 +772,11 @@ struct BattleBeat {
         let move = Move.printed(text[i.upperBound...])
       else { return nil }
     let foe = text.hasPrefix("Wild ") || text.hasPrefix("Foe ")
-    var beat = BattleBeat(move: move, side: side ?? (foe ? -1 : 1))
-    beat.printed = side != nil
+    return announcement(move, side: side ?? (foe ? -1 : 1), printed: side != nil)
+  }
+  static func announcement(_ move: Move, side: Float, printed: Bool = true) -> BattleBeat {
+    var beat = BattleBeat(move: move, side: side)
+    beat.printed = printed
     return beat
   }
   #endif

@@ -104,6 +104,7 @@ enum Profiles {
   }
   #endif
   static let emerald = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"
+  static let previewCode: String? = nil
   static let registry: [String: Enhancement] = [
     emerald: Enhancement(
       pack: .littleroot, manifest: "scene.json",
@@ -174,8 +175,19 @@ final class Session {
 
   // Recognized title art stays on the handheld through character creation.
   // Live play, including all in-game keyboards, keeps its own presentation.
+  #if DEBUG && targetEnvironment(simulator) && EMERALD_PACKAGE
+    private var reachedField = false
+  #endif
+
   var playingOpening: Bool {
-    !original && opening.originalArt && !field && !pair.active && !panels.visible
+    #if DEBUG && targetEnvironment(simulator) && EMERALD_PACKAGE
+      // Regional previews lack some intro callbacks. Keep input and video
+      // on the cartridge until the first field. Never mask later gaps.
+      if Profiles.previewCode != nil && !reachedField && !original && !field && !hasEnhancedPage {
+        return true
+      }
+    #endif
+    return !original && opening.originalArt && !field && !pair.active && !panels.visible
   }
 
   var hasMenuPage: Bool {
@@ -192,7 +204,7 @@ final class Session {
 
   // Leave these frames unclaimed in the replay so the audit catches
   // missing handlers even if the player never sees an original pixel.
-  var awaitingPresentation: Bool { !usesClassicVideo && !hasEnhancedPage && !field }
+  var awaitingPresentation: Bool { !usesClassicVideo && !hasEnhancedPage && !field && !playingOpening }
   private var size = 0
   private var resume: URL!
   enum Failure: Error { case boot, checkpoint }
@@ -255,6 +267,9 @@ final class Session {
       gameStep(0)
     #endif
     profile?.sample()
+    #if DEBUG && targetEnvironment(simulator) && EMERALD_PACKAGE
+      reachedField = field
+    #endif
     if profile is EmeraldProfile { opening.sample(); clock.sample() }
   }
   private func load(_ url: URL) throws {
@@ -325,6 +340,9 @@ final class Session {
     return true
   }
   private func sampleOverlays(_ profile: GameProfile) {
+    #if DEBUG && targetEnvironment(simulator) && EMERALD_PACKAGE
+      if !reachedField && field { reachedField = true }
+    #endif
     if samplePair(profile) {
       dialogue.reset()
       if panels.visible { panels.reset() }

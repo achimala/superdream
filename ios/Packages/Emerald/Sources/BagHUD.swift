@@ -484,7 +484,7 @@ private final class BagPromptView: UIView {
 
 final class BagHUD: UIView {
   private let inventory = UIView(), prompt = BagPromptView()
-  private let titles = ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"]
+  private let titles = FieldMenuLabels.current.pockets
   private let symbols = [
     "backpack.fill", "circle.lefthalf.filled", "opticaldisc", "leaf.fill", "key.fill",
   ]
@@ -710,7 +710,7 @@ final class BagHUD: UIView {
         : next.planting
           ? cartridgeText(0x0827_4526, until: 0xac).uppercased() : titles[next.pocket].uppercased()
     stripe.isHidden = next.singlePocket
-    detail.text = next.detail
+    detail.text = next.detail == "Return to the field." ? FieldMenuLabels.current.backToField : next.detail
     icon.image = readIcon()
     for (i, tab) in tabs.enumerated() {
       tab.isHidden = next.singlePocket

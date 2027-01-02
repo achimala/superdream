@@ -544,9 +544,7 @@ final class Encounter {
     guard cue.move > 0, cue.side != 0 else { return }
     let again = cue.swinging && landed.map { $0.move == cue.move && $0.side == cue.side } == true
     guard beat == nil, take == nil, recovery == nil || again, cue.saying || again else { return }
-    let options = cue.side > 0 ? duel.attacks.0 : duel.attacks.1
-    guard let name = options.first(where: { $0.id == cue.move })?.name ?? Duel.calledMove(cue.move),
-      let move = BattleBeat.Move.printed(name[...]),
+    guard let move = BattleBeat.Move.scripted(cue.move),
       StrikeClock.lengths[move] != nil
     else { return }
     guard duel.damagingMove == cue.move else { return }
@@ -562,7 +560,7 @@ final class Encounter {
       return
     }
     guard due <= BattleBeat.patience else { return }
-    guard var next = BattleBeat.announcement(" used " + name + "!", side: cue.side) else { return }
+    var next = BattleBeat.announcement(move, side: cue.side)
     if again, let landed { next.precedingHits = landed.hits }
     next.scriptMove = cue.move
     next.channelCurse(cue.side > 0 ? ally.species : foe.species)

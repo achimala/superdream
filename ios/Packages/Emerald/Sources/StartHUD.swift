@@ -3,6 +3,44 @@ import UIKit
 private let chalk = UIColor(red: 1, green: 0.977, blue: 0.916, alpha: 1)
 private let yellow = UIColor(red: 1, green: 0.812, blue: 0.295, alpha: 1)
 
+// Only app-owned controls are translated here. Trainer names, dialogue and
+// item labels remain cartridge text. The language follows the game.
+struct FieldMenuLabels {
+  let bag, save, option, retire, rest, exit: String
+  let pockets: [String]
+  let backToField: String
+
+  static let current: FieldMenuLabels = {
+    switch Profiles.previewCode {
+    case "BPED":
+      return .init(bag: "Beutel", save: "Sichern", option: "Optionen", retire: "Aufgeben",
+                   rest: "Pause", exit: "Zurück",
+                   pockets: ["Items", "Pokébälle", "TMs & VMs", "Beeren", "Basis-Items"],
+                   backToField: "Zurück zum Spiel.")
+    case "BPEF":
+      return .init(bag: "Sac", save: "Sauver", option: "Options", retire: "Abandonner",
+                   rest: "Pause", exit: "Retour",
+                   pockets: ["Objets", "Poké Balls", "CT & CS", "Baies", "Objets rares"],
+                   backToField: "Retour au jeu.")
+    case "BPES":
+      return .init(bag: "Mochila", save: "Guardar", option: "Opciones", retire: "Retirarse",
+                   rest: "Descansar", exit: "Salir",
+                   pockets: ["Objetos", "Poké Balls", "MT y MO", "Bayas", "Objetos clave"],
+                   backToField: "Volver al juego.")
+    case "BPEI":
+      return .init(bag: "Zaino", save: "Salva", option: "Opzioni", retire: "Ritirati",
+                   rest: "Riposa", exit: "Esci",
+                   pockets: ["Strumenti", "Poké Ball", "MT e MN", "Bacche", "Strumenti base"],
+                   backToField: "Torna al gioco.")
+    default:
+      return .init(bag: "Bag", save: "Save", option: "Option", retire: "Retire",
+                   rest: "Rest", exit: "Exit",
+                   pockets: ["Items", "Poké Balls", "TMs & HMs", "Berries", "Key Items"],
+                   backToField: "Return to the field.")
+    }
+  }()
+}
+
 final class StartRow: UIButton {
   private let glyph = UIImageView(), text = UILabel(), tick = UIImageView()
   private var stamped = false
@@ -32,18 +70,19 @@ final class StartRow: UIButton {
   required init?(coder: NSCoder) { fatalError() }
 
   func configure(_ action: UInt8, trainer: String, selected: Bool) {
+    let labels = FieldMenuLabels.current
     let item: (String, String)
     switch action {
     case 0: item = ("Pokédex", "book.closed.fill")
     case 1: item = ("Pokémon", "pawprint.fill")
-    case 2, 12: item = ("Bag", "backpack.fill")
+    case 2, 12: item = (labels.bag, "backpack.fill")
     case 3: item = ("PokéNav", "location.north.circle.fill")
     case 4: item = (trainer, "person.text.rectangle.fill")
-    case 5: item = ("Save", "square.and.arrow.down.fill")
-    case 6: item = ("Option", "slider.horizontal.3")
-    case 8, 11: item = ("Retire", "flag.checkered")
-    case 10: item = ("Rest", "moon.zzz.fill")
-    default: item = ("Exit", "arrow.uturn.backward")
+    case 5: item = (labels.save, "square.and.arrow.down.fill")
+    case 6: item = (labels.option, "slider.horizontal.3")
+    case 8, 11: item = (labels.retire, "flag.checkered")
+    case 10: item = (labels.rest, "moon.zzz.fill")
+    default: item = (labels.exit, "arrow.uturn.backward")
     }
     configure(title: item.0, symbol: item.1, selected: selected)
     if action == 4 {

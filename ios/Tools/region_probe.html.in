@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Emerald region check · superdream</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f7ff;background:#131126;font:17px/1.5 system-ui,sans-serif}
+main{max-width:620px;padding:clamp(24px,5vw,48px);margin:6vh auto}
+header{font-weight:700;color:#c0a6ff;letter-spacing:.02em}h1{font-size:clamp(32px,6vw,46px);line-height:1.1;margin:20px 0}
+p{color:#cecbde}section{padding:22px;background:#242038;border-radius:18px;margin:26px 0}
+button,a{display:inline-block;border:0;font:inherit;font-weight:650;padding:12px 20px;background:#96efd0;color:#0e2c29;border-radius:12px;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.6}a{margin-top:16px} [hidden]{display:none}#status{white-space:pre-line;margin-top:16px}
+small{display:block;color:#bdb7d2}details{margin-top:18px}pre{overflow:auto;max-height:260px;font-size:12px}
+</style>
+<main>
+<header>superdream &nbsp; / &nbsp; developer tools</header>
+<h1>Emerald region check</h1>
+<p>Help test map compatibility for English, Spanish, French, German, Italian and Japanese editions.</p>
+<section>
+<input type="file" accept=".gba" id="file" hidden>
+<button id="pick">Select a .gba file</button>
+<div id="status" role="status">Use your own unmodified, unzipped Emerald cartridge dump.</div>
+<a id="save" hidden>Save JSON report</a>
+<details hidden><summary>Review report</summary><pre></pre></details>
+</section>
+<p>Everything runs locally, even offline. Only share the JSON report. It contains version information, comparison results and addresses. It leaves out your filename, ROM contents and saves.</p>
+<small>This checks cartridge data. It does not launch the game or enable Enhanced mode.</small>
+</main>
+<script>
+"use strict";
+const {profiles, header, counts, reference} = __METADATA__;
+const $ = selector => document.querySelector(selector);
+const file = $("#file"), pick = $("#pick"), save = $("#save"), statusBox = $("#status");
+const hex = n => "0x"+n.toString(16).padStart(8,"0");
+async function hash(bytes, algorithm="SHA-256"){
+  const result = await crypto.subtle.digest(algorithm, bytes);
+  return Array.from(new Uint8Array(result), b=>b.toString(16).padStart(2,"0")).join("");
+}
+function check(ok, message){ if(!ok) throw new Error(message); }
+
+async function callbacks(bytes, word) {
+  const starts = new Set(), matches = new Map();
+  for(let i=0;i<bytes.length;i+=4){
+    const w = word(i);
+    if(w>0x08000204 && w<0x08300000 && (w&1) && bytes[w-0x08000000]===0xb5)
+      starts.add(w-0x08000001);
+  }
+  const list = [...starts];
+  for(let i=0;i<list.length;i+=256){
+    await Promise.all(list.slice(i,i+256).map(async start=>{
+      const ins = new DataView(bytes.slice(start,start+32).buffer);
+      for(let j=0;j<30;j+=2){
+        const a=ins.getUint16(j,true), b=ins.getUint16(j+2,true);
+        if((a&0xf800)===0xf000 && (b&0xf800)===0xf800){
+          ins.setUint16(j,0xf000,true); ins.setUint16(j+2,0xf800,true);
+        } else if((start+j)%4===0 && b>=0x800 && b<0x900){
+          ins.setUint16(j,0,true); ins.setUint16(j+2,0x800,true);
+        }
+      }
+      const key = (await hash(ins)).slice(0,32);
+      const id = reference.fingerprints[key];
+      if(id) matches.set(id, matches.has(id) ? null : hex(start+0x08000001));
+    }));
+  }
+  return Object.fromEntries([...matches].filter(([,v])=>v).sort());
+}
+
+async function inspect(bytes){
+  check(crypto.subtle, "Open this file locally in a current desktop browser.");
+  const code = String.fromCharCode(...bytes.slice(172,176));
+  const profile = profiles[code];
+  check(profile && await hash(bytes,"SHA-1")===profile[0], "Unrecognized edition. Use a clean retail Emerald .gba file.");
+  const [,groups,species,moves] = profile;
+  const view = new DataView(bytes.buffer), word = i=>view.getUint32(i,true);
+  function ptr(i){
+    const p = word(i)-0x08000000;
+    check(p>=0 && p<bytes.length, "Unexpected pointer at "+hex(i+0x08000000));
+    return p;
+  }
+  check(ptr(0x144)===species && ptr(0x148)===moves, "Name tables differ from the expected profile.");
+  const maps=[], topology=[];
+  counts.forEach((count,g)=>{
+    const table = ptr(groups+g*4);
+    for(let n=0;n<count;n++){
+      const h = ptr(table+4*n), id=view.getUint16(h+18,true);
+      check(id>=1 && id<=441,"Invalid layout ID");
+      maps.push([id,word(h)]); topology.push(g,n,id&255,id>>8);
+    }
+  });
+  const hits=[];
+  for(let i=0;i<=bytes.length-441*4;i+=4){
+    if(word(i+4*(maps[0][0]-1))===maps[0][1] && maps.every(([id,p])=>word(i+4*(id-1))===p))
+      hits.push(i);
+  }
+  check(hits.length===1,"Could not uniquely resolve the map layout table.");
+  const layouts=hits[0], tables={groups:hex(groups+0x08000000),layouts:hex(layouts+0x08000000)};
+  for(const [offset,name] of Object.entries(header)) tables[name]=hex(0x08000000+ptr(Number(offset)));
+  const changedGrids=[];
+  for(let i=0;i<441;i++){
+    const a=ptr(layouts+i*4), length=word(a)*word(a+4)*2, grid=ptr(a+12);
+    check(length>0 && grid+length<=bytes.length,"Grid outside cartridge");
+    const block=new Uint8Array(length+8);
+    block.set(bytes.subarray(a,a+8));block.set(bytes.subarray(grid,grid+length),8);
+    if((await hash(block)).slice(0,32)!==reference.grids[i]) changedGrids.push(i+1);
+  }
+  statusBox.textContent="Checking regional function addresses…";
+  const callbackCandidates=await callbacks(bytes,word);
+  return {schema:1,probe:"browser",code,tables,mapsChecked:maps.length,
+    sameMapLayoutIDs:await hash(new Uint8Array(topology))===reference.topology,
+    gridsChecked:441,changedGrids,callbackReferenceCount:Object.keys(reference.fingerprints).length,
+    callbackCandidateCount:Object.keys(callbackCandidates).length,callbackCandidates};
+}
+
+pick.onclick=()=>file.click();
+file.onchange=async()=>{
+  const selected=file.files[0];
+  if(!selected)return;
+  pick.disabled=true;
+  if(save.href) URL.revokeObjectURL(save.href);
+  save.hidden=$("details").hidden=true;
+  $("pre").textContent="";
+  statusBox.textContent="Checking the cartridge and map layouts…";
+  try{
+    check(selected.size===16777216,"Expected a 16 MiB .gba file. Unzip the game first.");
+    const r=await inspect(new Uint8Array(await selected.arrayBuffer()));
+    const json=JSON.stringify(r,null,2);
+    statusBox.textContent=[r.code+" · "+r.mapsChecked+" maps checked",
+      (r.gridsChecked-r.changedGrids.length)+" of "+r.gridsChecked+" grids match English",
+      r.callbackCandidateCount+" possible callback matches"].join("\n");
+    $("pre").textContent=json;
+    save.href=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+    save.download="emerald-"+r.code+".json";
+    save.hidden=$("details").hidden=false;
+  }catch(e){statusBox.textContent=e.message}
+  finally{pick.disabled=false;file.value=""}
+};
+</script></html>

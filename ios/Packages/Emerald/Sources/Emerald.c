@@ -543,10 +543,47 @@ const char *fieldGlyph(unsigned c, char ascii[2]) {
     switch (c) {
     case 0:
       return " ";
-    case 0x06:
-      return "É";
-    case 0x1b:
-      return "é";
+    case 0x01: return "À";
+    case 0x02: return "Á";
+    case 0x03: return "Â";
+    case 0x04: return "Ç";
+    case 0x05: return "È";
+    case 0x06: return "É";
+    case 0x07: return "Ê";
+    case 0x08: return "Ë";
+    case 0x09: return "Ì";
+    case 0x0b: return "Î";
+    case 0x0c: return "Ï";
+    case 0x0d: return "Ò";
+    case 0x0e: return "Ó";
+    case 0x0f: return "Ô";
+    case 0x10: return "Œ";
+    case 0x11: return "Ù";
+    case 0x12: return "Ú";
+    case 0x13: return "Û";
+    case 0x14: return "Ñ";
+    case 0x15: return "ß";
+    case 0x16: return "à";
+    case 0x17: return "á";
+    case 0x19: return "ç";
+    case 0x1a: return "è";
+    case 0x1b: return "é";
+    case 0x1c: return "ê";
+    case 0x1d: return "ë";
+    case 0x1e: return "ì";
+    case 0x20: return "î";
+    case 0x21: return "ï";
+    case 0x22: return "ò";
+    case 0x23: return "ó";
+    case 0x24: return "ô";
+    case 0x25: return "œ";
+    case 0x26: return "ù";
+    case 0x27: return "ú";
+    case 0x28: return "û";
+    case 0x29: return "ñ";
+    case 0x2a: return "º";
+    case 0x2b: return "ª";
+    case 0x5a: return "Í";
     case 0x2d:
       return "&";
     case 0x2e:
