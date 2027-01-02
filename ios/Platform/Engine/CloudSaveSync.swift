@@ -11,7 +11,15 @@ public final class CloudSaveSync: @unchecked Sendable {
   public struct Summary: Sendable {
     public let pulled: Int
     public let pushed: Int
+    public let conflicts: Int
     public let message: String
+
+    public init(pulled: Int, pushed: Int, conflicts: Int = 0, message: String) {
+      self.pulled = pulled
+      self.pushed = pushed
+      self.conflicts = conflicts
+      self.message = message
+    }
   }
 
   public struct SlotStatus: Sendable {
@@ -116,11 +124,13 @@ public final class CloudSaveSync: @unchecked Sendable {
     defer { lock.unlock() }
     let accessed = resolved.scoped ? resolved.url.startAccessingSecurityScopedResource() : false
     defer { if accessed { resolved.url.stopAccessingSecurityScopedResource() } }
-    let (pulled, _) = syncSlotLocked(slot: slot, localDir: localDir, remoteDir: resolved.url, direction: .pullOnly)
-    if pulled {
+    let outcome = syncSlotLocked(slot: slot, localDir: localDir, remoteDir: resolved.url, direction: .pullOnly)
+    if outcome.pulled {
       recordStatus("Pulled newer save from cloud folder")
+    } else if outcome.diverged {
+      recordStatus("Sync conflict preserved both versions")
     }
-    return pulled
+    return outcome.pulled
   }
 
   /// Read-only check used when returning to foreground so we can prompt to reload
@@ -146,7 +156,18 @@ public final class CloudSaveSync: @unchecked Sendable {
     if lSav?.sha256 == rSav?.sha256 && lState?.sha256 == rState?.sha256 { return false }
     let localTime = max(lSav?.mtime ?? .distantPast, lState?.mtime ?? .distantPast)
     let remoteTime = max(rSav?.mtime ?? .distantPast, rState?.mtime ?? .distantPast)
-    return remoteTime.timeIntervalSince(localTime) > 2.0
+    guard remoteTime.timeIntervalSince(localTime) > 2.0 else { return false }
+    if lSav?.sha256 != rSav?.sha256, let lSav {
+      guard let rSav, rSav.mtime.timeIntervalSince(lSav.mtime) >= -2.0 else { return false }
+    }
+    if lState?.sha256 != rState?.sha256, let lState {
+      if let rState {
+        guard rState.mtime.timeIntervalSince(lState.mtime) >= -2.0 else { return false }
+      } else {
+        guard let rSav, rSav.mtime.timeIntervalSince(lState.mtime) > 2.0 else { return false }
+      }
+    }
+    return true
   }
 
   /// Read-only comparison of local vs cloud timestamps for a specific game slot.
@@ -285,11 +306,13 @@ public final class CloudSaveSync: @unchecked Sendable {
     defer { lock.unlock() }
     let accessed = resolved.scoped ? resolved.url.startAccessingSecurityScopedResource() : false
     defer { if accessed { resolved.url.stopAccessingSecurityScopedResource() } }
-    let (pulled, _) = syncSlotLocked(slot: slot, localDir: localDir, remoteDir: resolved.url, direction: .pullOnly)
-    if pulled {
+    let outcome = syncSlotLocked(slot: slot, localDir: localDir, remoteDir: resolved.url, direction: .pullOnly)
+    if outcome.pulled {
       recordStatus("Pulled newer save from cloud folder")
+    } else if outcome.diverged {
+      recordStatus("Sync conflict preserved both versions")
     }
-    return pulled
+    return outcome.pulled
   }
 
   /// Asynchronously push `slot` save & quick resume state to the cloud folder after suspend/save.
@@ -301,9 +324,11 @@ public final class CloudSaveSync: @unchecked Sendable {
       defer { self.lock.unlock() }
       let accessed = resolved.scoped ? resolved.url.startAccessingSecurityScopedResource() : false
       defer { if accessed { resolved.url.stopAccessingSecurityScopedResource() } }
-      let (_, pushed) = self.syncSlotLocked(slot: slot, localDir: localDir, remoteDir: resolved.url, direction: .pushOnly)
-      if pushed {
+      let outcome = self.syncSlotLocked(slot: slot, localDir: localDir, remoteDir: resolved.url, direction: .pushOnly)
+      if outcome.pushed {
         self.recordStatus("Synced latest progress to cloud folder")
+      } else if outcome.diverged {
+        self.recordStatus("Sync conflict preserved both versions")
       }
     }
   }
@@ -335,13 +360,17 @@ public final class CloudSaveSync: @unchecked Sendable {
     }
     var pulledCount = 0
     var pushedCount = 0
+    var conflictCount = 0
     for slot in slots {
-      let (pulled, pushed) = syncSlotLocked(slot: slot, localDir: localDir, remoteDir: folder, direction: .bidirectional)
-      if pulled { pulledCount += 1 }
-      if pushed { pushedCount += 1 }
+      let outcome = syncSlotLocked(slot: slot, localDir: localDir, remoteDir: folder, direction: .bidirectional)
+      if outcome.pulled { pulledCount += 1 }
+      if outcome.pushed { pushedCount += 1 }
+      if outcome.diverged { conflictCount += 1 }
     }
     let msg: String
-    if pulledCount > 0 && pushedCount > 0 {
+    if conflictCount > 0 {
+      msg = "Sync conflict preserved both versions (\(conflictCount))"
+    } else if pulledCount > 0 && pushedCount > 0 {
       msg = "\("Synced"): ↓\(pulledCount) ↑\(pushedCount)"
     } else if pulledCount > 0 {
       msg = "\("Pulled newer save from cloud folder") (\(pulledCount))"
@@ -351,14 +380,88 @@ public final class CloudSaveSync: @unchecked Sendable {
       msg = "Already up to date"
     }
     recordStatus(msg)
-    return Summary(pulled: pulledCount, pushed: pushedCount, message: msg)
+    return Summary(pulled: pulledCount, pushed: pushedCount, conflicts: conflictCount, message: msg)
   }
 
   private enum Direction { case pullOnly, pushOnly, bidirectional }
 
+  private struct SyncOutcome {
+    let pulled: Bool
+    let pushed: Bool
+    let diverged: Bool
+  }
+
+  private struct FileSnapshot {
+    let existed: Bool
+    let data: Data?
+    let mtime: Date?
+  }
+
+  private func snapshotFile(_ url: URL) -> FileSnapshot {
+    guard FileManager.default.fileExists(atPath: url.path) else {
+      return FileSnapshot(existed: false, data: nil, mtime: nil)
+    }
+    let data = try? Data(contentsOf: url)
+    let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+    return FileSnapshot(existed: true, data: data, mtime: attrs?[.modificationDate] as? Date)
+  }
+
+  private func restoreSnapshot(_ snap: FileSnapshot, to url: URL, coordinated: Bool) {
+    let fm = FileManager.default
+    let apply: (URL) -> Void = { target in
+      if snap.existed, let data = snap.data {
+        try? data.write(to: target, options: .atomic)
+        if let mtime = snap.mtime {
+          try? fm.setAttributes([.modificationDate: mtime], ofItemAtPath: target.path)
+        }
+      } else {
+        try? fm.removeItem(at: target)
+      }
+    }
+    if coordinated {
+      var err: NSError?
+      NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &err) { coordURL in
+        apply(coordURL)
+      }
+    } else {
+      apply(url)
+    }
+  }
+
+  private func preserveDivergentConflict(
+    slot: String,
+    localDir: URL,
+    localSav: URL,
+    localState: URL,
+    remoteSav: URL,
+    remoteState: URL
+  ) {
+    let fm = FileManager.default
+    let stamp = String(Int(Date().timeIntervalSince1970))
+    let root = localDir
+      .appendingPathComponent("SyncBackups", isDirectory: true)
+      .appendingPathComponent("conflicts", isDirectory: true)
+      .appendingPathComponent("\(slot)-\(stamp)", isDirectory: true)
+    let localCopyDir = root.appendingPathComponent("local", isDirectory: true)
+    let remoteCopyDir = root.appendingPathComponent("remote", isDirectory: true)
+    try? fm.createDirectory(at: localCopyDir, withIntermediateDirectories: true)
+    try? fm.createDirectory(at: remoteCopyDir, withIntermediateDirectories: true)
+    for src in [localSav, localState] where fm.fileExists(atPath: src.path) {
+      let dst = localCopyDir.appendingPathComponent(src.lastPathComponent)
+      try? fm.removeItem(at: dst)
+      try? fm.copyItem(at: src, to: dst)
+    }
+    for src in [remoteSav, remoteState] {
+      if let info = coordinatedReadInfo(src) {
+        let dst = remoteCopyDir.appendingPathComponent(src.lastPathComponent)
+        _ = coordinatedCopy(from: src, to: dst, mtime: info.mtime)
+      }
+    }
+  }
+
   private func syncSlotLocked(
     slot: String, localDir: URL, remoteDir: URL, direction: Direction
-  ) -> (pulled: Bool, pushed: Bool) {
+  ) -> SyncOutcome {
     let fm = FileManager.default
     let localSav = localDir.appendingPathComponent(slot + ".sav")
     let localState = localDir.appendingPathComponent(slot + "-v1.state")
@@ -369,7 +472,6 @@ public final class CloudSaveSync: @unchecked Sendable {
     try? fm.startDownloadingUbiquitousItem(at: remoteSav)
     try? fm.startDownloadingUbiquitousItem(at: remoteState)
 
-    // Choose authoritative comparison file: prefer battery .sav if either side has one, else -v1.state
     let localSavInfo = fileInfo(localSav)
     let remoteSavInfo = coordinatedReadInfo(remoteSav)
     let localStateInfo = fileInfo(localState)
@@ -379,48 +481,131 @@ public final class CloudSaveSync: @unchecked Sendable {
     let remoteTime = max(remoteSavInfo?.mtime ?? .distantPast, remoteStateInfo?.mtime ?? .distantPast)
 
     if localTime == .distantPast && remoteTime == .distantPast {
-      return (false, false)
+      return SyncOutcome(pulled: false, pushed: false, diverged: false)
     }
 
     // Check if content is already identical
     let savSame = localSavInfo?.sha256 == remoteSavInfo?.sha256
     let stateSame = localStateInfo?.sha256 == remoteStateInfo?.sha256
     if savSame && stateSame {
-      return (false, false)
+      return SyncOutcome(pulled: false, pushed: false, diverged: false)
     }
 
-    let remoteIsNewer = remoteTime.timeIntervalSince(localTime) > 2.0
-    let localIsNewer = localTime.timeIntervalSince(remoteTime) > 2.0
+    let savDiffers = !savSame
+    let stateDiffers = !stateSame
+    let remoteStrictlyDominates: Bool = {
+      guard remoteTime.timeIntervalSince(localTime) > 2.0 else { return false }
+      if savDiffers, let lSav = localSavInfo {
+        guard let rSav = remoteSavInfo, rSav.mtime.timeIntervalSince(lSav.mtime) >= -2.0 else {
+          return false
+        }
+      }
+      if stateDiffers, let lState = localStateInfo {
+        if let rState = remoteStateInfo {
+          guard rState.mtime.timeIntervalSince(lState.mtime) >= -2.0 else { return false }
+        } else {
+          // Only drop local quick-resume if remote battery save is strictly newer than it.
+          guard let rSav = remoteSavInfo, rSav.mtime.timeIntervalSince(lState.mtime) > 2.0 else {
+            return false
+          }
+        }
+      }
+      return true
+    }()
 
-    if remoteIsNewer && (direction == .pullOnly || direction == .bidirectional) {
-      var didPull = false
+    let localStrictlyDominates: Bool = {
+      guard localTime.timeIntervalSince(remoteTime) > 2.0 || remoteTime == .distantPast else {
+        return false
+      }
+      if savDiffers, let rSav = remoteSavInfo {
+        guard let lSav = localSavInfo, lSav.mtime.timeIntervalSince(rSav.mtime) >= -2.0 else {
+          return false
+        }
+      }
+      if stateDiffers, let rState = remoteStateInfo {
+        if let lState = localStateInfo {
+          guard lState.mtime.timeIntervalSince(rState.mtime) >= -2.0 else { return false }
+        } else {
+          guard let lSav = localSavInfo, lSav.mtime.timeIntervalSince(rState.mtime) > 2.0 else {
+            return false
+          }
+        }
+      }
+      return true
+    }()
+
+    if !remoteStrictlyDominates && !localStrictlyDominates {
+      // Divergent progress (e.g., newer battery save on phone + newer Quick Resume on cloud).
+      // Preserve both versions safely without rolling back either file.
+      preserveDivergentConflict(
+        slot: slot,
+        localDir: localDir,
+        localSav: localSav,
+        localState: localState,
+        remoteSav: remoteSav,
+        remoteState: remoteState
+      )
+      return SyncOutcome(pulled: false, pushed: false, diverged: true)
+    }
+
+    if remoteStrictlyDominates && (direction == .pullOnly || direction == .bidirectional) {
+      let needSav = remoteSavInfo != nil && savDiffers
+      let needState = remoteStateInfo != nil && stateDiffers
+      let origSav = snapshotFile(localSav)
+      let origState = snapshotFile(localState)
       // Safety backup before overwriting local progress
       backupLocalIfExists(localSav, localDir: localDir)
       backupLocalIfExists(localState, localDir: localDir)
-      if let rSav = remoteSavInfo, rSav.sha256 != localSavInfo?.sha256 {
-        if coordinatedCopy(from: remoteSav, to: localSav, mtime: rSav.mtime) { didPull = true }
+      var copiedSav = false
+      var copiedState = false
+      if needSav, let rSav = remoteSavInfo {
+        guard coordinatedCopy(from: remoteSav, to: localSav, mtime: rSav.mtime) else {
+          restoreSnapshot(origSav, to: localSav, coordinated: false)
+          return SyncOutcome(pulled: false, pushed: false, diverged: false)
+        }
+        copiedSav = true
       }
-      if let rState = remoteStateInfo, rState.sha256 != localStateInfo?.sha256 {
-        if coordinatedCopy(from: remoteState, to: localState, mtime: rState.mtime) { didPull = true }
-      } else if remoteStateInfo == nil && didPull && fm.fileExists(atPath: localState.path) {
+      if needState, let rState = remoteStateInfo {
+        guard coordinatedCopy(from: remoteState, to: localState, mtime: rState.mtime) else {
+          // Roll back both files so a failed second copy never leaves a mismatched pair.
+          if copiedSav { restoreSnapshot(origSav, to: localSav, coordinated: false) }
+          restoreSnapshot(origState, to: localState, coordinated: false)
+          return SyncOutcome(pulled: false, pushed: false, diverged: false)
+        }
+        copiedState = true
+      } else if remoteStateInfo == nil && copiedSav && fm.fileExists(atPath: localState.path) {
         // Remove stale local quick-resume so synced .sav loads cleanly
         try? fm.removeItem(at: localState)
       }
-      return (didPull, false)
+      return SyncOutcome(pulled: copiedSav || copiedState, pushed: false, diverged: false)
     }
 
-    if (localIsNewer || remoteTime == .distantPast) && (direction == .pushOnly || direction == .bidirectional) {
-      var didPush = false
-      if let lSav = localSavInfo, lSav.sha256 != remoteSavInfo?.sha256 {
-        if coordinatedWrite(from: localSav, to: remoteSav, mtime: lSav.mtime) { didPush = true }
+    if localStrictlyDominates && (direction == .pushOnly || direction == .bidirectional) {
+      let needSav = localSavInfo != nil && savDiffers
+      let needState = localStateInfo != nil && stateDiffers
+      let origSav = snapshotFile(remoteSav)
+      let origState = snapshotFile(remoteState)
+      var pushedSav = false
+      var pushedState = false
+      if needSav, let lSav = localSavInfo {
+        guard coordinatedWrite(from: localSav, to: remoteSav, mtime: lSav.mtime) else {
+          restoreSnapshot(origSav, to: remoteSav, coordinated: true)
+          return SyncOutcome(pulled: false, pushed: false, diverged: false)
+        }
+        pushedSav = true
       }
-      if let lState = localStateInfo, lState.sha256 != remoteStateInfo?.sha256 {
-        if coordinatedWrite(from: localState, to: remoteState, mtime: lState.mtime) { didPush = true }
+      if needState, let lState = localStateInfo {
+        guard coordinatedWrite(from: localState, to: remoteState, mtime: lState.mtime) else {
+          if pushedSav { restoreSnapshot(origSav, to: remoteSav, coordinated: true) }
+          restoreSnapshot(origState, to: remoteState, coordinated: true)
+          return SyncOutcome(pulled: false, pushed: false, diverged: false)
+        }
+        pushedState = true
       }
-      return (false, didPush)
+      return SyncOutcome(pulled: false, pushed: pushedSav || pushedState, diverged: false)
     }
 
-    return (false, false)
+    return SyncOutcome(pulled: false, pushed: false, diverged: false)
   }
 
   private struct FileMeta {
