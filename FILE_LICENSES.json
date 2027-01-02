@@ -1414,7 +1414,7 @@
     },
     "ios/Packages/Emerald/Sources/BagHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f17f8858b1f92d8d14f1c44d0894a043878af76ee0c957073eb049b6e93fc4db",
+      "sha256": "1dfc72a7ec5e65ae305d9afde4c78dc1bd39d40d804e4fba3091411ec463f087",
       "source": "ios/Packages/Emerald/Sources/BagHUD.swift"
     },
     "ios/Packages/Emerald/Sources/BagIcon.h": {
@@ -2199,7 +2199,7 @@
     },
     "ios/Packages/Emerald/Sources/EditionData.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "534af1a9440ecf48a5399bbb21427602bb7a500f45343099fae2500f50ab3a45",
+      "sha256": "8fc5ea8700278b1cbc6ce57cc77b669acbe64dc28aed55111b2617a45fad3a7b",
       "source": "ios/Packages/Emerald/Sources/EditionData.h"
     },
     "ios/Packages/Emerald/Sources/ElectrikeRig.swift": {
@@ -2229,7 +2229,7 @@
     },
     "ios/Packages/Emerald/Sources/EncounterHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "7afd49e5724f34bde36ae6184a025370e234747c23018c8afcf8f864fdbbebf4",
+      "sha256": "272100a5d3e811e27c4108835afbf8743d246ae7519e1bee0c4b8a40c13b23b1",
       "source": "ios/Packages/Emerald/Sources/EncounterHUD.swift"
     },
     "ios/Packages/Emerald/Sources/Evolution.c": {
@@ -4129,7 +4129,7 @@
     },
     "ios/Packages/Emerald/Sources/PairedBattle.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4c338f6c4881f039be42c2e43f30720d463fd44d6a00bf29a8d4eafe41a365ba",
+      "sha256": "c60738f9a0313ae8e0d264edc9bf15e0d87567321ef97a68a864ea77cf680bc9",
       "source": "ios/Packages/Emerald/Sources/PairedBattle.swift"
     },
     "ios/Packages/Emerald/Sources/PartnerSelect.c": {
@@ -4659,7 +4659,7 @@
     },
     "ios/Packages/Emerald/Sources/StartHUD.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ea894fcd5ad6d9b84e5cab3d8a7f716c509c46438dfc31b58d8e9171bf8657a2",
+      "sha256": "2e839c83438118fa53a935008688a3f4fd147b75ef70f5515e07408844b8b2a1",
       "source": "ios/Packages/Emerald/Sources/StartHUD.swift"
     },
     "ios/Packages/Emerald/Sources/StartMenu.swift": {
