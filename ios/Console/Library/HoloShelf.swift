@@ -1,4 +1,5 @@
 import MetalKit
+import PlatformKit
 import UIKit
 import UniformTypeIdentifiers
 import simd
@@ -167,6 +168,8 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     plate.accessibilityTraits = .image
     spinner.hidesWhenStopped = true
     view.addSubview(spinner)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(languageChanged), name: I18n.didChangeNotification, object: nil)
     view.isUserInteractionEnabled = false
     if transit == .returning { setAppearance(1) } else { spinner.startAnimating() }
     updateActions()
@@ -218,9 +221,18 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     config.image = UIImage(systemName: symbol)
     button.configuration = config
     button.accessibilityIdentifier = label
-    button.accessibilityLabel = label
+    button.accessibilityLabel = I18n.ui(label)
     button.addTarget(self, action: selector, for: .touchUpInside)
     view.addSubview(button)
+  }
+
+  @objc private func languageChanged() {
+    var buttons: [UIButton] = [add, closeKey, more, left, right]
+    #if CONSOLE_MODULE
+      buttons.append(settings)
+    #endif
+    for button in buttons { button.accessibilityLabel = button.accessibilityIdentifier.map(I18n.ui) }
+    updateActions()
   }
 
   private func updateActions() {
@@ -239,30 +251,33 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     var config = style(true)
     config.image = UIImage(systemName: key.0)
     config.imagePadding = 9
-    var text = AttributedString(key.1)
+    var text = AttributedString(I18n.ui(key.1))
     text.font = rounded(18, .bold)
     config.attributedTitle = text
     action.configuration = config
-    let name = item?.coverTitle ?? "Add your first game"
-    action.accessibilityLabel = empty ? key.1 : (rear ? key.1 : "Play") + " " + name
-    action.accessibilityIdentifier = action.accessibilityLabel
+    let name = item?.coverTitle ?? I18n.ui("Add your first game")
+    let act = empty || rear ? key.1 : "Play"
+    action.accessibilityLabel = empty ? I18n.ui(act) : I18n.ui(act) + " " + name
+    action.accessibilityIdentifier = empty ? act : act + " " + name
     plate.accessibilityLabel =
       empty
-      ? "Empty handheld"
-      : ejected ? "Cartridge out" : rear ? "Cartridge in slot" : "Handheld, " + name
+      ? I18n.ui("Empty handheld")
+      : ejected
+        ? I18n.ui("Cartridge out")
+        : rear ? I18n.ui("Cartridge in slot") : I18n.format("Handheld, %@", name)
     titleLabel.text = name
     if empty {
-      detail.text = "Select your ROM in Files."
+      detail.text = I18n.ui("Select your ROM in Files.")
     } else if browsing {
-      detail.text = String(selected + 1) + " of " + String(games.count)
+      detail.text = I18n.format("%@ of %@", String(selected + 1), String(games.count))
     } else if ejected {
-      detail.text = "Tap + to add another game."
+      detail.text = I18n.ui("Tap + to add another game.")
     } else if rear {
-      detail.text = "Slide the cartridge up to remove it."
+      detail.text = I18n.ui("Slide the cartridge up to remove it.")
     } else {
       detail.text = nil
     }
-    flip.accessibilityLabel = rear ? "Show screen" : "Turn over"
+    flip.accessibilityLabel = I18n.ui(rear ? "Show screen" : "Turn over")
     flip.isHidden = empty || browsing
     more.isHidden = empty || browsing || item?.study == true || item?.rescuePreview == true
     left.isHidden = !browsing
@@ -807,12 +822,12 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
         let item = games[i]
         let menu = UIAlertController(title: item.title, message: nil, preferredStyle: .actionSheet)
         menu.addAction(
-          UIAlertAction(title: "Enhancements", style: .default) { [weak self] _ in
+          UIAlertAction(title: I18n.ui("Enhancements"), style: .default) { [weak self] _ in
             self?.manage(item)
           })
         menu.addAction(
-          UIAlertAction(title: "Saves", style: .default) { [weak self] _ in self?.saves(i) })
-        menu.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+          UIAlertAction(title: I18n.ui("Saves"), style: .default) { [weak self] _ in self?.saves(i) })
+        menu.addAction(UIAlertAction(title: I18n.ui("Cancel"), style: .cancel))
         menu.popoverPresentationController?.sourceView = more
         present(menu, animated: true)
         return
@@ -853,8 +868,8 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
       #endif
     } catch {
       let alert = UIAlertController(
-        title: "Couldn’t import game", message: error.localizedDescription, preferredStyle: .alert)
-      alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        title: I18n.ui("Couldn’t import game"), message: I18n.ui(error.localizedDescription), preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: I18n.ui("OK"), style: .cancel))
       controller.dismiss(animated: true) { [weak self] in self?.present(alert, animated: true) }
     }
   }
@@ -920,8 +935,8 @@ extension Shelf {
       } catch {
         if current() == nil { page?.closedForSaveManagement() }
         let alert = UIAlertController(
-          title: "Couldn’t open game", message: error.localizedDescription, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
+          title: I18n.ui("Couldn’t open game"), message: I18n.ui(error.localizedDescription), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: I18n.ui("OK"), style: .default))
         page?.present(alert, animated: true)
         return false
       }
