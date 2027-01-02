@@ -197,7 +197,7 @@ final class TouchTag: UIControl {
 
 /// Menu, registered item, library and the original picture.
 final class TouchMark: UIControl {
-  enum Glyph { case menu, cartridge, word(String), pixels(CGImage) }
+  enum Glyph { case menu, cartridge, options(Bool), word(String), pixels(CGImage) }
   var glyph: Glyph { didSet { setNeedsDisplay() } }
   var changed: ((Bool) -> Void)?
   private var down = false { didSet { if oldValue != down { setNeedsDisplay() } } }
@@ -282,6 +282,18 @@ final class TouchMark: UIControl {
       c.addPath(shell)
       c.fillPath(using: .evenOdd)
       c.restoreGState()
+    case .options(let cheatsActive):
+      let rows: [(CGFloat, CGFloat)] = [(-5.5, -3.5), (0, 4.0), (5.5, -1.5)]
+      for (dy, knob) in rows {
+        let bar = CGRect(x: mid.x - 8.5, y: mid.y + dy - 0.9, width: 17, height: 1.8)
+        c.fill(bar)
+        let dot = CGRect(x: mid.x + knob - 2.3, y: mid.y + dy - 2.3, width: 4.6, height: 4.6)
+        c.fillEllipse(in: dot)
+      }
+      if cheatsActive {
+        c.setFillColor(TouchInk.saffron.cgColor)
+        c.fillEllipse(in: CGRect(x: bounds.maxX - 9.5, y: 4.5, width: 5, height: 5))
+      }
     case .word(let text):
       let line = NSAttributedString(
         string: text, attributes: [.font: TouchInk.lettering(14), .foregroundColor: TouchInk.chalk])

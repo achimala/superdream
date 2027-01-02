@@ -90,8 +90,10 @@ final class TouchControls: UIView {
   private let item = TouchMark(.menu, id: "Registered item", label: "Registered item")
   private let shelf = TouchMark(.cartridge, id: "Library", label: "Game library", quiet: true)
   private let original = TouchMark(.word("GBA"), id: "GBA", label: "Original screen", quiet: true)
+  private let optionsMark = TouchMark(.options(false), id: "GameSettings", label: "Game settings", quiet: true)
   var library: (() -> Void)?
   var flip: (() -> Void)?
+  var openOptions: (() -> Void)?
   /// A tap which belongs to the open dialogue or menu, not to the world.
   var advance: ((Bool) -> Void)?
   /// World to clip for this view's bounds, from the frame on screen.
@@ -157,17 +159,22 @@ final class TouchControls: UIView {
     pad.accessibilityHint = "Drag to walk. Push further to run."
     pad.accessibilityTraits = .allowsDirectInteraction
     addSubview(pad)
-    for view in [stick, deed, item, menu, shelf, original] { addSubview(view) }
+    for view in [stick, deed, item, menu, shelf, original, optionsMark] { addSubview(view) }
     deed.accessibilityIdentifier = "Action"
     deed.isHidden = true
     deed.changed = { [weak self] in self?.act($0) }
-    for mark in [menu, item, shelf, original] {
+    for mark in [menu, item, shelf, original, optionsMark] {
       mark.changed = { [weak self] in self?.feel($0) }
     }
     menu.addAction(UIAction { [weak self] _ in self?.pilot.tap(8) }, for: .primaryActionTriggered)
     item.addAction(UIAction { [weak self] _ in self?.pilot.tap(4) }, for: .primaryActionTriggered)
     shelf.addAction(UIAction { [weak self] _ in self?.library?() }, for: .primaryActionTriggered)
     original.addAction(UIAction { [weak self] _ in self?.flip?() }, for: .primaryActionTriggered)
+    optionsMark.addAction(
+      UIAction { [weak self] _ in self?.openOptions?() }, for: .primaryActionTriggered)
+    #if !EMERALD_PACKAGE
+      optionsMark.isHidden = true
+    #endif
     pad.accessibilityCustomActions = zip([2, 1, 3, 4], ["north", "south", "west", "east"]).map { face, name in
       UIAccessibilityCustomAction(name: "Step \(name)") { [weak self] _ in
         guard let self, let field, stage == .walking else { return false }
@@ -187,7 +194,13 @@ final class TouchControls: UIView {
     item.center = next.item
     shelf.center = next.library
     original.center = next.original
+    optionsMark.center = next.options
     place()
+  }
+
+  func setCheatsActive(_ active: Bool) {
+    optionsMark.glyph = .options(active)
+    optionsMark.accessibilityValue = active ? "Cheats active" : nil
   }
   private func place() {
     guard let layout else { return }

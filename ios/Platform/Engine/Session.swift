@@ -126,6 +126,7 @@ private func identity(_ file: URL) throws -> String {
     selection = GridSelection(choice, panel: panel)
   }
   public let rate: Double, width: Int, height: Int
+  public let cartridgeID: String, title: String, platform: CheatPlatform, directory: URL
   public var display: Data {
     precondition(Self.owner === self)
     return Data(bytes: gameVideo(), count: width * height * 4)
@@ -135,6 +136,10 @@ private func identity(_ file: URL) throws -> String {
   }
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
+    cartridgeID = item.id
+    title = item.title
+    platform = CheatPlatform(fileExtension: item.url.pathExtension)
+    self.directory = directory
     resume = directory.appendingPathComponent(item.id + "-v1.state")
     battery = directory.appendingPathComponent(item.id + ".sav")
     // Check before opening the core, which can create or resize the battery file.
@@ -168,6 +173,9 @@ private func identity(_ file: URL) throws -> String {
     } catch {
       gameClose()
       throw error
+    }
+    if let cheatStore = try? CheatStore(directory: directory, digest: item.id) {
+      cheatStore.applyToActiveCore()
     }
     do {
       if let adapter = item.adapter, let pack = try store?.snapshot() {

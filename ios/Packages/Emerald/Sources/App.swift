@@ -83,6 +83,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   #if EMERALD_PACKAGE
     var launchItem: Cartridge!
     var openShelf: (() -> Void)?
+    private var cheatObserver: NSObjectProtocol?
     func endSession() throws {
       try game?.suspend()
       audio.pause()
@@ -90,6 +91,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       game = nil
       tactile.reset()
       link?.invalidate()
+      if let cheatObserver {
+        NotificationCenter.default.removeObserver(cheatObserver)
+        self.cheatObserver = nil
+      }
       NotificationCenter.default.removeObserver(self)
       gameClose()
     }
@@ -355,6 +360,13 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     controls.toggle = { [weak self] in self?.flip() }
     touch.library = { [weak self] in self?.showLibrary() }
     touch.flip = { [weak self] in self?.flip() }
+    #if EMERALD_PACKAGE
+      touch.openOptions = { [weak self] in self?.openGameOptions() }
+      cheatObserver = CheatControl.observeCheats { [weak self] in
+        self?.refreshCheatIndicator()
+      }
+      refreshCheatIndicator()
+    #endif
     touch.camera = { [weak self] in self?.renderer?.camera ?? matrix_identity_float4x4 }
     touch.looking = { [weak self] in
       guard let profile = self?.game?.profile as? EmeraldProfile else { return 0 }
@@ -546,8 +558,29 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     away = own ? 0 : 60
     if own { controls.isHidden = true }
     audio.start()
+    #if EMERALD_PACKAGE
+      refreshCheatIndicator()
+    #endif
     view.setNeedsLayout()
   }
+  #if EMERALD_PACKAGE
+    private func refreshCheatIndicator() {
+      let item = game?.cartridge ?? launchItem
+      let active = item.map { CheatControl.hasActiveCheats(for: $0) } ?? false
+      touch.setCheatsActive(active)
+    }
+
+    private func openGameOptions() {
+      guard presentedViewController == nil, let item = game?.cartridge else { return }
+      tactile.reset()
+      audio.pause()
+      link?.isPaused = true
+      letGo()
+      presentGameOptions(for: item, isLive: true, delegate: self) { [weak self] in
+        self?.resume()
+      }
+    }
+  #endif
   func report(_ error: Error) {
     let alert = UIAlertController(
       title: "Couldn’t open game", message: error.localizedDescription, preferredStyle: .alert)
@@ -776,7 +809,14 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let modal = presentedViewController ?? parent?.presentedViewController
     let hidden = modal != nil && !isOpeningFromLibrary(modal)
     link?.isPaused = hidden
-    if !hidden && game != nil { audio.start() }
+    #if EMERALD_PACKAGE
+      if !hidden && game != nil {
+        refreshCheatIndicator()
+        audio.start()
+      }
+    #else
+      if !hidden && game != nil { audio.start() }
+    #endif
   }
   // A first-time Metal compile can outlast the approach to an arena.
   // Keep the last drawable and pause input sampling at this exact tick.
@@ -910,9 +950,11 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
         preparation.stopAnimating()
         letGo()
       }
-      tactile.update(game.original ? nil : (game.profile as? EmeraldProfile)?.encounter,
-                     at: sender.targetTimestamp)
-      audio.sample(game)
+      if speed == 1 || i == ticks - 1 {
+        tactile.update(game.original ? nil : (game.profile as? EmeraldProfile)?.encounter,
+                       at: sender.targetTimestamp)
+      }
+      if speed == 1 || i == ticks - 1 { audio.sample(game) }
       if game.pending {
         holdScene(game, at: sender.timestamp)
         return

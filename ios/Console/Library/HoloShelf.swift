@@ -802,23 +802,28 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     }
   }
   private func options(_ i: Int) {
+    guard games.indices.contains(i), !games[i].study, !games[i].rescuePreview else { return }
+    let item = games[i]
+    let menu = UIAlertController(title: item.title, message: nil, preferredStyle: .actionSheet)
     #if CONSOLE_MODULE
-      if games.indices.contains(i), games[i].recognized, !games[i].study, !games[i].rescuePreview {
-        let item = games[i]
-        let menu = UIAlertController(title: item.title, message: nil, preferredStyle: .actionSheet)
+      if item.recognized {
         menu.addAction(
           UIAlertAction(title: "Enhancements", style: .default) { [weak self] _ in
             self?.manage(item)
           })
-        menu.addAction(
-          UIAlertAction(title: "Saves", style: .default) { [weak self] _ in self?.saves(i) })
-        menu.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        menu.popoverPresentationController?.sourceView = more
-        present(menu, animated: true)
-        return
       }
+      menu.addAction(
+        UIAlertAction(title: "Game Settings", style: .default) { [weak self] _ in
+          guard let self else { return }
+          self.presentGameOptions(for: item, isLive: self.current == item.slot)
+        })
     #endif
-    saves(i)
+    menu.addAction(
+      UIAlertAction(title: "Saves", style: .default) { [weak self] _ in self?.saves(i) })
+    menu.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+    menu.popoverPresentationController?.sourceView = more
+    menu.popoverPresentationController?.sourceRect = more.bounds
+    present(menu, animated: true)
   }
   private func saves(_ i: Int) {
     guard games.indices.contains(i), !games[i].study, !games[i].rescuePreview else { return }

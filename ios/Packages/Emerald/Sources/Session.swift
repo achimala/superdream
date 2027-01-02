@@ -267,6 +267,11 @@ final class Session {
       gameClose()
       throw error
     }
+    #if EMERALD_PACKAGE
+      MainActor.assumeIsolated {
+        Library.applyCheats(for: item)
+      }
+    #endif
     rate = gameRate()
     profile = enhancement?.makeProfile()
     #if DEBUG
