@@ -416,8 +416,16 @@ struct Enhancements: View {
       if let entry {
         let count = entry.models.count
         if count > 0 {
-          let models = count == 1 ? "model" : "models"
-          Text("\(entry.active) of \(count) \(models) " + (active ? "in use" : "selected for 3D"))
+          let used = String(entry.active)
+          let all = String(count)
+          let text =
+            switch (active, count == 1) {
+            case (true, true): I18n.format("%@ of %@ model in use", used, all)
+            case (true, false): I18n.format("%@ of %@ models in use", used, all)
+            case (false, true): I18n.format("%@ of %@ model selected for 3D", used, all)
+            case (false, false): I18n.format("%@ of %@ models selected for 3D", used, all)
+            }
+          Text(text)
             .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
         } else {
           let files = entry.layer.paths.count

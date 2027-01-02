@@ -1,4 +1,5 @@
 import Foundation
+import PlatformKit
 
 /// A view of a single installed selection. The game decides which appearances
 /// are personal in the final scene. A layer's index only identifies the source.
@@ -62,7 +63,8 @@ struct ArtworkReview: Identifiable, Sendable {
     owners = owner
     packages = layers.enumerated().map { index, layer in
       let (keys, groups) = entries[index]
-      let title = layer.origin ?? layer.label?.filename ?? "Personal pack \(index + 1)"
+      let title = layer.origin.map(artworkSourceName) ?? layer.label?.filename
+        ?? I18n.format("Personal pack %@", String(index + 1))
       return Package(
         layer: layer, models: keys, groups: groups,
         active: keys.lazy.filter { owner[$0] == index }.count, title: title)

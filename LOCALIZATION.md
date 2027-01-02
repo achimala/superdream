@@ -1,6 +1,6 @@
 # Languages
 
-The library, settings, saves and Enhancements screens can appear in other languages. Simplified and Traditional Chinese are included. Games keep the language of their cartridge. The model browser and the enhanced game itself are still in English.
+The library, settings, saves, Enhancements and model screens can appear in other languages. Simplified and Traditional Chinese are included. Games keep the language of their cartridge. The enhanced game itself is still in English.
 
 The app follows the device language. To change it, open **Settings** in the library and choose **Language**.
 

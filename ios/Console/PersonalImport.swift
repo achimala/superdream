@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Observation
+import PlatformKit
 
 /// A picked URL remains security scoped for the entire job, including work
 /// still unwinding after cancellation. Nothing here reopens a source on launch.
@@ -527,7 +528,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
     let revision = revision
     let generation = generation
     let root = cacheDirectory
-    run("Checking saved work") {
+    run(I18n.ui("Checking saved work")) {
       let (slots, cache) = try await personalWorker {
         (
           adapter.slots,
@@ -544,7 +545,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
 
   func discard() {
     guard let cache else { return }
-    run("Removing saved work") {
+    run(I18n.ui("Removing saved work")) {
       try await personalWorker { try cache.clear() }
       self.job = nil
       self.results.removeAll()
@@ -558,7 +559,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
 
   func scan(_ kind: PersonalInput.Kind, urls: [URL]) {
     let adapter = adapter
-    run("Looking for models") {
+    run(I18n.ui("Looking for models")) {
       let (input, list) = try await personalWorker {
         let input = try await PersonalInput.open(kind, urls)
         return (input, try PersonalMatches(input.source, adapter: adapter))
@@ -622,7 +623,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
     }
     let job = PersonalJob(
       id: UUID(), name: input.source.name, reference: input.reference, choices: choices)
-    run("Preparing models") {
+    run(I18n.ui("Preparing models")) {
       // Keep the short atomic plan write independent of the cancel button.
       // A stop during preparation must still leave a resumable selection.
       let decisions = try await Task.detached(priority: .userInitiated) {
@@ -641,7 +642,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
 
   func resume() {
     guard let job, let cache else { return }
-    run("Checking completed models") {
+    run(I18n.ui("Checking completed models")) {
       let (restored, review) = try await personalWorker {
         var results = [String: ConvertedArtwork]()
         for item in job.choices {
@@ -663,7 +664,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
 
   func retry() {
     guard let job, let cache else { return }
-    run("Continuing import") { try await self.process(job, cache: cache) }
+    run(I18n.ui("Continuing import")) { try await self.process(job, cache: cache) }
   }
 
   private func process(_ job: PersonalJob, cache: PersonalCache) async throws {
@@ -687,7 +688,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
     let count = job.choices.count
     for (index, item) in job.choices.enumerated() where results[item.slot] == nil {
       try Task.checkCancellation()
-      activity = "Preparing \(index + 1) of \(count)"
+      activity = I18n.format("Preparing %@ of %@", String(index + 1), String(count))
       detail = titles[item.slot]?.name ?? item.path
       fraction = Double(index) / Double(count)
       let id = UUID()
@@ -754,7 +755,8 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
     cache.remember(review) { [weak self] in
       Task { @MainActor in
         guard let self, self.job?.id == job.id else { return }
-        self.message = "Your last change could not be saved for later. Check available storage."
+        self.message = I18n.ui(
+          "Your last change could not be saved for later. Check available storage.")
       }
     }
   }
@@ -762,7 +764,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
   func preview(_ item: ConvertedArtwork, show: @escaping @MainActor (URL) -> Void) {
     guard let cache, task == nil else { return }
     previewing = true
-    run("Checking preview") {
+    run(I18n.ui("Checking preview")) {
       defer { self.previewing = false }
       let url = try await personalWorker { try cache.verify(item) }
       try Task.checkCancellation()
@@ -779,7 +781,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
     let generation = generation
     let id = UUID()
     progressID = id
-    run("Building personal pack") { [self] in
+    run(I18n.ui("Building personal pack")) { [self] in
       self.archive = try await personalWorker { [weak self] in
         try PersonalArchive(
           models, job: job, cache: cache, adapter: adapter, store: store,
@@ -802,7 +804,7 @@ private func personalWorker<T: Sendable>(_ action: @escaping @Sendable () async 
     let adapter = adapter
     let revision = revision
     let generation = generation
-    run("Checking and installing") {
+    run(I18n.ui("Checking and installing")) {
       try Task.checkCancellation()
       try self.beforeChange()
       try Task.checkCancellation()

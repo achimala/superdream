@@ -79,7 +79,7 @@
     },
     "LOCALIZATION.md": {
       "license": "MIT",
-      "sha256": "d381acee1215bafeee9cbb1166fd78177fa3c07448e1f914a8d6f0eb2abdda5c",
+      "sha256": "398c11bb4728b2c089feecfbf4a67dc8dd587e24a98889fbecb888c8ca36abe5",
       "source": "LOCALIZATION.md"
     },
     "README.md": {
@@ -159,12 +159,12 @@
     },
     "ios/Console/ArtworkGallery.swift": {
       "license": "MIT",
-      "sha256": "f1bc4b796d0ffa422ebee05c3849adeb936feb2cec791946ebfc2ccdb28f716b",
+      "sha256": "eb6e2e3b749eb1cd847e435f544753b4b616047a1e24fbe56754f7bc5e837629",
       "source": "ios/Console/ArtworkGallery.swift"
     },
     "ios/Console/ArtworkReview.swift": {
       "license": "MIT",
-      "sha256": "8249f9a5aca617ac2c043069c949fd7d82b759c9e03838240b2baadf210bf960",
+      "sha256": "b8720ceb7940892522544b7c2db7ae68ea644e2e440b308cdccbda58d35f6576",
       "source": "ios/Console/ArtworkReview.swift"
     },
     "ios/Console/ConsoleController.swift": {
@@ -194,7 +194,7 @@
     },
     "ios/Console/Enhancements.swift": {
       "license": "MIT",
-      "sha256": "d88285cd7bc969d6cd42ff1b14f2c041cfc8d42fd2ef5284b2703564909a5cdf",
+      "sha256": "39dcad1f81e2c5dcda88f4d02b6fb944934079725cd9b205d9a0f22b471a0309",
       "source": "ios/Console/Enhancements.swift"
     },
     "ios/Console/Hardware.sha256": {
@@ -1064,12 +1064,12 @@
     },
     "ios/Console/Localization/zh-Hans.json": {
       "license": "MIT",
-      "sha256": "f3e538ed6bb18a29f50e7e297b01b3b936610ed6f051302a862305f10ee0cd64",
+      "sha256": "b14d01b5f71742f0008129bd98f93d5f98f5c1ff98003926c33bfc25901c98e7",
       "source": "ios/Console/Localization/zh-Hans.json"
     },
     "ios/Console/Localization/zh-Hant.json": {
       "license": "MIT",
-      "sha256": "6cf29b5c198b733eea270ef673df7d1818a3aec675765da99d5a2d3453af32e0",
+      "sha256": "5ed7b46197a678618bbf2353626b660d12c2358f3e7336fcb9fe956f8e9f2ca1",
       "source": "ios/Console/Localization/zh-Hant.json"
     },
     "ios/Console/Main.swift": {
@@ -1104,12 +1104,12 @@
     },
     "ios/Console/PersonalBrowser.swift": {
       "license": "MIT",
-      "sha256": "3f8f73d1435cbbb777862590441893a539af744c85c132f0224cac5231ebac89",
+      "sha256": "cba9e4ef287a61361eed104d2cb22970db437d75e9c39597b9defbd3f7bd3885",
       "source": "ios/Console/PersonalBrowser.swift"
     },
     "ios/Console/PersonalImport.swift": {
       "license": "MIT",
-      "sha256": "5c540c9b26f37f1abff9ab2df2700a980876eda07398644567eda1795b6e7c4b",
+      "sha256": "d0ca4a2c68fae6e2196cadc6a30d635c8a6c8bc28997bc9c06dc7752fd9cee12",
       "source": "ios/Console/PersonalImport.swift"
     },
     "ios/Console/build.py": {
@@ -5509,7 +5509,7 @@
     },
     "ios/Tests/test_i18n.py": {
       "license": "MIT",
-      "sha256": "4c173699507abe6119e092ca76a086b32986471cec96b44cab99d12ffaadd97b",
+      "sha256": "2fdbf68b08e61f687c0e5f572c67c3c910f38e999a0a4f25ab189092acbd44f8",
       "source": "ios/Tests/test_i18n.py"
     },
     "ios/Tests/test_move_cues.py": {

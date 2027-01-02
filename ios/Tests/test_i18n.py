@@ -113,12 +113,16 @@ class Localization(unittest.TestCase):
                     texts = re.findall(TEXT, arguments)
                     wanted.update(texts[:1] if name == "format" else texts)
         # Messages of these errors are translated where they are shown.
-        for name in ("Console/ContentStore", "Console/PackDownload", "Console/Library/Library",
+        for name in ("Console/ContentStore", "Console/ModelSource", "Console/PackDownload",
+                     "Console/PersonalImport", "Console/Library/Library",
                      "Console/Library/SaveBackup", "Platform/Engine/I18n"):
             source = (ROOT / "ios" / (name + ".swift")).read_text(encoding="utf-8")
             body = source.split("var errorDescription", 1)[1]
             wanted.update(re.findall(TEXT, re.split(r"\n {4,6}\}\n {2,4}\}", body)[0]))
-        self.assertGreater(len(wanted), 150)
+        # So are the importer's notes about how a model will move.
+        for path in (ROOT / "ios/Packages").glob("*/*.swift"):
+            wanted.update(re.findall(r"note: " + TEXT, path.read_text(encoding="utf-8")))
+        self.assertGreater(len(wanted), 300)
         for code, pack in self.packs.items():
             self.assertEqual(wanted - pack["ui"].keys(), set(), code)
 
