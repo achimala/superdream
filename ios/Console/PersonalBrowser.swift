@@ -1,3 +1,4 @@
+import PlatformKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -94,7 +95,7 @@ private struct PersonalBrowser: View {
         if session.activity == nil {
           if session.stage != .source && session.stage != .installed {
             ToolbarItem(placement: .cancellationAction) {
-              Button("Back", systemImage: "chevron.left", action: session.back)
+              Button(I18n.ui("Back"), systemImage: "chevron.left", action: session.back)
             }
           }
           ToolbarItem(placement: .confirmationAction) {
@@ -134,7 +135,7 @@ private struct PersonalBrowser: View {
         get: { session.message != nil }, set: { if !$0 { session.message = nil } }
       )
     ) {
-      Button("OK", role: .cancel) {}
+      Button(I18n.ui("OK"), role: .cancel) {}
     } message: {
       Text(session.message ?? "")
     }
@@ -178,7 +179,7 @@ private struct PersonalBrowser: View {
       Text(session.cancelling ? "Stopping…" : title).font(.headline)
       if let detail = session.detail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
       if !session.slots.isEmpty {
-        Button("Cancel", action: session.cancel).buttonStyle(.bordered).disabled(session.cancelling)
+        Button(I18n.ui("Cancel"), action: session.cancel).buttonStyle(.bordered).disabled(session.cancelling)
       }
     }
     .multilineTextAlignment(.center).padding()
@@ -189,18 +190,18 @@ private struct PersonalBrowser: View {
       VStack(alignment: .leading, spacing: 20) {
         if let plan = session.job {
           VStack(alignment: .leading, spacing: 8) {
-            Label("Continue your import", systemImage: "clock.arrow.circlepath").font(.headline)
+            Label(I18n.ui("Continue your import"), systemImage: "clock.arrow.circlepath").font(.headline)
             Text("\(plan.name) · \(plan.choices.count) selected").font(.subheadline)
               .foregroundStyle(.secondary)
             HStack {
-              Button("Resume", action: session.resume).artworkAction()
+              Button(I18n.ui("Resume"), action: session.resume).artworkAction()
               Spacer()
-              Button("Discard", role: .destructive) { discard = true }
+              Button(I18n.ui("Discard"), role: .destructive) { discard = true }
                 .confirmationDialog(
                   "Discard the saved selections and converted models?", isPresented: $discard,
                   titleVisibility: .visible
                 ) {
-                  Button("Discard saved work", role: .destructive, action: session.discard)
+                  Button(I18n.ui("Discard saved work"), role: .destructive, action: session.discard)
                   Button("Cancel", role: .cancel) {}
                 } message: {
                   Text("Your original files and installed packs will stay in place.")
@@ -209,7 +210,7 @@ private struct PersonalBrowser: View {
           }.artworkCard()
         }
         VStack(alignment: .leading, spacing: 8) {
-          Text("Choose your models").font(.title2.bold())
+          Text(I18n.ui("Choose your models")).font(.title2.bold())
           Text(
             "Use GLB models you have permission to use. Review the matches and preview the results before installing."
           )
@@ -306,7 +307,7 @@ private struct PersonalBrowser: View {
         .foregroundStyle(.secondary)
         if !done {
           Button(action: session.install) {
-            Label("Install pack", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+            Label(I18n.ui("Install pack"), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
           }.artworkAction()
         }
         Button {
@@ -457,8 +458,8 @@ private struct MatchBrowser: View {
           }.pickerStyle(.menu)
           Spacer()
           Menu("Select") {
-            Button("Select clear matches", action: session.selectMatches)
-            Button("Clear selection", action: session.clearSelection)
+            Button(I18n.ui("Select clear matches"), action: session.selectMatches)
+            Button(I18n.ui("Clear selection"), action: session.clearSelection)
           }
         }
         Divider()
@@ -491,7 +492,7 @@ private struct MatchBrowser: View {
           .confirmationDialog(
             "Replace your saved selections?", isPresented: $replacing, titleVisibility: .visible
           ) {
-            Button("Prepare these models", action: session.convert)
+            Button(I18n.ui("Prepare these models"), action: session.convert)
             Button("Cancel", role: .cancel) {}
           } message: {
             Text("Completed conversions can still be reused. Your installed packs stay in place.")
@@ -579,7 +580,7 @@ private struct AppearancePicker: View {
         }
         Section("Appearances") { ForEach(slots) { option($0) } }
       }
-      .navigationTitle("Choose appearance").navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(I18n.ui("Choose appearance")).navigationBarTitleDisplayMode(.inline)
       .searchable(text: $search, prompt: "Find an appearance")
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
       .confirmationDialog(

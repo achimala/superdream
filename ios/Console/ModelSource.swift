@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import PlatformKit
 import zlib
 
 /// A read-only list of model candidates. The caller keeps access to picked
@@ -496,28 +497,28 @@ private enum SourceError: LocalizedError {
 
   var errorDescription: String? {
     switch self {
-    case .address: return "Paste the HTTPS link to a public GitHub repository or a folder in it."
-    case .missing: return "Check that the repository, branch and folder exist and are public."
-    case .rateLimit: return "GitHub is limiting requests. Try again later or choose a local folder."
+    case .address: return I18n.ui("Paste the HTTPS link to a public GitHub repository or a folder in it.")
+    case .missing: return I18n.ui("Check that the repository, branch and folder exist and are public.")
+    case .rateLimit: return I18n.ui("GitHub is limiting requests. Try again later or choose a local folder.")
     case .unavailable:
-      return "GitHub couldn’t serve this request. Try again later or choose local files."
-    case .redirect: return "The repository redirected the request. Use its current public link."
+      return I18n.ui("GitHub couldn’t serve this request. Try again later or choose local files.")
+    case .redirect: return I18n.ui("The repository redirected the request. Use its current public link.")
     case .zip:
-      return "Choose a complete ZIP with regular, unencrypted, stored or deflated GLB files."
-    case .invalid: return "The model list or transfer could not be verified."
+      return I18n.ui("Choose a complete ZIP with regular, unencrypted, stored or deflated GLB files.")
+    case .invalid: return I18n.ui("The model list or transfer could not be verified.")
     case .largeTree:
-      return "The model list is too large. Choose a smaller folder or individual files."
-    case .local: return "Choose a readable local folder or regular .glb files."
-    case .empty: return "No .glb models were found. Choose a different folder or files."
+      return I18n.ui("The model list is too large. Choose a smaller folder or individual files.")
+    case .local: return I18n.ui("Choose a readable local folder or regular .glb files.")
+    case .empty: return I18n.ui("No .glb models were found. Choose a different folder or files.")
     case .duplicate:
-      return "Multiple files have the same path. Choose a folder or rename them first."
-    case .unknown: return "Select a model from the scanned list."
-    case .busy: return "Wait for the current model to finish loading."
-    case .largeFile: return "This model exceeds the 64 MiB limit. Choose a smaller .glb file."
-    case .changed: return "The file changed or was incomplete. Scan the source again."
-    case .notGLB: return "Choose a binary glTF 2.0 model with a .glb extension."
+      return I18n.ui("Multiple files have the same path. Choose a folder or rename them first.")
+    case .unknown: return I18n.ui("Select a model from the scanned list.")
+    case .busy: return I18n.ui("Wait for the current model to finish loading.")
+    case .largeFile: return I18n.ui("This model exceeds the 64 MiB limit. Choose a smaller .glb file.")
+    case .changed: return I18n.ui("The file changed or was incomplete. Scan the source again.")
+    case .notGLB: return I18n.ui("Choose a binary glTF 2.0 model with a .glb extension.")
     case .lfs:
-      return "This is a Git LFS pointer. Download the full model first and select it in Files."
+      return I18n.ui("This is a Git LFS pointer. Download the full model first and select it in Files.")
     }
   }
 }

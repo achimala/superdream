@@ -1,4 +1,5 @@
 import CryptoKit
+import PlatformKit
 import UIKit
 import UniformTypeIdentifiers
 
@@ -360,9 +361,9 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
       cell.accessoryView = nil
     #endif
     if games.isEmpty {
-      cell.name.text = "Import from Files"
+      cell.name.text = I18n.ui("Import from Files")
       cell.icon.image = UIImage(systemName: "square.and.arrow.down")
-      cell.detail.text = "Choose a .gba, .gb or .gbc file"
+      cell.detail.text = I18n.ui("Choose a .gba, .gb or .gbc file")
       cell.highlight(false)
     } else {
       let game = games[path.row]
@@ -460,8 +461,8 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
       #endif
     } catch {
       let alert = UIAlertController(
-        title: "Couldn’t import game", message: error.localizedDescription, preferredStyle: .alert)
-      alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        title: I18n.ui("Couldn’t import game"), message: error.localizedDescription, preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: I18n.ui("OK"), style: .cancel))
       controller.dismiss(animated: true) { [weak self] in self?.present(alert, animated: true) }
     }
   }

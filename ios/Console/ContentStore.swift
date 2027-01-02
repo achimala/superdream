@@ -1,7 +1,19 @@
 import Compression
 import CryptoKit
 import Foundation
+#if canImport(PlatformKit)
+import PlatformKit
+#endif
 import os
+
+@inline(__always)
+private func tr(_ key: String) -> String {
+  #if canImport(PlatformKit)
+  return I18n.ui(key)
+  #else
+  return key
+  #endif
+}
 
 /// A title may rebuild linked files when several independent layers share
 /// an index or a scene. Input paths have passed archive checks. They still
@@ -124,19 +136,18 @@ struct ContentStore: Sendable {
     case expectedPersonal, alreadyInstalled, selectionChanged
     var errorDescription: String? {
       switch self {
-      case .selectionChanged: return "The installed graphics changed. Select your models again."
-      case .expectedPersonal: return "That’s a public pack. Choose a personal pack to add your artwork."
-      case .alreadyInstalled: return "A public pack is already installed. You can check for updates manually."
-      case .invalid: return "Choose a valid .dreampack or .prismpack file."
-      case .damaged: return "The files do not match the pack inventory."
-      case .revision: return "This pack is for another cartridge revision."
-      case .base: return "Install the matching public pack before adding this personal pack."
+      case .selectionChanged: return tr("The installed graphics changed. Select your models again.")
+      case .expectedPersonal: return tr("That’s a public pack. Choose a personal pack to add your artwork.")
+      case .alreadyInstalled: return tr("A public pack is already installed. You can check for updates manually.")
+      case .invalid: return tr("Choose a valid .dreampack or .prismpack file.")
+      case .damaged: return tr("The files do not match the pack inventory.")
+      case .revision: return tr("This pack is for another cartridge revision.")
+      case .base: return tr("Install the matching public pack before adding this personal pack.")
       case .conflict:
-        return
-          "This update conflicts with your personal artwork. Your current graphics are still installed."
-      case .limit: return "Four personal packs are installed. Remove one before adding another."
-      case .missing: return "The selected installation is unavailable."
-      case .unsupported: return "This pack exceeds the supported limits."
+        return tr("This update conflicts with your personal artwork. Your current graphics are still installed.")
+      case .limit: return tr("Four personal packs are installed. Remove one before adding another.")
+      case .missing: return tr("The selected installation is unavailable.")
+      case .unsupported: return tr("This pack exceeds the supported limits.")
       }
     }
   }

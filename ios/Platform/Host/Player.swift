@@ -667,9 +667,9 @@ struct Player: View {
       }
     }
     .alert(
-      "Cartridge", isPresented: Binding(get: { errorText != nil }, set: { _ in errorText = nil })
+      I18n.ui("Cartridge"), isPresented: Binding(get: { errorText != nil }, set: { _ in errorText = nil })
     ) {
-      Button("OK") {}
+      Button(I18n.ui("OK")) {}
     } message: {
       Text(errorText ?? "")
     }

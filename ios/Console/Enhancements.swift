@@ -1,3 +1,4 @@
+import PlatformKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -180,16 +181,20 @@ struct Enhancements: View {
       do { run(.file(try result.get(), fileKind)) }
       catch { failure = error.localizedDescription }
     }
-    .confirmationDialog("Remove this personal pack?", isPresented: Binding(
+    .confirmationDialog(I18n.ui("Remove this personal pack?"), isPresented: Binding(
       get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible,
       presenting: removing
     ) { id in
-      Button("Remove pack", role: .destructive) { run(.remove(id)) }
-      Button("Cancel", role: .cancel) {}
+      Button(I18n.ui("Remove pack"), role: .destructive) { run(.remove(id)) }
+      Button(I18n.ui("Cancel"), role: .cancel) {}
     } message: { id in
       let name =
-        review?.packages.first { $0.id == id }?.title ?? labels[id]?.filename ?? "this pack"
-      Text("Artwork underneath \(name) will return. Your save and original file stay intact.")
+        review?.packages.first { $0.id == id }?.title ?? labels[id]?.filename ?? I18n.ui("this pack")
+      Text(
+        I18n.shared.isEnglish
+          ? "Artwork underneath \(name) will return. Your save and original file stay intact."
+          : "移除 \(name) 后将恢复下层模型。你的存档与原文件不受影响。"
+      )
     }
   }
 
@@ -200,16 +205,16 @@ struct Enhancements: View {
   private var header: some View {
     HStack {
       if imported {
-        Label("Added to Library", systemImage: "checkmark.circle.fill").foregroundStyle(accent)
+        Label(I18n.ui("Added to Library"), systemImage: "checkmark.circle.fill").foregroundStyle(accent)
       } else {
-        Text("Enhancements")
+        Text(I18n.ui("Enhancements"))
       }
       Spacer(minLength: 6)
       Button {
         request = nil
         dismiss()
       } label: {
-        Text("Done").frame(minWidth: 50, minHeight: 44).contentShape(Rectangle())
+        Text(I18n.ui("Done")).frame(minWidth: 50, minHeight: 44).contentShape(Rectangle())
       }.disabled(action != nil)
     }
     .font(.headline).padding(.horizontal, 20).padding(.vertical, 5)
@@ -259,7 +264,7 @@ struct Enhancements: View {
         if action == nil { play() }
         else { launchWhenStopped = true; cancel() }
       } label: {
-        Label(active ? "Play Enhanced" : "Play Classic", systemImage: "play.fill")
+        Label(I18n.ui(active ? "Play Enhanced" : "Play Classic"), systemImage: "play.fill")
           .font(.headline).frame(maxWidth: .infinity, minHeight: 24)
       }
       .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
@@ -267,7 +272,7 @@ struct Enhancements: View {
       .disabled(!canPlay)
       .accessibilityIdentifier("pack.play")
       if action?.transfer != nil && status == nil {
-        Text("Playing now stops the download.").font(.footnote).foregroundStyle(.secondary)
+        Text(I18n.ui("Playing now stops the download.")).font(.footnote).foregroundStyle(.secondary)
       }
     }
     .multilineTextAlignment(.center)
@@ -281,13 +286,13 @@ struct Enhancements: View {
         if let status { personal(status) }
         if download == nil { preferences }
         if runningGame {
-          Text("Changing graphics saves and closes this game. Your save stays on this device.")
+          Text(I18n.ui("Changing graphics saves and closes this game. Your save stays on this device."))
             .font(.footnote).foregroundStyle(.secondary)
         }
       } else {
         VStack(alignment: .leading, spacing: 10) {
-          Label("Classic", systemImage: "gamecontroller").font(.headline)
-          Text("Play the original game offline. This edition doesn’t support enhanced graphics.")
+          Label(I18n.ui("Classic"), systemImage: "gamecontroller").font(.headline)
+          Text(I18n.ui("Play the original game offline. This edition doesn’t support enhanced graphics."))
             .font(.subheadline).foregroundStyle(.secondary)
         }.panel()
       }
@@ -295,11 +300,10 @@ struct Enhancements: View {
   }
 
   private var graphicsTitle: String {
-    let name = canImportModels ? "3D graphics" : "Enhanced graphics"
-    if active { return name + " installed" }
-    if status != nil { return name + " off" }
-    if offer != nil || download != nil { return name + " available" }
-    return canImportModels ? "Supports 3D graphics" : "Supports enhanced graphics"
+    if active { return I18n.ui("3D graphics installed") }
+    if status != nil { return I18n.ui("3D graphics off") }
+    if offer != nil || download != nil { return I18n.ui("3D graphics available") }
+    return I18n.ui("Supports 3D graphics")
   }
 
   private var graphics: some View {
@@ -310,7 +314,7 @@ struct Enhancements: View {
         Text(label).font(.subheadline)
       }
       if status == nil, canImportModels {
-        Text("The public pack uses substitute characters in place of the originals. You can replace any of them with your own models.")
+        Text(I18n.ui("The public pack uses substitute characters in place of the originals. You can replace any of them with your own models."))
           .font(.subheadline).foregroundStyle(.secondary)
       }
       if let failure {
@@ -321,21 +325,21 @@ struct Enhancements: View {
       } else {
         if let status {
           if active {
-            Button("Use Classic") { run(.disable) }
+            Button(I18n.ui("Use Classic")) { run(.disable) }
           } else {
-            Button("Use enhanced graphics") { run(.enable) }
+            Button(I18n.ui("Use enhanced graphics")) { run(.enable) }
           }
           Divider()
           if status.canRollback {
-            Button("Restore previous version") { run(.rollback) }
+            Button(I18n.ui("Restore previous version")) { run(.rollback) }
           }
         }
         if request != nil {
           HStack {
             ProgressView()
-            Text("Checking GitHub…").font(.subheadline)
+            Text(I18n.ui("Checking GitHub…")).font(.subheadline)
             Spacer()
-            Button("Cancel") { request = nil }
+            Button(I18n.ui("Cancel")) { request = nil }
           }
         } else {
           if offer == nil,
@@ -349,7 +353,7 @@ struct Enhancements: View {
             Button {
               request = .manual
             } label: {
-              Label(catalogMessage == nil ? (status == nil ? "Check GitHub" : "Check for updates") : "Retry check",
+              Label(I18n.ui(catalogMessage == nil ? (status == nil ? "Check GitHub" : "Check for updates") : "Retry check"),
                 systemImage: "arrow.clockwise")
             }.accessibilityIdentifier("pack.check")
           }
@@ -414,11 +418,19 @@ struct Enhancements: View {
         let count = entry.models.count
         if count > 0 {
           let models = count == 1 ? "model" : "models"
-          Text("\(entry.active) of \(count) \(models) " + (active ? "in use" : "selected for 3D"))
+          Text(
+            I18n.shared.isEnglish
+              ? "\(entry.active) of \(count) \(models) " + (active ? "in use" : "selected for 3D")
+              : "已\(active ? "使用" : "选定") \(entry.active) / \(count) 个模型"
+          )
             .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
         } else {
           let files = entry.layer.paths.count
-          Text(files == 1 ? "1 artwork file" : "\(files) artwork files")
+          Text(
+            I18n.shared.isEnglish
+              ? (files == 1 ? "1 artwork file" : "\(files) artwork files")
+              : "\(files) 个资源文件"
+          )
             .font(.subheadline).foregroundStyle(.secondary)
         }
       }
@@ -432,13 +444,13 @@ struct Enhancements: View {
           Button {
             gallery = GalleryRequest(review: review, package: entry)
           } label: {
-            Label("Pack contents", systemImage: "list.bullet")
+            Label(I18n.ui("Pack contents"), systemImage: "list.bullet")
           }
           .accessibilityLabel("Pack contents for \(title)")
           .accessibilityIdentifier("pack.contents.\(id)")
         }
         Spacer()
-        Button("Remove", role: .destructive) { removing = id }
+        Button(I18n.ui("Remove"), role: .destructive) { removing = id }
           .accessibilityLabel("Remove \(title)")
           .accessibilityIdentifier("Remove")
       }.font(.subheadline.weight(.semibold))
@@ -447,28 +459,28 @@ struct Enhancements: View {
 
   private func personal(_ status: ContentStore.Status) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Personal artwork").font(.headline).accessibilityAddTraits(.isHeader)
+      Text(I18n.ui("Personal artwork")).font(.headline).accessibilityAddTraits(.isHeader)
       if let review, canImportModels, review.featured != nil {
         ArtworkSummary(review: review, active: active) {
           gallery = GalleryRequest(review: review, package: nil)
         }
       } else if reviewFailed {
-        Label("Couldn’t read the installed artwork.", systemImage: "exclamationmark.circle")
+        Label(I18n.ui("Couldn’t read the installed artwork."), systemImage: "exclamationmark.circle")
           .font(.footnote).foregroundStyle(.orange)
       } else if review == nil && (canImportModels || status.hasOverlay) {
         HStack {
           ProgressView().controlSize(.small)
-          Text("Reading artwork…").font(.subheadline).foregroundStyle(.secondary)
+          Text(I18n.ui("Reading artwork…")).font(.subheadline).foregroundStyle(.secondary)
         }
       }
       if status.overlays.isEmpty {
-        Text("No personal artwork installed").font(.footnote).foregroundStyle(.secondary)
+        Text(I18n.ui("No personal artwork installed")).font(.footnote).foregroundStyle(.secondary)
       } else {
         ForEach(status.overlays.reversed(), id: \.self) { id in
           Divider()
           layerRow(id)
         }
-        Text("Newer packs take priority. Remove one to reveal the artwork underneath.")
+        Text(I18n.ui("Newer packs take priority. Remove one to reveal the artwork underneath."))
           .font(.footnote).foregroundStyle(.secondary)
       }
       if canImportModels, active {
@@ -478,21 +490,19 @@ struct Enhancements: View {
           if openingModels {
             ProgressView()
           } else {
-            Label("Import models", systemImage: "cube.transparent")
+            Label(I18n.ui("Import models"), systemImage: "cube.transparent")
           }
         }.disabled(openingModels).accessibilityIdentifier("pack.models")
-        Text(
-          "Choose your own GitHub repository, ZIP, folder or GLB files. Review the models before installing."
-        )
+        Text(I18n.ui("Choose your own GitHub repository, ZIP, folder or GLB files. Review the models before installing."))
         .font(.footnote).foregroundStyle(.secondary)
       }
       Button { pick(.overlay) } label: {
-        Label("Open a personal pack", systemImage: "plus.circle")
+        Label(I18n.ui("Open a personal pack"), systemImage: "plus.circle")
       }.accessibilityIdentifier("pack.personal")
-      Text("Choose a .dreampack or .prismpack made for this public pack. Your files stay on this device.")
+      Text(I18n.ui("Choose a .dreampack or .prismpack made for this public pack. Your files stay on this device."))
         .font(.footnote).foregroundStyle(.secondary)
       if canImportModels {
-        Text("We can’t help you find game models.").font(.footnote).foregroundStyle(.secondary)
+        Text(I18n.ui("We can’t help you find game models.")).font(.footnote).foregroundStyle(.secondary)
       }
     }.buttonStyle(PackActionStyle()).panel().disabled(action != nil)
   }
@@ -500,7 +510,7 @@ struct Enhancements: View {
   private var preferences: some View {
     DisclosureGroup(isExpanded: $showPreferences) {
       VStack(alignment: .leading, spacing: 10) {
-        Toggle("Download on import", isOn: $autoInstall)
+        Toggle(I18n.ui("Download on import"), isOn: $autoInstall)
           .accessibilityIdentifier("pack.automatic")
           .onChange(of: autoInstall) { _, enabled in
             if !enabled {
@@ -508,45 +518,43 @@ struct Enhancements: View {
               if case .download(_, true) = action { cancel() }
             }
           }
-        Text("Install the first compatible public pack on unmetered Wi-Fi.")
+        Text(I18n.ui("Install the first compatible public pack on unmetered Wi-Fi."))
           .font(.footnote).foregroundStyle(.secondary)
-        Toggle("Update graphics on Wi-Fi", isOn: $autoUpdates)
-        Text(
-          "Download updates on unmetered Wi-Fi and apply them next launch. Your personal artwork stays in place."
-        )
+        Toggle(I18n.ui("Update graphics on Wi-Fi"), isOn: $autoUpdates)
+        Text(I18n.ui("Download updates on unmetered Wi-Fi and apply them next launch. Your personal artwork stays in place."))
           .font(.footnote).foregroundStyle(.secondary)
-        Toggle("Check on open", isOn: $autoCheck)
+        Toggle(I18n.ui("Check on open"), isOn: $autoCheck)
           .onChange(of: autoCheck) { _, enabled in
             if enabled, request == nil, action == nil { request = .check }
             if !enabled, request == .check { request = nil }
           }
-        Text("Check GitHub when you open this page. Your game is matched on this device.")
+        Text(I18n.ui("Check GitHub when you open this page. Your game is matched on this device."))
           .font(.footnote).foregroundStyle(.secondary)
       }.padding(.trailing, 6)
     } label: {
-      Label("Download settings", systemImage: "gearshape").font(.subheadline.weight(.medium))
+      Label(I18n.ui("Download settings"), systemImage: "gearshape").font(.subheadline.weight(.medium))
         .frame(minHeight: 44)
     }.padding(.horizontal, 16)
   }
 
   @ViewBuilder private func downloadRow(_ pack: PackDownload) -> some View {
     if let status, pack.generation == status.base {
-      Label("Latest public pack installed", systemImage: "checkmark.circle").foregroundStyle(accent)
+      Label(I18n.ui("Latest public pack installed"), systemImage: "checkmark.circle").foregroundStyle(accent)
     } else if status?.hasOverlay == true && pack.graphicsVersion == 0 {
-      Text("This older release cannot carry your artwork forward. Your graphics are unchanged.")
+      Text(I18n.ui("This older release cannot carry your artwork forward. Your graphics are unchanged."))
         .font(.subheadline)
     } else {
       if status != nil && pack.graphicsVersion > 0 {
-        Text("Graphics update · Version \(pack.graphicsVersion)").font(.headline)
+        Text("\(I18n.ui("Graphics update")) · v\(pack.graphicsVersion)").font(.headline)
         if status?.hasOverlay == true {
-          Text("Your personal artwork will be checked before anything changes.").font(.footnote)
+          Text(I18n.ui("Your personal artwork will be checked before anything changes.")).font(.footnote)
         }
       }
       Button { run(.download(pack, false)) } label: {
-        Label("\(failure == nil ? "Download" : "Retry download") · \(size(pack.transferBytes))",
+        Label("\(I18n.ui(failure == nil ? "Download" : "Retry download")) · \(size(pack.transferBytes))",
           systemImage: "arrow.down.circle")
       }.accessibilityIdentifier("pack.download")
-      Text("Allow about \(size(pack.spaceBytes)) free during installation. Manual downloads can use cellular data.")
+      Text("\(I18n.ui("Allow free space during installation")): \(size(pack.spaceBytes))")
         .font(.footnote).foregroundStyle(.secondary)
     }
   }
@@ -556,20 +564,24 @@ struct Enhancements: View {
       HStack {
         if let transfer = action.transfer, transferred < transfer.transferBytes, !stopping {
           VStack(alignment: .leading, spacing: 4) {
-            Text("Downloading graphics").fontWeight(.semibold)
-            Text("\(size(transferred)) of \(size(transfer.transferBytes))").monospacedDigit()
+            Text(I18n.ui("Downloading graphics")).fontWeight(.semibold)
+            Text("\(size(transferred)) / \(size(transfer.transferBytes))").monospacedDigit()
           }
         } else {
           ProgressView()
-          Text(stopping ? "Stopping…" : "Checking artwork…")
+          Text(I18n.ui(stopping ? "Stopping…" : "Checking artwork…"))
         }
         Spacer()
-        Button("Cancel", action: cancel).disabled(stopping)
+        Button(I18n.ui("Cancel"), action: cancel).disabled(stopping)
       }.font(.subheadline)
       if let pack = action.transfer, transferred < pack.transferBytes, !stopping {
         ProgressView(value: Double(transferred), total: Double(pack.transferBytes))
           .accessibilityLabel("Downloading graphics")
-        Text("Keep this screen open. Allow about \(size(pack.spaceBytes)) free during installation.")
+        Text(
+          I18n.shared.isEnglish
+            ? "Keep this screen open. Allow about \(size(pack.spaceBytes)) free during installation."
+            : "请保持此页面开启，安装期间需预留约 \(size(pack.spaceBytes)) 可用空间。"
+        )
           .font(.footnote).foregroundStyle(.secondary)
       }
     }
