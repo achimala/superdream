@@ -80,6 +80,12 @@ def build(english, patch, lang, target, used):
                             ScriptContext_Enable=regional["EnableBothScriptContexts"],
                             CB2_InitInGameTrade=regional["CB2_InGameTrade"],
                             CB2_InGameTrade=regional["CB2_UpdateInGameTrade"])
+        # Several modules define SpriteCB_Player. The credits rider
+        # immediately precedes its rival in all three symbol listings.
+        rider = regional["SpriteCB_Rival"] - 0xa8
+        if not any(row.split() == [f"{rider:08x}", "000000a6", "t", "SpriteCB_Player"]
+                   for row in target.read_text().splitlines()):
+            raise ValueError(f"{lang}: missing credits rider")
         # Both menus use a file-local MainCB2. Disambiguate by the
         # adjacent named initializer and verify the function size.
         local = {(int(v[0], 16), int(v[1], 16)) for row in target.read_text().splitlines()
@@ -103,6 +109,7 @@ def build(english, patch, lang, target, used):
             addr = english[name]
             if pairs.get(addr) != known[addr]:
                 raise ValueError(f"{lang}: {name} differs from independent reference")
+        pairs[0x08176ee8] = rider
         # Some readers test a PC inside a script, or the last word of
         # a lookup table. Require adjacent labels to agree on the shift.
         labels = sorted(a for a in pairs if 0x08000204 <= a < 0x08900000)

@@ -18,6 +18,10 @@ class EmeraldTests(unittest.TestCase):
             subprocess.run([*command, "-o", exe], cwd=PACKAGE, check=True)
             subprocess.run([exe], cwd=work, check=True)
 
+    def test_ending(self):
+        self.probe("clang", "-O2", "-ISources", "-I../../Platform/Core",
+                   "Tests/Ending.c", "Sources/HallOfFame.c")
+
     def test_regional_text(self):
         self.probe("clang", "-O2", "-Wl,-dead_strip", "-ISources", "-I../../Platform/Core",
                    "Tests/RegionalText.c")

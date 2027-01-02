@@ -147,15 +147,30 @@ bool hallLabels(HallLabels *out) {
     const GameReadPort *c = gameReadFrame();
     unsigned p = word(c,save2);
     *out = (HallLabels){.id=half(c,p+10), .female=byte(c,p+8)};
+    // The second line starts after a cartridge newline, not a fixed
+    // number of bytes into the English string.
+    // French retains an English Hall warning. Use the same localized
+    // save warning as the field menu for this edition.
+    unsigned saving = emeraldCode() == 0x46455042 ? emeraldAddress(0x082c8810) : emeraldAddress(0x085e8bba);
+    unsigned champion = emeraldAddress(0x085e8c14);
+    unsigned split[2] = {saving, champion};
+    for (int i = 0; i < 2; ++i) {
+        unsigned start = split[i];
+        while (split[i] - start < 32 && byte(c, split[i]) != 0xfe) ++split[i];
+        if (split[i] - start == 32) return false;
+    }
     return readPartyName(c,p,7,out->trainer) &&
-        menuText(c,emeraldAddress(0x0859c6c6),20,out->title,32) && menuText(c,emeraldAddress(0x085e8b3e),32,out->welcome,64) &&
-        menuTextUntil(c,emeraldAddress(0x085e8bba),16,out->saving,32,0xfe) &&
-        menuText(c,0x085e8bc2,40,out->power,64) &&
-        menuTextUntil(c,emeraldAddress(0x085e8c14),22,out->champion,32,0xfe) &&
-        menuText(c,0x085e8c25,24,out->congrats,32) &&
-        menuText(c,emeraldAddress(0x085e8c36),8,out->number,16) && menuText(c,emeraldAddress(0x085e8c3b),8,out->level,16) &&
-        menuText(c,emeraldAddress(0x085e8c48),8,out->name,16) && menuText(c,emeraldAddress(0x085e84ce),8,out->time,16) &&
-        menuText(c,emeraldAddress(0x085e8c4d),8,out->identifier,16);
+        menuText(c,emeraldAddress(0x0859c6c6),32,out->title,32) &&
+        menuText(c,emeraldAddress(0x085e8b3e),64,out->welcome,64) &&
+        menuTextUntil(c,saving,32,out->saving,32,0xfe) &&
+        menuText(c,split[0]+1,64,out->power,64) &&
+        menuTextUntil(c,champion,32,out->champion,32,0xfe) &&
+        menuText(c,split[1]+1,32,out->congrats,32) &&
+        menuText(c,emeraldAddress(0x085e8c36),16,out->number,16) &&
+        menuText(c,emeraldAddress(0x085e8c3b),16,out->level,16) &&
+        menuText(c,emeraldAddress(0x085e8c48),16,out->name,16) &&
+        menuText(c,emeraldAddress(0x085e84ce),16,out->time,16) &&
+        menuText(c,emeraldAddress(0x085e8c4d),16,out->identifier,16);
 }
 
 // The inductees are the 20-byte records constructed by the game for
@@ -189,6 +204,12 @@ bool hallRecords(HallRecord out[6]) {
 // bicycle actors and turns each page, including on a sped-up second run.
 enum { credits = 0x081754dd, roll = 0x0203bce8, pageTable = 0x085e6af4 };
 
+// Five pointers per page. The localized European tables have 275
+// entries, while the English table has 285.
+static unsigned creditPages(void) {
+    return emeraldCode() == 0x45455042 ? 57 : 55;
+}
+
 static const GameReadPort *creditPort(void) {
     const GameReadPort *c = gameReadFrame();
     return c && word(c,callback) == emeraldAddress(credits) && word(c,0x080000ac) == emeraldCode() &&
@@ -197,11 +218,11 @@ static const GameReadPort *creditPort(void) {
 
 bool creditsPage(int page, CreditLine lines[CreditLines]) {
     const GameReadPort *c = creditPort();
-    if (!c || !lines || page < 1 || page > CreditPages) return false;
+    if (!c || !lines || page < 1 || page > creditPages()) return false;
     unsigned row = emeraldAddress(pageTable) + (page-1)*CreditLines*4;
     for (int i=0; i<CreditLines; ++i) {
         unsigned entry = word(c,row+4*i);
-        if ((entry&7) != 4 || entry < emeraldAddress(0x085e65fc) || entry > emeraldAddress(pageTable)-8 || byte(c,entry+1)>1)
+        if ((entry - emeraldAddress(0x085e65fc)) % 8 != 0 || entry < emeraldAddress(0x085e65fc) || entry > emeraldAddress(pageTable)-8 || byte(c,entry+1)>1)
             return false;
         unsigned p = word(c,entry+4);
         if (p < emeraldAddress(0x085e5bf7) || p >= emeraldAddress(0x085e65fc)) return false;
@@ -283,7 +304,7 @@ bool creditsRead(CreditSignal *out) {
                     .cycling = mode == 1,
                     .player = 272,
                     .rival = 272};
-  if (s.scene > 4 || number > CreditPages || fade > 16)
+  if (s.scene > 4 || number > creditPages() || fade > 16)
     return false;
   switch (emeraldKey(fn)) {
   case 0x08175745:
@@ -307,7 +328,7 @@ bool creditsRead(CreditSignal *out) {
   }
     bool leaving = half(c,tasks+16)==1;
     if (leaving) {
-        if (number!=CreditPages || s.scene!=4 || mode!=1) return false;
+        if (number!=creditPages() || s.scene!=4 || mode!=1) return false;
         s.shown=CreditSlides;
     } else {
         if (word(c,page)!=emeraldAddress(0x08175da1) || byte(c,page+4)!=1 || half(c,page+10)!=0 ||
@@ -401,22 +422,30 @@ bool hallEnding(HallEnding *out) {
   }
   // BG0 screen block 7, columns 3...26. Decode only the letter pieces,
   // including their orientation. Never sample a composed video frame.
-  int pieces = 0;
-  for (int i = 0; i < 120; ++i) {
+  // Editions use different tile sets and blank tiles. Normalize the
+  // foreground here so the renderer needs no cartridge-specific indices.
+  bool visible = false;
+  for (unsigned i = 0; i < 120; ++i) {
     unsigned tile = half(c, 0x06003800 + 2 * ((7 + i / 24) * 32 + 3 + i % 24));
-    if (tile == 1)
+    unsigned id = tile & 1023;
+    if (tile & 0xf000 || id >= 0x3800 / 32) return false;
+    if (!s.title) {
+      if (id > 1) return false;
       continue;
-    if (!s.title || (tile & 0xf000) || (tile & 1023) < 80 || (tile & 1023) > 89)
-      return false;
-    s.letters[i] = tile;
-    ++pieces;
+    }
+    for (unsigned y = 0; y < 8; ++y) {
+      unsigned row = tile & 2048 ? 7-y : y;
+      unsigned bits = word(c, 0x06000000 + id * 32 + row * 4);
+      uint8_t ink = 0;
+      for (unsigned x = 0; x < 8; ++x) {
+        unsigned col = tile & 1024 ? 7-x : x;
+        if (((bits >> (4 * col)) & 15) >= 10) ink |= 1u << x;
+      }
+      s.ink[(i / 24 * 8 + y) * 24 + i % 24] = ink;
+      if (ink) visible = true;
+    }
   }
-  if (s.title) {
-    if (!pieces)
-      return false;
-    for (int i = 0; i < 80; ++i)
-      s.strokes[i] = word(c, 0x06000000 + 80 * 32 + i * 4);
-  }
+  if (s.title && !visible) return false;
   *out = s;
   return true;
 }
