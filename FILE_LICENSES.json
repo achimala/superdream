@@ -7342,6 +7342,31 @@
       "sha256": "303541cc6d5d2c01ba4f8f5c2ed54821f7ca6ec097637dff4c56a05946b6e029",
       "source": "tools/emerald-world/world/livekit/native.mjs"
     },
+    "tvOS/Player.swift": {
+      "license": "MIT",
+      "sha256": "355827b614cc33efbead6be94fe2230aaf921d58ce9edc4a2d135189be6332de",
+      "source": "tvOS/Player.swift"
+    },
+    "tvOS/README.md": {
+      "license": "MIT",
+      "sha256": "76ccfaab2955bf4bf9279e0e6acbe457917d7557edf9c91d1856c0a5bfa3c2d1",
+      "source": "tvOS/README.md"
+    },
+    "tvOS/core.sh": {
+      "license": "MIT",
+      "sha256": "c5fd5b48da6be043ed8fcca93d47bde5d2412f52df7ae3fcfd431b861af427e5",
+      "source": "tvOS/core.sh"
+    },
+    "tvOS/prepare.sh": {
+      "license": "MIT",
+      "sha256": "033005e48ad10c651ee8f89a090452130f89465c56c7c659ccddf273a5866e2a",
+      "source": "tvOS/prepare.sh"
+    },
+    "tvOS/project.yml": {
+      "license": "MIT",
+      "sha256": "421654fe6458f30ad2789f9705b6cf89822091c570c67f5278e140ef004add68",
+      "source": "tvOS/project.yml"
+    },
     "website/.gitignore": {
       "license": "MIT",
       "sha256": "4dbcd6497a1289b43a67d7ee7a7f59c95ffee584cc2f93f85173244703481918",
