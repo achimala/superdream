@@ -1,6 +1,9 @@
-"""Exercise the generator and bundle checks without Xcode or a cartridge."""
+"""Check generated settings, bundle layouts and the Catalyst artwork lookup."""
 from pathlib import Path
+import platform
+import plistlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -46,3 +49,39 @@ class MacBuild(unittest.TestCase):
                 shader.unlink()
                 with self.assertRaisesRegex(ValueError, "missing compiled shader"):
                     build.product(app)
+
+    @unittest.skipUnless(sys.platform == "darwin" and platform.machine() == "arm64",
+                         "requires the Apple silicon Mac Catalyst SDK")
+    def test_catalyst_library_artwork(self):
+        # Exercise the production property in a real bundle, without the emulator or a ROM.
+        library = (IOS / "Console/Library/Library.swift").read_text()
+        start = library.index("static let hardware =")
+        lookup = library[start:library.index("#else", start)]
+        sdk = Path(subprocess.check_output(
+            ["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip())
+        support = sdk / "System/iOSSupport"
+        with tempfile.TemporaryDirectory() as tmp:
+            contents = Path(tmp) / "Artwork.app/Contents"
+            exe = contents / "MacOS/Artwork"
+            exe.parent.mkdir(parents=True)
+            shutil.copytree(IOS / "Console/Hardware", contents / "Resources/Hardware")
+            info = dict(CFBundleExecutable=exe.name, CFBundlePackageType="APPL",
+                        CFBundleIdentifier="local.superdream.artwork-test")
+            (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+            source = Path(tmp) / "main.swift"
+            source.write_text("import Foundation\nenum Library {\n" + lookup + """
+}
+for path in ["deck/deck.json", "shelf/stills.bin"] {
+  let url = Library.hardware.appendingPathComponent(path)
+  guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty else {
+    print("Missing or empty artwork at " + url.path)
+    exit(1)
+  }
+}
+""")
+            subprocess.run([
+                "xcrun", "swiftc", "-sdk", sdk, "-target", "arm64-apple-ios18.0-macabi",
+                "-F", support / "System/Library/Frameworks", "-I", support / "usr/include",
+                "-L", support / "usr/lib", source, "-o", exe,
+            ], check=True)
+            subprocess.run([exe], check=True)
