@@ -16,11 +16,15 @@ static unsigned startTask(const GameReadPort *c) {
         if (!byte(c, task + 4)) continue;
         unsigned fn = word(c, task);
         // The field fade has redrawn Start and its cursor but has not yet
-        // switched the task back to the menu's input handler.
+        // switched the task back to the menu's input handler. Dex (0),
+        // Party (1), Bag (2), Trainer card (4), Option (6) and Pyramid
+        // Bag (12) all hand off through this uninitialized-task window.
+        // The action IDs and callbacks are identical in both ROMs.
         bool returned =
             fn == emeraldAddress(0x0809fa35) && !byte(c, task + 8) &&
-            (selectedStartAction(c, 1) || selectedStartAction(c, 4) ||
-             selectedStartAction(c, 6));
+            (selectedStartAction(c, 0) || selectedStartAction(c, 1) ||
+             selectedStartAction(c, 2) || selectedStartAction(c, 4) ||
+             selectedStartAction(c, 6) || selectedStartAction(c, 12));
         if ((fn == emeraldAddress(0x080af661) || returned) &&
             word(c, 0x0600f828) == 0xe2140000 &&
             word(c, 0x0600f838) == 0xe216e215)

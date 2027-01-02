@@ -42,3 +42,7 @@ class EmeraldTests(unittest.TestCase):
     def test_caught(self):
         self.probe("clang", "-ISources", "-I../../Platform/Core",
                    "Tests/Caught.c", "Sources/IndexBook.c")
+
+    def test_start_handoff(self):
+        self.probe("clang", "-ISources", "-I../../Platform/Core",
+                   "Tests/StartHandoff.c")
