@@ -3,6 +3,18 @@ import Foundation
 // A profile pose key, local event number and graphics ID are separate.
 // Never replace a doll using the ID of a different (possibly hidden) event.
 enum HumanCatalog {
+  // Battle poses have no live field graphic. Read the local trainer from
+  // SaveBlock2 even after restoring directly into a paired battle.
+  static func playerPitch(_ port: GameReadPort?) -> URL? {
+    guard let port, port.advanced, port.crc32 == 0x1f1c_08fb else { return nil }
+    let save = port.word(0x0300_5d90)
+    guard save & 3 == 0, (0x0200_0000...0x0203_fff7).contains(save) else { return nil }
+    let gender = port.byte(save + 8)
+    guard gender <= 1 else { return nil }
+    let id = gender == 1 ? 89 : 0
+    return content.appendingPathComponent("humans/\(id)Pitch", isDirectory: true)
+  }
+
   static func contestHall(_ map: Int32) -> Bool {
     map & 255 == 25 && (map >> 8 == 28 || (35...39).contains(map >> 8))
   }

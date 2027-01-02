@@ -1,3 +1,4 @@
+import "./latest.test.mjs";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
@@ -36,6 +37,7 @@ for (const [name, data] of files) await writeFile("dist/" + name, data);
 for (const name of [
   "index.html",
   "install.js",
+  "latest.mjs",
   "install.html",
   "install.css",
   "github.png",

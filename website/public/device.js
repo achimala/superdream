@@ -1,5 +1,7 @@
 import * as T from "./three.module.min.js";
 const host = document.querySelector("#stage");
+const film = host.querySelector("video");
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(24, 2, 0.1, 80);
 const body = new T.Group();
@@ -93,9 +95,17 @@ for (const [x, y] of [
 }
 disk(0.153, -2.67, 0.075, -0.448, 0.012, 0.008, 0xffe4c7);
 disk(0.17, -2.67, -1.67, -0.448, 0.012, 0.008, 0x1b1a25);
-const videoMap = new T.VideoTexture(film),
-  poster = new T.TextureLoader().load("forest.jpg");
-videoMap.colorSpace = poster.colorSpace = T.SRGBColorSpace;
+const videoMap = film ? new T.VideoTexture(film) : null;
+const poster = new T.TextureLoader().load(
+  film ? film.poster : host.querySelector("img").src,
+);
+poster.colorSpace = T.SRGBColorSpace;
+if (film) videoMap.colorSpace = T.SRGBColorSpace;
+else {
+  // The install page shows the upright library capture on a portrait phone.
+  poster.center.set(0.5, 0.5);
+  poster.rotation = Math.PI / 2;
+}
 // Both captures use the real iPhone viewport. Portrait frames are stored sideways.
 const displayWidth = 9.15;
 const glass = new T.ShapeGeometry(rect(displayWidth, 4.18, 0.56), 32);
@@ -147,7 +157,7 @@ const corners = Array.from(
 const point = new T.Vector3();
 function framePhone() {
   const halfHeight = Math.tan((camera.fov * Math.PI) / 360) * 0.965;
-  let distance = Math.max(12.8, 25.8 / camera.aspect);
+  let distance = film ? Math.max(12.8, 25.8 / camera.aspect) : 0;
   for (const corner of corners) {
     point.copy(corner).applyQuaternion(body.quaternion).add(body.position);
     distance = Math.max(
@@ -202,6 +212,21 @@ function render(now) {
   if (now - last < 15) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (!film) {
+    if (!renderer || !poster.image || host.getBoundingClientRect().bottom < 0)
+      return;
+    tilt.lerp(mouse, 1 - Math.exp(-dt * 4));
+    const t = motion.matches ? 0 : now / 1000;
+    body.rotation.z = -Math.PI / 2 - 0.08 + Math.sin(t) * 0.02;
+    body.rotation.y = -0.28 + (motion.matches ? 0 : tilt.x * 0.12);
+    body.rotation.x = 0.05 + (motion.matches ? 0 : tilt.y * 0.08);
+    body.position.y = Math.sin(t * 1.4) * 0.08;
+    homeBar.visible = false;
+    framePhone();
+    renderer.render(scene, camera);
+    host.classList.add("ready");
+    return;
+  }
   const t = film.currentTime;
   const portrait = t >= enter && t < leave;
   if (!renderer) {

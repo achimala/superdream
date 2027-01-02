@@ -6,44 +6,51 @@
   <title>Install superdream on iPhone</title>
   <link rel="icon" href="/icon.png" />
   <link rel="stylesheet" href="/install.css" />
-  <header>
-    <a href="/"
-      ><img src="/icon.png" width="36" height="36" alt="" />superdream</a
-    ><a href="#help">Help ↓</a>
-  </header>
-  <main>
-    <h1>Install on iPhone</h1>
-    <p class="intro">
-      You’ll need iOS 18 or later, a USB data cable, a computer and a free Apple
-      Account. No jailbreak needed.
-    </p>
-    <div id="phone" hidden>
-      Open <strong>superdream.app/install</strong> on your computer.
-      <button id="copyLink">Copy link</button>
+  <div class="scene">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <header>
+      <a href="/" aria-label="superdream home">← Home</a
+      ><a href="#help">Get help ↓</a>
+    </header>
+    <div class="hero">
+      <div class="lead">
+        <a href="/" aria-label="superdream"
+          ><canvas id="title" aria-hidden="true"></canvas
+        ></a>
+        <h1>Install on iPhone</h1>
+        <p class="intro">
+          iOS 18+ · Windows or Mac · USB cable<br />Free Apple Account. No
+          jailbreak required.
+        </p>
+        <div id="release" aria-live="polite">Checking for the latest IPA…</div>
+        <div id="phone" hidden>
+          Install from your computer.
+          <button id="copyLink">Copy guide link</button>
+        </div>
+      </div>
+      <div id="stage" aria-hidden="true"><img src="/library.jpg" alt="" /></div>
     </div>
+  </div>
+  <main>
     <nav aria-label="Installation method">
-      <a href="#windows">Windows</a><a href="#mac">Mac</a
-      ><a href="#xcode">Mac + Xcode</a>
+      <a href="#windows">Windows</a><a href="#mac">Mac</a>
     </nav>
+    <a class="alternative" href="#xcode">Build with Xcode instead ↗</a>
     <noscript
       ><p>
-        Turn on JavaScript to switch guides, or use the
+        <a href="https://github.com/achimala/superdream/releases"
+          >Check GitHub Releases</a
+        >
+        for an IPA or
         <a href="https://github.com/achimala/superdream#install-on-your-iphone"
-          >source instructions on GitHub</a
+          >build from source</a
         >.
       </p></noscript
     >
     <div id="side">
-      <p class="method">
-        Use Sideloadly to install the app. A free Apple Account needs a refresh
-        every seven days.
-      </p>
-      <aside aria-live="polite" id="release">
-        Checking GitHub for a public iPhone download…
-      </aside>
       <section class="windows">
         <div>
-          <h2>Set up Sideloadly</h2>
+          <h2>Install Sideloadly</h2>
           <p>
             On your PC, choose <strong>Windows</strong> on the
             <a href="https://sideloadly.io/" target="_blank" rel="noopener"
@@ -56,7 +63,7 @@
             you use the Microsoft Store versions, make sure your files are
             synced and backed up before switching.
           </p>
-          <p>Install both, then download, install and open Sideloadly.</p>
+          <p>Install both, then download and open Sideloadly.</p>
         </div>
         <figure>
           <a href="/drivers.png" target="_blank"
@@ -69,7 +76,7 @@
       </section>
       <section class="mac">
         <div>
-          <h2>Open Sideloadly on your Mac</h2>
+          <h2>Install Sideloadly</h2>
           <p>
             Choose <strong>macOS</strong> on the
             <a href="https://sideloadly.io/" target="_blank" rel="noopener"
@@ -92,7 +99,7 @@
       </section>
       <section>
         <div>
-          <h2>Connect and install</h2>
+          <h2>Install superdream</h2>
           <ol>
             <li>
               Unlock your iPhone, connect it by USB and tap
@@ -100,9 +107,8 @@
               <strong>iDevice</strong>.
             </li>
             <li>
-              Drag the downloaded <strong>.ipa</strong> onto the IPA icon on the
-              left. Check that the filename starts with
-              <strong>superdream</strong>.
+              Drag <strong id="filename">the superdream .ipa</strong> from
+              Downloads onto the IPA icon on the left.
             </li>
             <li>
               Enter your Apple Account in Sideloadly and click
@@ -242,9 +248,8 @@
       <div>
         <h2>Open superdream</h2>
         <p>
-          Tap the purple superdream icon on your iPhone. When you see
-          <strong>Choose game</strong> or <strong>Import from Files</strong>,
-          installation is complete.
+          Tap the purple icon on your iPhone. When you see
+          <strong>Choose game</strong>, you’re ready.
         </p>
         <details>
           <summary>Developer Mode required?</summary>
@@ -315,5 +320,7 @@
       </p>
     </footer>
   </main>
-  <script src="/install.js"></script>
+  <script src="/sky.js"></script>
+  <script type="module" src="/install.js"></script>
+  <script type="module" src="/device.js"></script>
 </html>

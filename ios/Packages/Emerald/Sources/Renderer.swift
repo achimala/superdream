@@ -607,6 +607,24 @@ final class Renderer {
     return try? TownAssets(gpu.queue.device, root: url, lighting: town)
   }
 
+  // Choose a complete performance before staging the ball. A missing or
+  // unloadable optional costume leaves the embedded throw and grip together.
+  private func playerPitch(_ town: TownAssets) -> TownAssets? {
+    guard let url = HumanCatalog.playerPitch(gameReadFrame()?.pointee),
+      !unavailable.contains(url) else { return nil }
+    if let cached = people[url] { return cached }
+    guard let pack = person(url, town: town),
+      let grip = pack.scene.grip, grip.count == 13, grip.allSatisfy({ $0.count == 3 }),
+      !pack.scene.chunks.isEmpty,
+      pack.scene.chunks.allSatisfy({ $0.actor == 410 && $0.poses == 13 })
+    else {
+      unavailable.insert(url)
+      return nil
+    }
+    people[url] = pack
+    return pack
+  }
+
   private func keep(_ pack: TownAssets, at url: URL) {
     let budget = 16 * 1024 * 1024
     // Shadow, probes and maps[0] are shared with the field.
@@ -1715,7 +1733,11 @@ final class Renderer {
       let destination = regionDestination()
       expectWarp(destination, town)
       let profile = game.profile as? EmeraldProfile
-      if let grip = rescue?.scene.grip {
+      let event = profile?.encounter
+      let doubles = game.pairCamera
+      let stage = doubles != nil || (event?.mode ?? 0) > 0 || event?.departing == true
+      let pitcher = stage ? playerPitch(town) : nil
+      if let grip = pitcher?.scene.grip ?? rescue?.scene.grip {
         if game.pair.rendersBattle { game.pair.stageThrow(grip, &poses) }
         else { profile?.encounter.stageThrow(grip, &poses) }
       }
@@ -1728,12 +1750,9 @@ final class Renderer {
           max(-1.95, min(1.95, (midpoint.x - position.x) * 0.46)) * reach
           * min(1, Float(width / height) * 1.3)
       }
-      let event = profile?.encounter
       let screen = V2(Float(w), Float(h))
       let repeatShot = strike.flatMap { battleMotion.sameTick($0, screen) }
-      let doubles = game.pairCamera
       let repeatedPair = animatePair ? pairMotion.sameTick(game) : nil
-      let stage = doubles != nil || (event?.mode ?? 0) > 0 || event?.departing == true
       // Paired battles own a different reader and outlive either trainer’s
       // first fighter. Use the saved origin for the entire match.
       let arena = arena(event, doubles == nil ? nil : game.pair)
@@ -1807,6 +1826,12 @@ final class Renderer {
       humanPoses.removeAll(keepingCapacity: true)
       replaced.removeAll(keepingCapacity: true)
       expressions.removeAll(keepingCapacity: true)
+      if let pitcher {
+        // Keep the same mesh through the battle, including the gap between
+        // sending out a partner and reaching for the next ball.
+        humanPoses[ObjectIdentifier(pitcher)] = [410]
+        replaced.insert(410)
+      }
       if !stage || poses[8135] != nil || poses[8136] != nil, let profile {
         var props = map.map { PropCatalog.instances(in: $0, poses: &poses) } ?? [:]
         falls?.stage(&poses)

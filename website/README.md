@@ -47,8 +47,9 @@ and run `python3 -B tools/check_source.py` from the repository root before pushi
 
 The home page links to `/install`. Share `/install#windows`, `/install#mac` or
 `/install#xcode` to select a method. The guide checks public GitHub releases
-without credentials. It links the first published app tag with a matching
-uploaded IPA, including prereleases. If no IPA is public it offers the Xcode
+without credentials. It links the highest version with a matching uploaded IPA, including betas. A stable
+release wins over its own beta. The build tests this ordering and excludes
+graphics, drafts, mismatched filenames and incomplete uploads. If no IPA is public it offers the Xcode
 route. If GitHub is unavailable, it links to Releases for manual selection.
 
 Screenshots illustrate the installation steps. The Windows prerequisites and

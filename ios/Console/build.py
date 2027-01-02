@@ -18,7 +18,7 @@ from typing import NamedTuple
 IOS = Path(__file__).resolve().parents[1]
 APP = "superdream"
 CLASSIC = "superdream classic"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.1"
 OFFICIAL_ID = "ai.dreamslate.superdream"
 SHELF_SHADER = "Console/Library/HoloSurface.metal"
 HOST = (

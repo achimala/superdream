@@ -595,8 +595,8 @@ final class PairedBattle {
     // A replacement has one near-side throw and a shorter release.
     // Follow the command, even if the player advances the text early.
     let t = max(0, entry.throwAge - (entry.resending ? 0 : 16))
-    let (hand, palm, drive) = Encounter.pitch(grip, base: base, angle: 2.99, t: t,
-                                             clock: entry.age, poses: &poses)
+    let (hand, palm) = Encounter.pitch(grip, base: base, angle: 2.99, t: t,
+                                      clock: entry.age, poses: &poses)
     let split = state.battle.partner.partySize != 0
     let marks = Self.marks
     for i in [1, 3, 0, 2] where !entry.resending || i == 0 {
@@ -620,7 +620,7 @@ final class PairedBattle {
       let side: Float = i == 3 ? -1 : 1
       let source = held ? hand + V2(i == 2 ? 0.12 : 0, 0)
         : target + V2(side * 2.18, near ? 1.94 : -1.16)
-      let y = held ? palm - drive * 0.045 + (i == 2 ? -0.04 : 0) : 1.18
+      let y = held ? palm + (i == 2 ? -0.04 : 0) : 1.18
       let apex: Float = near ? (i == 0 ? 0.65 : 0.93) : 0.52
       let height = y + (0.72 - y) * u + 4 * apex * u * (1 - u)
       let open = smooth(after ?? -1, -1, 4)

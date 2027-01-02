@@ -17,9 +17,14 @@
       "sha256": "3f28225fccf89c51d66066a2632b522e3a42ca2cd459bed0c47e638903d06dfa",
       "source": ".github/PULL_REQUEST_TEMPLATE.md"
     },
+    ".github/workflows/release.yml": {
+      "license": "MIT",
+      "sha256": "0f445419fe45c9728bee35c6ae06dd6d8ab709ff2b702c4321c88e3e0d9d932f",
+      "source": ".github/workflows/release.yml"
+    },
     ".github/workflows/source.yml": {
       "license": "MIT",
-      "sha256": "406b1b9cd82a2024c0f29ffb309b10793960af7f3b88b8092424c06fd1fbc152",
+      "sha256": "8b75dba6afd0bfb6fd0e0a6fde4656d650251443667f0dd9b76b3d18525decfa",
       "source": "tools/licensing/source.yml"
     },
     ".github/workflows/website.yml": {
@@ -44,7 +49,7 @@
     },
     "DEPENDENCY_REBUILD.md": {
       "license": "MIT",
-      "sha256": "75c5638beaec46bb99f93e225510d3cafcd456fe12bafedb1e69a1c72fd36397",
+      "sha256": "66fa76970f86a6fca03c8846c5097bcd025d904ccc2eb8b70d76707e815ff023",
       "source": "tools/licensing/REBUILD.md"
     },
     "LICENSE": {
@@ -74,8 +79,13 @@
     },
     "README.md": {
       "license": "MIT",
-      "sha256": "c289e01ecec933eb8ec8f27a8b339343754c86952406bee19df5ed187362de3c",
+      "sha256": "2557236481db0c529bf3d04e05b0bffd937634b19629668a6b073acb9a15ef7a",
       "source": "README.md"
+    },
+    "RELEASE.md": {
+      "license": "MIT",
+      "sha256": "f6de510f6427a2040b2459fc0465e4dcb5df36936734c129cdb18dd1ad82c24b",
+      "source": "RELEASE.md"
     },
     "REVISION": {
       "license": "MIT",
@@ -99,12 +109,12 @@
     },
     "assets/Emerald/inventory.json": {
       "license": "CC-BY-NC-4.0",
-      "sha256": "2fd590febbfe62eb96eea15a2e4a5467bb381972ebf26daacea4fd222e5dad0d",
+      "sha256": "c865ccfcca807d146136c314a8ecf3b70424e28fa669102feca7094892e4b42d",
       "source": "assets/Emerald/inventory.json"
     },
     "assets/Emerald/rights.json": {
       "license": "CC-BY-NC-4.0",
-      "sha256": "132c3d8fdbb3d55046f51cc76b4cce5391470c719d50de4d1bdeb20361757078",
+      "sha256": "7fc2ef2117937c111349142b0d23284445f4bf6224ff3b0833215bbedb4c97eb",
       "source": "assets/Emerald/rights.json"
     },
     "branding/superdream/AppIcon.icon/Assets/Keys.svg": {
@@ -134,12 +144,12 @@
     },
     "ios/Console/AppSettings.swift": {
       "license": "MIT",
-      "sha256": "1afaa59d625119d03a9d518bb64dc96e53e5a957c3547f8abdba7655f6d09950",
+      "sha256": "e1cc3b61a706dfb40b657ecb356f05596022d5a3cdd2af7c8233a8b51a4746a2",
       "source": "ios/Console/AppSettings.swift"
     },
     "ios/Console/AppUpdates.swift": {
       "license": "MIT",
-      "sha256": "f18d44c2b4a348d3dba97c3df8e20fa4df1a1d5f8a322ec00a69610448081782",
+      "sha256": "932298f0130e6009cf08e59cf08c007aa2793d4405e722c796f3210c26e5e0e9",
       "source": "ios/Console/AppUpdates.swift"
     },
     "ios/Console/ArtworkGallery.swift": {
@@ -1144,7 +1154,7 @@
     },
     "ios/Console/PackDownload.swift": {
       "license": "MIT",
-      "sha256": "7ad53f1299b367e9d82dec9dcc84431cef3f608edc86ecb6af66f2482bb6c48e",
+      "sha256": "183d3830c87b050620b0eb61e7e6d7512c0d4db87ea036f38095b0561a5a2b2a",
       "source": "ios/Console/PackDownload.swift"
     },
     "ios/Console/Package.swift": {
@@ -1169,7 +1179,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "eed8e0511edeb90ab7d915d2cf580974d7f8225ce1a26d9fa970703e55da3837",
+      "sha256": "5e0728f802715d70c5712040e0b7c9b1e672ae92b7228bd8c1bbcc3afecf035c",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -1209,7 +1219,7 @@
     },
     "ios/Packages/Emerald/ArtworkCheck.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "4f187c7d94dd58c961aeffc090990098dc6aa2caa17f86a9cde49208243e52c3",
+      "sha256": "5e9a0c7f431aa4c15034045e324e15c57672936a6365ee68bd5a728f3e040161",
       "source": "ios/Packages/Emerald/ArtworkCheck.swift"
     },
     "ios/Packages/Emerald/Cartridge.swift": {
@@ -2279,7 +2289,7 @@
     },
     "ios/Packages/Emerald/Sources/Encounter.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "acd80aba5e86d003a2c87452dc315df77c69f93ccf8116fe874b6361775b2547",
+      "sha256": "f3dacb0913ebbee287669f710ace414e2d92851ae33478c3177b268afd69b0a1",
       "source": "ios/Packages/Emerald/Sources/Encounter.swift"
     },
     "ios/Packages/Emerald/Sources/EncounterHUD.swift": {
@@ -2779,7 +2789,7 @@
     },
     "ios/Packages/Emerald/Sources/HumanCatalog.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "f8f57323071a3ecf9e6144b254f3799cbb10de045150df67dd3cc6671c705804",
+      "sha256": "c4c20090b31895756ab7661f5278f9512355d0db3fb07b74856d41e151f0ef97",
       "source": "ios/Packages/Emerald/Sources/HumanCatalog.swift"
     },
     "ios/Packages/Emerald/Sources/HuntailRig.swift": {
@@ -3249,7 +3259,7 @@
     },
     "ios/Packages/Emerald/Sources/MoveCameraFinish.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "c5d8df2e494c61fc772f91832d75a7ecb2e72b0df07b6cc4c6c192160590188a",
+      "sha256": "2268b2e874d14035ef0b2e70a5b41364c0dca2bd1b0de114de988cd57dd84090",
       "source": "ios/Packages/Emerald/Sources/MoveCameraFinish.swift"
     },
     "ios/Packages/Emerald/Sources/MoveCanine.swift": {
@@ -4179,7 +4189,7 @@
     },
     "ios/Packages/Emerald/Sources/PairedBattle.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "7c94e56eacf780a67879f39752fa00fbb6b8534aeac261972fd4044b324f8b41",
+      "sha256": "4c338f6c4881f039be42c2e43f30720d463fd44d6a00bf29a8d4eafe41a365ba",
       "source": "ios/Packages/Emerald/Sources/PairedBattle.swift"
     },
     "ios/Packages/Emerald/Sources/PartnerSelect.c": {
@@ -4424,7 +4434,7 @@
     },
     "ios/Packages/Emerald/Sources/Renderer.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "2d647379a94e2bcf03dd446d2ef2d9555f152eae623818cad58895d36ebfdd2d",
+      "sha256": "d1087fca4992fc8d74ac28d0c446412a514d294ab5a1ab2fb2bd10c1c132f7e5",
       "source": "ios/Packages/Emerald/Sources/Renderer.swift"
     },
     "ios/Packages/Emerald/Sources/RescueRig.swift": {
@@ -5487,6 +5497,11 @@
       "sha256": "4398d517ed6e9d998b5af2c58ac63c4d4a2e0d4421daa3c0ad05c7d5fbd7fe78",
       "source": "ios/Tests/PackDownloadProbe.swift"
     },
+    "ios/Tests/ReleaseProbe.swift": {
+      "license": "MIT",
+      "sha256": "43ea71593b31712be929a0a201974326b89bc2e39f7818df75e2327ed4428ebb",
+      "source": "ios/Tests/ReleaseProbe.swift"
+    },
     "ios/Tests/SessionProbe.swift": {
       "license": "MIT",
       "sha256": "2a6f40978995a5091f5b3bc10153e449629d67de5c5b59ee71c5cb68556d7d1f",
@@ -5507,6 +5522,11 @@
       "sha256": "f5f7a6543004c6ddcc2d11176c4a5772e0459e8a9767cc46eb8b83459e436d1f",
       "source": "ios/Tests/test_pack_download.py"
     },
+    "ios/Tests/test_release.py": {
+      "license": "MIT",
+      "sha256": "cdc6372ec71b1cdf7e04796b0d1208806e786014f029c72f072f64c180091029",
+      "source": "ios/Tests/test_release.py"
+    },
     "ios/Tests/test_session.py": {
       "license": "MIT",
       "sha256": "97de0e94338737ea24f598cc5a27d4765654810e461d90a886c1b578037446da",
@@ -5519,7 +5539,7 @@
     },
     "ios/Tools/PACKS.md": {
       "license": "MIT",
-      "sha256": "835c78e28cea1fa5e349698ad26d8a34edabd9cb71b58c3fd9d5f3774dfe44c6",
+      "sha256": "f7801223b79eacebad551b5c491574645b7d2291f08b270f696ce8b5004f0060",
       "source": "ios/Tools/PACKS.md"
     },
     "ios/Tools/checkModels.swift": {
@@ -7427,6 +7447,11 @@
       "sha256": "303541cc6d5d2c01ba4f8f5c2ed54821f7ca6ec097637dff4c56a05946b6e029",
       "source": "tools/emerald-world/world/livekit/native.mjs"
     },
+    "tools/release_ipa.py": {
+      "license": "MIT",
+      "sha256": "c65200476c2a235e650d84749a61742ee74f3e054411a75a2f5fbd052049d52d",
+      "source": "tools/release_ipa.py"
+    },
     "website/.gitignore": {
       "license": "MIT",
       "sha256": "4dbcd6497a1289b43a67d7ee7a7f59c95ffee584cc2f93f85173244703481918",
@@ -7434,13 +7459,18 @@
     },
     "website/README.md": {
       "license": "MIT",
-      "sha256": "447ab2c91f66a5e107deffd2a95d4c385a3a0eabcfb22db96088b97ca8b6476a",
+      "sha256": "7e48f1cb461baf7a6a4f9bedf475ee25c70b77a1a027df6bed47d93b9fa676d1",
       "source": "website/README.md"
     },
     "website/build.mjs": {
       "license": "MIT",
-      "sha256": "a9e79b0790ccdb7f64372be84cf2993efce4eaa8db74da6915f5d903d9178cb3",
+      "sha256": "42125d62fd538af3f6b1886f3600a481e098962dfc7da5d0e8e77483e9a4220b",
       "source": "website/build.mjs"
+    },
+    "website/latest.test.mjs": {
+      "license": "MIT",
+      "sha256": "b8064ac0805baa150c7348a472cedabeb35aef68e500bae43d94049fd5cae247",
+      "source": "website/latest.test.mjs"
     },
     "website/package-lock.json": {
       "license": "MIT",
@@ -7459,7 +7489,7 @@
     },
     "website/public/device.js": {
       "license": "MIT",
-      "sha256": "de41174f95649d496a059cd62789a91e55530295cbc84c667e4fba12031f6600",
+      "sha256": "18201de5129f821d24fa8cc2e0b5e45594409d41120ce4bff049118c78d584c8",
       "source": "website/public/device.js"
     },
     "website/public/drivers.png": {
@@ -7479,18 +7509,23 @@
     },
     "website/public/install.css": {
       "license": "MIT",
-      "sha256": "881ac0a4ee7dd7e0f8d59d27306044c2d50bccfabf9deb7c46228f7c25364803",
+      "sha256": "efbd331400b620f4f9632f33f61d8f57132a49ddef4bc505ba356e80134b3924",
       "source": "website/public/install.css"
     },
     "website/public/install.html": {
       "license": "MIT",
-      "sha256": "e99428d8088bcff1ed607c534449d2be7929b90ce132c4cbec1e5a9ba559e19d",
+      "sha256": "b5d745a251587ecbf2c0d1b9f0110c34167122900295ebd6a9bafa0a8e63ae5e",
       "source": "website/public/install.html"
     },
     "website/public/install.js": {
       "license": "MIT",
-      "sha256": "0245e4b3129480a1515d48e60b6efc4bf0481d9a7ff927cd21cbe5d84649c50c",
+      "sha256": "f41cd8b627f75e6cdeb357a91feaa015ca22d0be3867e7b4ef43d27ec325807b",
       "source": "website/public/install.js"
+    },
+    "website/public/latest.mjs": {
+      "license": "MIT",
+      "sha256": "d48224913b10291304336ddfd4148eac0e3d8eea39ae01f3fe02ace621f119c4",
+      "source": "website/public/latest.mjs"
     },
     "website/public/library.jpg": {
       "license": "LicenseRef-UI-Screenshot",
@@ -7504,7 +7539,7 @@
     },
     "website/public/sky.js": {
       "license": "MIT",
-      "sha256": "71a5bc81746353d188ed79c7159866c078583dc2efa9c99a8af5f9cdc3e5a5fe",
+      "sha256": "eaa55bd67120273f79649885ba45fe04f50ac4f408646626d7e97429935cf7c6",
       "source": "website/public/sky.js"
     },
     "website/public/style.css": {

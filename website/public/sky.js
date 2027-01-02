@@ -122,7 +122,7 @@ function landscape() {
     c.globalAlpha = 1;
   }
   draw();
-  if (!still.matches)
+  if (film && !still.matches)
     timer = setInterval(() => {
       if (!document.hidden && !film.paused) draw();
     }, 150);

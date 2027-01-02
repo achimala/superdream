@@ -729,25 +729,35 @@ final class Encounter {
     return blink < 6 ? shut : .zero
   }
 
-  // Singles and doubles share the baked trainer mesh and palm socket.
+  // The grip is in the mesh's local space. Match actor 410 in Field.metal
+  // after blending frames, including the stride when the hand drops low.
+  static func palm(_ grip: [[Float]], base: V2, angle: Float, phase: Float, drive: Float)
+    -> (hand: V2, height: Float)
+  {
+    let a = min(grip.count - 2, Int(phase))
+    let joint = SIMD3<Float>(grip[a])
+    var p = joint + (SIMD3<Float>(grip[a + 1]) - joint) * (phase - Float(a))
+    let stride = smooth(abs(p.x), 0.07, 0.19) * (1 - smooth(p.y, 0.2, 0.81))
+    p.z += stride * (p.x < 0 ? -1 : 1) * (0.09 + 0.11 * drive)
+    p.y -= smooth(p.y, 0.04, 0.78) * 0.045 * drive
+    p.z += smooth(p.y, 0.13, 1.34) * 0.13 * drive
+    let c = cos(angle), s = sin(angle)
+    return (base + V2(p.x * c + p.z * s, p.z * c - p.x * s), p.y)
+  }
+
+  // Singles and doubles share the mounted trainer mesh and palm socket.
   // At pose six the arm carries through while the ball leaves the hand.
   static func pitch(_ grip: [[Float]], base: V2, angle: Float, t: Float, clock: Float,
-                    poses: inout [Int32: Pose]) -> (hand: V2, height: Float, drive: Float) {
+                    poses: inout [Int32: Pose]) -> (hand: V2, height: Float) {
     let waiting: Float = 0.42 * (1 + sin(clock * 0.046)) * (1 - smooth(t, 0, 12))
     let phase = waiting + min(12, t < 18 ? t / 6 : t < 30 ? 3 + (t - 18) / 4 : 6 + (t - 30) / 4)
     let drive = smooth(t, 14, 32) * (1 - smooth(t, 36, 58))
     poses[410] = Pose(
       position: base, action: SIMD4<Float>(drive, 0, 0, 0), yaw: angle, phase: phase)
-    let a = min(5, Int(phase))
-    let joint = SIMD3<Float>(grip[a])
-    let local = joint + (SIMD3<Float>(grip[a + 1]) - joint) * min(1, phase - Float(a))
-    let hipShift = 0.13 * drive * smooth(local.y, 0.13, 1.34)
-    let hand =
-      base
-      + V2(
-        local.x * cos(angle) + (local.z + hipShift) * sin(angle),
-        (local.z + hipShift) * cos(angle) - local.x * sin(angle))
-    return (hand, local.y, drive)
+    // Once released, the flight starts at the same point even if a draw
+    // skips frame 30 or the trainer is already recovering from the throw.
+    return palm(grip, base: base, angle: angle, phase: min(phase, 6),
+                drive: t > 30 ? smooth(30, 14, 32) : drive)
   }
 
   func stageThrow(_ grip: [[Float]], _ poses: inout [Int32: Pose]) {
@@ -761,11 +771,7 @@ final class Encounter {
       let base = Capture.stand
       let clock = Float(tick)
       let live = Self.pitch(grip, base: base, angle: 1.32, t: swing, clock: clock, poses: &poses)
-      var spare = [Int32: Pose]()
-      let free =
-        swing <= 30
-        ? live : Self.pitch(grip, base: base, angle: 1.32, t: 30, clock: clock, poses: &spare)
-      duel.capture?.hand = SIMD3(free.hand.x, free.height, free.hand.y)
+      duel.capture?.hand = SIMD3(live.hand.x, live.height, live.hand.y)
       if swing <= 30 {
         var ball =
           poses[401]
@@ -783,13 +789,13 @@ final class Encounter {
       return
     }
     let t = throwTime
-    let (hand, palm, drive) = Self.pitch(grip, base: V2(7.24, 15.52), angle: 1.32, t: t,
-                                        clock: Float(tick), poses: &poses)
+    let (hand, palm) = Self.pitch(grip, base: V2(7.24, 15.52), angle: 1.32, t: t,
+                                 clock: Float(tick), poses: &poses)
     guard departing || inBattle, t < 61 else { return }
     let id = Int32(401 + starter)
     let u = max(0, min(1, (t - 30) / 22))
     let pos = hand + (V2(8.96, 15.78) - hand) * u
-    let height = palm - drive * 0.045 * (1 - u) + (0.78 - palm) * u + 4 * u * (1 - u) * 0.52
+    let height = palm + (0.78 - palm) * u + 4 * u * (1 - u) * 0.52
     let pickup = inBattle ? 1 : smooth(Float(departure), 30, 106)
     let from = V2(10 + Float(starter - 1) * 1.61, 16.33)
     let place = from + (pos - from) * pickup
