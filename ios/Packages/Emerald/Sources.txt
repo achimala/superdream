@@ -355,6 +355,7 @@ LotteryHUD.swift
 LoudredRig.swift
 LunatoneRig.swift
 MachopRig.swift
+MacSupport.swift
 MagbyRig.swift
 MagcargoRig.swift
 MagnemiteRig.swift

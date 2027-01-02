@@ -16,6 +16,7 @@ URL = f"https://codeload.github.com/google/draco/tar.gz/refs/tags/{VERSION}"
 DIGEST = "5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148"
 TARGETS = {
     "macosx": "arm64-apple-macosx13.0",
+    "maccatalyst": "arm64-apple-ios18.0-macabi",
     "iphoneos": "arm64-apple-ios18.0",
     "iphonesimulator": "arm64-apple-ios18.0-simulator",
 }
@@ -148,9 +149,11 @@ def sources(archive, work):
 
 
 def build(sdk):
+    xcrun_sdk = "macosx" if sdk == "maccatalyst" else sdk
+    out_dir = "macosx" if sdk == "maccatalyst" else sdk
     def tool(*args):
         return subprocess.check_output(
-            ["xcrun", "--sdk", sdk, *args], text=True
+            ["xcrun", "--sdk", xcrun_sdk, *args], text=True
         ).strip()
 
     compiler = tool("--find", "clang++")
@@ -166,7 +169,7 @@ def build(sdk):
         "-DNDEBUG",
         "-fvisibility-inlines-hidden",
     ]
-    output = ROOT / ".local" / sdk / "libdracodec.a"
+    output = ROOT / ".local" / out_dir / "libdracodec.a"
     stamp = output.with_suffix(".sha256")
     inputs = (
         flags,

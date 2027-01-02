@@ -22,6 +22,14 @@ for device pairing or Developer Mode.
 For an arm64 iPhone simulator, run `./setup simulator` in place of `./setup`
 and pick an installed simulator in Xcode. You can skip device signing.
 
+For a native Apple silicon Mac window (Mac Catalyst), run `./setup mac` in
+place of `./setup`, open `ios/superdream.xcodeproj`, select **My Mac (Mac
+Catalyst)** as the destination and press **Run** (or build from Terminal with
+ad-hoc signing: `xcodebuild -project ios/superdream.xcodeproj -scheme
+superdream -configuration Release -destination 'platform=macOS,variant=Mac
+Catalyst' CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build`). Running
+`./setup` again restores the default iPhone project.
+
 ### Keep your saves
 
 Before deleting the app or switching builds, save in-game and return to
