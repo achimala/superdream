@@ -360,11 +360,24 @@ public final class I18n: @unchecked Sendable {
     }
   }
 
+  private static let maxImportBytes = 32 << 20
+
   @discardableResult
   public func importPack(from url: URL) throws -> PackInfo {
     let accessed = url.startAccessingSecurityScopedResource()
     defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-    guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count <= 32 << 20 else {
+    if let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+      let fileSize = values.fileSize, fileSize > Self.maxImportBytes
+    {
+      throw ImportError.unreadable
+    }
+    guard let handle = try? FileHandle(forReadingFrom: url) else {
+      throw ImportError.unreadable
+    }
+    defer { try? handle.close() }
+    guard let data = try? handle.read(upToCount: Self.maxImportBytes + 1),
+      !data.isEmpty, data.count <= Self.maxImportBytes
+    else {
       throw ImportError.unreadable
     }
     guard let raw = try? JSONDecoder().decode(RawPack.self, from: data), raw.schema == 1 else {

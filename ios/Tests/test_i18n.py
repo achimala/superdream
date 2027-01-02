@@ -23,9 +23,10 @@ struct I18nProbe {
 
   static func main() {
     let args = CommandLine.arguments
-    guard args.count >= 3 else { fail("missing fixture paths") }
+    guard args.count >= 4 else { fail("missing fixture paths") }
     let packURL = URL(fileURLWithPath: args[1])
     let badURL = URL(fileURLWithPath: args[2])
+    let hugeURL = URL(fileURLWithPath: args[3])
 
     // 1. Default English passthrough
     I18n.shared.setLanguage("en")
@@ -64,7 +65,22 @@ struct I18nProbe {
     let safeShort = I18n.game("emerald", paragraph: "Hello A! Welcome to Littleroot.", playerName: "A", isGirl: false)
     expect(!safeShort.contains("{PLAYER}"), "short name leaked placeholder: \(safeShort)")
 
-    // 8. Clean up external pack
+    // 8. Rejected imports (invalid schema or >32 MiB oversized file) must leave active pack unchanged
+    do {
+      _ = try I18n.shared.importPack(from: badURL)
+      fail("invalid schema import should have thrown while pack is active")
+    } catch {}
+    expect(I18n.shared.activeCode == "zz-Test", "invalid import mutated activeCode: \(I18n.shared.activeCode)")
+    expect(I18n.ui("Settings") == "设置", "invalid import broke active pack translations")
+
+    do {
+      _ = try I18n.shared.importPack(from: hugeURL)
+      fail("oversized (>32 MiB) import should have thrown")
+    } catch {}
+    expect(I18n.shared.activeCode == "zz-Test", "oversized import mutated activeCode: \(I18n.shared.activeCode)")
+    expect(I18n.ui("Settings") == "设置", "oversized import broke active pack translations")
+
+    // 9. Clean up external pack
     I18n.shared.removeExternalPack("zz-Test")
     I18n.shared.setLanguage("en")
     expect(I18n.ui("Settings") == "Settings", "reset to English failed")
@@ -129,9 +145,12 @@ class I18nEngineTests(unittest.TestCase):
             }
             pack_path.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
             bad_path.write_text(json.dumps({"schema": 99}), encoding="utf-8")
+            huge_path = Path(td) / "huge.json"
+            with open(huge_path, "wb") as fp:
+                fp.truncate((32 << 20) + 16)
 
             res = subprocess.run(
-                [str(self.probe), str(pack_path), str(bad_path)],
+                [str(self.probe), str(pack_path), str(bad_path), str(huge_path)],
                 text=True,
                 capture_output=True,
             )
