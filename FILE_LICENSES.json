@@ -2329,7 +2329,7 @@
     },
     "ios/Packages/Emerald/Sources/Field.metal": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "195bdf9637eb39d6d363338701508c972893950927316b83712b74d723fe25d1",
+      "sha256": "d4f7dfefa89ed46bb8b93009b79edbaee32b60f5525d64a7b3b40a04e76ea56d",
       "source": "ios/Packages/Emerald/Sources/Field.metal"
     },
     "ios/Packages/Emerald/Sources/FieldBloom.c": {
@@ -4374,7 +4374,7 @@
     },
     "ios/Packages/Emerald/Sources/Renderer.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "0bdc078e454f6ce6ae619a33fa9ca3f6e8782e9c887c4edd27d900b5490398b9",
+      "sha256": "c732ed7c34dc94a453fe4352674ce8395738de1311c6356ba6a2dc7874864843",
       "source": "ios/Packages/Emerald/Sources/Renderer.swift"
     },
     "ios/Packages/Emerald/Sources/RescueRig.swift": {
@@ -6604,7 +6604,7 @@
     },
     "tools/emerald-world/scenery/regions/1.4.mjs": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "bda332b82e7fad64791cf07bcf9ee0d45926b10f7b1f98d6844de12dd265117b",
+      "sha256": "5f2d6863aba1f6b77ddfd2740ff48d17e93ac2b548a983edc82236cd10d286f0",
       "source": "tools/emerald-world/scenery/regions/1.4.mjs"
     },
     "tools/emerald-world/scenery/regions/10.0.mjs": {
