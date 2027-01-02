@@ -197,7 +197,7 @@ final class TouchTag: UIControl {
 
 /// Menu, registered item, library and the original picture.
 final class TouchMark: UIControl {
-  enum Glyph { case menu, cartridge, options(Bool), speed(Int), word(String), pixels(CGImage) }
+  enum Glyph { case menu, cartridge, options(Bool), word(String), pixels(CGImage) }
   var glyph: Glyph { didSet { setNeedsDisplay() } }
   var changed: ((Bool) -> Void)?
   private var down = false { didSet { if oldValue != down { setNeedsDisplay() } } }
@@ -245,15 +245,8 @@ final class TouchMark: UIControl {
   override func draw(_ rect: CGRect) {
     guard let c = UIGraphicsGetCurrentContext() else { return }
     let solid: CGFloat = UIAccessibility.isDarkerSystemColorsEnabled ? 0.96 : quiet ? 0.42 : 0.66
-    let activeSpeed: Bool
-    if case .speed(let multiplier) = glyph, multiplier > 1 {
-      activeSpeed = true
-    } else {
-      activeSpeed = false
-    }
     c.addPath(TouchInk.dab(bounds.insetBy(dx: 1, dy: 1)))
-    c.setFillColor(
-      (down || activeSpeed ? TouchInk.crimson : TouchInk.ink.withAlphaComponent(solid)).cgColor)
+    c.setFillColor((down ? TouchInk.crimson : TouchInk.ink.withAlphaComponent(solid)).cgColor)
     c.fillPath()
     let mid = CGPoint(x: bounds.midX, y: bounds.midY)
     c.setFillColor(TouchInk.chalk.cgColor)
@@ -300,24 +293,6 @@ final class TouchMark: UIControl {
       if cheatsActive {
         c.setFillColor(TouchInk.saffron.cgColor)
         c.fillEllipse(in: CGRect(x: bounds.maxX - 9.5, y: 4.5, width: 5, height: 5))
-      }
-    case .speed(let multiplier):
-      if multiplier > 1 {
-        let line = NSAttributedString(
-          string: "\(multiplier)×",
-          attributes: [.font: TouchInk.lettering(14), .foregroundColor: TouchInk.saffron])
-        let size = line.size()
-        line.draw(at: CGPoint(x: mid.x - size.width / 2 - 1, y: mid.y - size.height / 2))
-      } else {
-        for dx in [-6.0, 1.0] as [CGFloat] {
-          let tri = CGMutablePath()
-          tri.move(to: CGPoint(x: mid.x + dx, y: mid.y - 5.2))
-          tri.addLine(to: CGPoint(x: mid.x + dx + 6.4, y: mid.y))
-          tri.addLine(to: CGPoint(x: mid.x + dx, y: mid.y + 5.2))
-          tri.closeSubpath()
-          c.addPath(tri)
-          c.fillPath()
-        }
       }
     case .word(let text):
       let line = NSAttributedString(

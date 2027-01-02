@@ -1,4 +1,3 @@
-import Combine
 import PlatformKit
 import UIKit
 
@@ -44,13 +43,7 @@ extension Library {
 }
 
 /// Keeps title modules decoupled from PlatformKit's identically named Cartridge/Session types.
-@MainActor public enum PlaybackControl {
-  public static var speedMultiplier: Int { GamePlaybackSettings.shared.speed.rawValue }
-  public static func toggleFastForward() { GamePlaybackSettings.shared.toggleFastForward() }
-  public static func syncSpeedToActiveCore() { GamePlaybackSettings.shared.syncToActiveCore() }
-  public static func observeSpeed(_ handler: @escaping (Int) -> Void) -> AnyCancellable {
-    GamePlaybackSettings.shared.$speed.sink { handler($0.rawValue) }
-  }
+@MainActor public enum CheatControl {
   public static func hasActiveCheats(for item: Cartridge) -> Bool {
     guard !item.study && !item.rescuePreview else { return false }
     return CheatStore.hasActiveCheats(directory: Library.directory, digest: item.digest)

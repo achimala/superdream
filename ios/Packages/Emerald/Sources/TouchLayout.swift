@@ -17,12 +17,12 @@ extension Layout {
 
 struct TouchLayout {
   let thumb: CGRect     // stable Move target for accessibility and rehearsals
-  let action, menu, item, library, original, options, speed: CGPoint
+  let action, menu, item, library, original, options: CGPoint
   /// Keep panel buttons out of the top navigation targets, even when the
   /// camera cutout makes the left and right landscape insets asymmetric.
   func clear(_ space: CGRect) -> CGRect {
     var top = space.minY
-    for center in [library, original, options, speed] {
+    for center in [library, original, options] {
       let target = CGRect(x: center.x - 24, y: center.y - 22, width: 48, height: 44)
       if space.intersects(target) { top = max(top, target.maxY + 3) }
     }
@@ -57,13 +57,10 @@ struct TouchLayout {
     library = CGPoint(x: gutters ? safe.left / 2 : left + 26, y: high)
     if gutters {
       options = CGPoint(x: library.x, y: high + 39)
-      speed = CGPoint(x: original.x, y: high + 39)
     } else if cutout {
       options = CGPoint(x: library.x, y: safe.top + 24)
-      speed = CGPoint(x: original.x, y: safe.top + 24)
     } else {
       options = CGPoint(x: library.x + 48, y: high)
-      speed = CGPoint(x: original.x - 48, y: high)
     }
   }
 }

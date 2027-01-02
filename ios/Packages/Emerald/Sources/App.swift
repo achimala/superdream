@@ -3,7 +3,6 @@ import SwiftUI
 
 #if EMERALD_PACKAGE
 import CartridgeUI
-import Combine
 #else
 #if !targetEnvironment(macCatalyst)
 @main
@@ -84,7 +83,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   #if EMERALD_PACKAGE
     var launchItem: Cartridge!
     var openShelf: (() -> Void)?
-    private var speedSubscription: AnyCancellable?
     private var cheatObserver: NSObjectProtocol?
     func endSession() throws {
       try game?.suspend()
@@ -93,7 +91,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       game = nil
       tactile.reset()
       link?.invalidate()
-      speedSubscription = nil
       if let cheatObserver {
         NotificationCenter.default.removeObserver(cheatObserver)
         self.cheatObserver = nil
@@ -365,11 +362,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     touch.flip = { [weak self] in self?.flip() }
     #if EMERALD_PACKAGE
       touch.openOptions = { [weak self] in self?.openGameOptions() }
-      touch.toggleSpeed = { PlaybackControl.toggleFastForward() }
-      speedSubscription = PlaybackControl.observeSpeed { [weak self] speed in
-        self?.touch.setSpeed(speed)
-      }
-      cheatObserver = PlaybackControl.observeCheats { [weak self] in
+      cheatObserver = CheatControl.observeCheats { [weak self] in
         self?.refreshCheatIndicator()
       }
       refreshCheatIndicator()
@@ -573,7 +566,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   #if EMERALD_PACKAGE
     private func refreshCheatIndicator() {
       let item = game?.cartridge ?? launchItem
-      let active = item.map { PlaybackControl.hasActiveCheats(for: $0) } ?? false
+      let active = item.map { CheatControl.hasActiveCheats(for: $0) } ?? false
       touch.setCheatsActive(active)
     }
 
@@ -818,7 +811,6 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     link?.isPaused = hidden
     #if EMERALD_PACKAGE
       if !hidden && game != nil {
-        PlaybackControl.syncSpeedToActiveCore()
         refreshCheatIndicator()
         audio.start()
       }
@@ -900,12 +892,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     guard let game, screen.bounds.width > 0 else { return }
     last = sender.timestamp
     let field = game.profile as? EmeraldProfile
-    #if EMERALD_PACKAGE
-      let speed = PlaybackControl.speedMultiplier
-    #else
-      let speed = 1
-    #endif
-    let due = audio.clock.ticks(at: sender.timestamp, rate: game.rate, speed: speed)
+    let due = audio.clock.ticks(at: sender.timestamp, rate: game.rate)
     let resumedFrame = waitingSince != nil
     if resumedFrame {
       if game.pending {
@@ -927,7 +914,7 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       sender, moving: walking || strike,
       display: view.window?.screen)
     let fast = motion.fast && sender.targetTimestamp - sender.timestamp < 1 / 66.0
-    let smooth = speed == 1 && canMove && fast && !strike
+    let smooth = canMove && fast && !strike
     if !smooth { previousField = nil }
     for i in 0..<ticks {
       if unclaimedTicks == 0 && roaming != living {

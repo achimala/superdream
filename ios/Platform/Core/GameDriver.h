@@ -12,7 +12,6 @@
 #include <mgba-util/string.h>
 static struct mCore *core;
 static bool cheatsAttached;
-static int audioSpeed = 1;
 
 typedef struct {
     uint16_t address;
@@ -129,7 +128,6 @@ void gameClose(void){
     if(!core)return;
     gameCheatsClear();
     cheatsAttached=false;
-    audioSpeed=1;
     free(activeSave);
     activeSave = NULL;
     releaseImage();
@@ -162,7 +160,6 @@ int gameBoot(const char *rom,const char *save){
     core->reset(core);
     gameClearAudio();
     core->setAudioBufferSize(core,4096);
-    audioSpeed=1;
     for(int i=0;i<2;i++)blip_set_rates(core->getAudioChannel(core,i),core->frequency(core),48000);
     // GB selects its model during reset, which can turn off the SGB border.
     core->desiredVideoDimensions(core,&width,&height);
@@ -182,16 +179,6 @@ void gameStep(int buttons) {
   collectAudio();
 }
 const uint32_t *gameVideo(void){return video;}
-
-void gameSetSpeed(int multiplier) {
-    int m = multiplier < 1 ? 1 : (multiplier > 4 ? 4 : multiplier);
-    audioSpeed = m;
-    if (!core) return;
-    for (int i = 0; i < 2; i++) {
-        blip_set_rates(core->getAudioChannel(core, i),
-                       (double)core->frequency(core) * m, 48000);
-    }
-}
 
 static int mapCheatType(bool gba, GameCheatFormat format) {
     if (gba) {

@@ -152,47 +152,6 @@ import Foundation
       try require(unsafeError == .unsafePath, "Expected unsafePath error")
       print("store-ok")
 
-    case "playback":
-      let suiteName = "superdream.test.\(UUID().uuidString)"
-      guard let defaults = UserDefaults(suiteName: suiteName) else {
-        throw NSError(domain: "CheatStoreProbe", code: 3)
-      }
-      defer { defaults.removePersistentDomain(forName: suiteName) }
-
-      let settings = GamePlaybackSettings(defaults: defaults)
-      try require(settings.speed == .normal && settings.fastForwardSpeed == .double, "Bad initial speed")
-
-      settings.toggleFastForward()
-      try require(settings.speed == .double && settings.isFastForward, "Toggle ON failed")
-
-      settings.setSpeed(.triple, defaults: defaults)
-      try require(settings.speed == .triple && settings.fastForwardSpeed == .triple, "Set 3x failed")
-
-      settings.toggleFastForward()
-      try require(settings.speed == .normal && !settings.isFastForward, "Toggle OFF failed")
-
-      settings.toggleFastForward()
-      try require(settings.speed == .triple, "Toggle back to remembered 3x failed")
-
-      settings.setPreferredFastForwardSpeed(.quadruple, defaults: defaults)
-      try require(settings.speed == .quadruple && settings.fastForwardSpeed == .quadruple, "Live preference update failed")
-
-      // Cold launch resets live speed to 1x while remembering preferred 4x
-      let relaunched = GamePlaybackSettings(defaults: defaults)
-      try require(relaunched.speed == .normal && relaunched.fastForwardSpeed == .quadruple, "Cold relaunch speed mismatch")
-
-      // AudioSync speed scaling & clamping
-      let sync = AudioSync()
-      let rate = 60.0
-      try require(sync.ticks(at: 1.0, rate: rate, speed: 1) == 1, "First tick 1x")
-      try require(sync.ticks(at: 1.0 + 1.0 / 60.0, rate: rate, speed: 1) == 1, "Normal 1x tick")
-      try require(sync.ticks(at: 1.0 + 2.0 / 60.0, rate: rate, speed: 2) == 2, "2x tick")
-      try require(sync.ticks(at: 1.0 + 3.0 / 60.0, rate: rate, speed: 3) == 3, "3x tick")
-      try require(sync.ticks(at: 1.0 + 4.0 / 60.0, rate: rate, speed: 4) == 4, "4x tick")
-      // Large stall is clamped to maxTicks * speed (4 * 4 = 16)
-      try require(sync.ticks(at: 10.0, rate: rate, speed: 4) == 16, "4x clamp failed")
-      print("playback-ok")
-
     default:
       throw NSError(domain: "CheatStoreProbe", code: 4)
     }

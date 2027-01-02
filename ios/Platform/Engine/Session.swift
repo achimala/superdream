@@ -134,9 +134,6 @@ private func identity(_ file: URL) throws -> String {
   public nonisolated static func drain(_ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>, _ count: UInt32) {
     gameAudio(left, right, count)
   }
-  public nonisolated static func clearAudio() {
-    gameClearAudio()
-  }
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
     cartridgeID = item.id
@@ -177,7 +174,6 @@ private func identity(_ file: URL) throws -> String {
       gameClose()
       throw error
     }
-    GamePlaybackSettings.shared.syncToActiveCore()
     if let cheatStore = try? CheatStore(directory: directory, digest: item.id) {
       cheatStore.applyToActiveCore()
     }

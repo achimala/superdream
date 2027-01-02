@@ -270,7 +270,6 @@ final class Session {
     #if EMERALD_PACKAGE
       MainActor.assumeIsolated {
         Library.applyCheats(for: item)
-        PlaybackControl.syncSpeedToActiveCore()
       }
     #endif
     rate = gameRate()

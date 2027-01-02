@@ -7,7 +7,7 @@
   private let optionsPearl = Color(red: 0.965, green: 0.943, blue: 1)
   private let optionsSilver = Color(red: 0.765, green: 0.746, blue: 0.86)
 
-  /// Unified per-game settings sheet for Fast Forward and Cheats.
+  /// Per-game settings sheet for managing and toggling cheats.
   /// Used both from the Library game options menu and mid-game over a paused session.
   public struct GameOptionsSheet: View {
     public let title: String
@@ -16,7 +16,6 @@
     public let isLive: Bool
     public let onClose: (() -> Void)?
 
-    @ObservedObject private var playback = GamePlaybackSettings.shared
     @Environment(\.dismiss) private var dismiss
     @State private var library = CheatLibrary()
     @State private var loaded = false
@@ -48,7 +47,6 @@
           backdrop
           List {
             headerSection
-            speedSection
             if store != nil {
               cheatsSection
             }
@@ -133,7 +131,7 @@
     private var rowSurface: Color { Color.white.opacity(0.075) }
 
     private var statusSummary: String {
-      var parts = [platform.displayName, playback.speed.badge]
+      var parts = [platform.displayName]
       if store != nil {
         if library.entries.isEmpty {
           parts.append("No cheats")
@@ -170,49 +168,6 @@
         }
         .padding(.vertical, 4)
         .listRowBackground(rowSurface)
-      }
-    }
-
-    private var speedSection: some View {
-      Section {
-        Toggle(
-          isOn: Binding(
-            get: { playback.isFastForward },
-            set: { playback.setFastForwardEnabled($0) }
-          )
-        ) {
-          Label("Fast Forward", systemImage: "forward.fill")
-        }
-        .accessibilityIdentifier("options.fastForward")
-        .listRowBackground(rowSurface)
-
-        VStack(alignment: .leading, spacing: 8) {
-          Text("Playback Speed")
-            .font(.subheadline)
-            .foregroundStyle(optionsSilver)
-          Picker(
-            "Playback Speed",
-            selection: Binding(
-              get: { playback.speed },
-              set: { playback.setSpeed($0) }
-            )
-          ) {
-            ForEach(PlaybackSpeed.allCases) { speed in
-              Text(speed.badge).tag(speed)
-            }
-          }
-          .pickerStyle(.segmented)
-          .accessibilityIdentifier("options.speedPicker")
-        }
-        .padding(.vertical, 4)
-        .listRowBackground(rowSurface)
-      } header: {
-        Text("Speed")
-      } footer: {
-        Text(
-          "Choose 1× for normal speed or up to 4× for fast forward. Preferred fast-forward speed is \(playback.fastForwardSpeed.badge)."
-        )
-        .foregroundStyle(optionsSilver)
       }
     }
 
@@ -671,7 +626,7 @@
   }
 
   public extension UIViewController {
-    /// Presents the unified Game Settings sheet (Fast Forward + Cheats) for a cartridge.
+    /// Presents the Game Settings (Cheats) sheet for a cartridge.
     func presentGameOptions(
       for game: Cartridge, isLive: Bool,
       delegate: UIAdaptivePresentationControllerDelegate? = nil,

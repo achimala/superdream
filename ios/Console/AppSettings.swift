@@ -1,5 +1,4 @@
 import Combine
-import PlatformKit
 import SwiftUI
 import UIKit
 
@@ -36,7 +35,6 @@ final class AppSettingsButton: UIButton {
 
 private struct AppSettings: View {
   @ObservedObject var updates: AppUpdates
-  @ObservedObject private var playback = GamePlaybackSettings.shared
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -118,24 +116,6 @@ private struct AppSettings: View {
               "Check GitHub at launch up to once a day. A badge appears here when a stable release is available. You choose when to update."
             )
           }
-        }
-        Section {
-          Picker(
-            "Fast-forward speed",
-            selection: Binding(
-              get: { playback.fastForwardSpeed },
-              set: { playback.setPreferredFastForwardSpeed($0) }
-            )
-          ) {
-            ForEach(PlaybackSpeed.fastForwardChoices) { speed in
-              Text(speed.badge).tag(speed)
-            }
-          }
-          .pickerStyle(.segmented)
-        } header: {
-          Text("Playback")
-        } footer: {
-          Text("Used when toggling fast forward mid-game or from Game Settings.")
         }
         Section(ConsoleBrand.title) {
           if let installed = updates.installed {

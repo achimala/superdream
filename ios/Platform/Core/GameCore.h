@@ -26,8 +26,6 @@ void gameStep(int buttons);
 const uint32_t *gameVideo(void);
 // Host clock override for deterministic replays. Does not change save data.
 void gameSetClock(bool fixed, int64_t milliseconds);
-// Emulation speed multiplier (1..4) for audio resampling.
-void gameSetSpeed(int multiplier);
 
 typedef enum {
   GameCheatAuto = 0,

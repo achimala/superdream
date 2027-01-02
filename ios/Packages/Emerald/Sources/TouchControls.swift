@@ -91,11 +91,9 @@ final class TouchControls: UIView {
   private let shelf = TouchMark(.cartridge, id: "Library", label: "Game library", quiet: true)
   private let original = TouchMark(.word("GBA"), id: "GBA", label: "Original screen", quiet: true)
   private let optionsMark = TouchMark(.options(false), id: "GameSettings", label: "Game settings", quiet: true)
-  private let speedMark = TouchMark(.speed(1), id: "FastForward", label: "Fast forward, off", quiet: true)
   var library: (() -> Void)?
   var flip: (() -> Void)?
   var openOptions: (() -> Void)?
-  var toggleSpeed: (() -> Void)?
   /// A tap which belongs to the open dialogue or menu, not to the world.
   var advance: ((Bool) -> Void)?
   /// World to clip for this view's bounds, from the frame on screen.
@@ -161,11 +159,11 @@ final class TouchControls: UIView {
     pad.accessibilityHint = "Drag to walk. Push further to run."
     pad.accessibilityTraits = .allowsDirectInteraction
     addSubview(pad)
-    for view in [stick, deed, item, menu, shelf, original, optionsMark, speedMark] { addSubview(view) }
+    for view in [stick, deed, item, menu, shelf, original, optionsMark] { addSubview(view) }
     deed.accessibilityIdentifier = "Action"
     deed.isHidden = true
     deed.changed = { [weak self] in self?.act($0) }
-    for mark in [menu, item, shelf, original, optionsMark, speedMark] {
+    for mark in [menu, item, shelf, original, optionsMark] {
       mark.changed = { [weak self] in self?.feel($0) }
     }
     menu.addAction(UIAction { [weak self] _ in self?.pilot.tap(8) }, for: .primaryActionTriggered)
@@ -174,11 +172,8 @@ final class TouchControls: UIView {
     original.addAction(UIAction { [weak self] _ in self?.flip?() }, for: .primaryActionTriggered)
     optionsMark.addAction(
       UIAction { [weak self] _ in self?.openOptions?() }, for: .primaryActionTriggered)
-    speedMark.addAction(
-      UIAction { [weak self] _ in self?.toggleSpeed?() }, for: .primaryActionTriggered)
     #if !EMERALD_PACKAGE
       optionsMark.isHidden = true
-      speedMark.isHidden = true
     #endif
     pad.accessibilityCustomActions = zip([2, 1, 3, 4], ["north", "south", "west", "east"]).map { face, name in
       UIAccessibilityCustomAction(name: "Step \(name)") { [weak self] _ in
@@ -200,13 +195,7 @@ final class TouchControls: UIView {
     shelf.center = next.library
     original.center = next.original
     optionsMark.center = next.options
-    speedMark.center = next.speed
     place()
-  }
-
-  func setSpeed(_ multiplier: Int) {
-    speedMark.glyph = .speed(multiplier)
-    speedMark.accessibilityLabel = multiplier > 1 ? "Fast forward, \(multiplier)×" : "Fast forward, off"
   }
 
   func setCheatsActive(_ active: Bool) {

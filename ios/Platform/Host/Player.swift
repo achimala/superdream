@@ -111,7 +111,6 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
   func resume() {
     guard link == nil else { return }
     next = 0
-    GamePlaybackSettings.shared.syncToActiveCore()
     startAudio()
     let display = CADisplayLink(target: self, selector: #selector(draw))
     display.preferredFramesPerSecond = 60
@@ -125,17 +124,12 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
     keys = 0
     taps = 0
     engine.stop()
-    Session.clearAudio()
   }
 
   @objc private func draw(_ display: CADisplayLink) {
     let time = display.targetTimestamp
-    let speed = GamePlaybackSettings.shared.speed.rawValue
-    let stepDuration = 1 / (session.rate * Double(speed))
     if time < next { return }
     if time - next > 0.05 { next = time }
-    var steps = 0
-    let maxSteps = 4 * speed
     repeat {
       var input = keys | taps
       #if DEBUG && targetEnvironment(simulator)
@@ -143,9 +137,8 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
       #endif
       session.step(input)
       taps = 0
-      next += stepDuration
-      steps += 1
-    } while next <= time && steps < maxSteps
+      next += 1 / session.rate
+    } while next <= time
     let pixels = session.display
     #if CONSOLE_MODULE
       pixels.withUnsafeBytes {
@@ -420,9 +413,7 @@ func classicFrame(_ pixels: Data, width: Int, height: Int) -> CGImage? {
     let console: Console
     let exit: () -> Void
 
-    func makeUIView(context: Context) -> Hardware {
-      Hardware(console, exit: exit)
-    }
+    func makeUIView(context: Context) -> Hardware { Hardware(console, exit: exit) }
     func updateUIView(_ view: Hardware, context: Context) { view.setNeedsLayout() }
     static func dismantleUIView(_ view: Hardware, coordinator: ()) { view.release() }
 
