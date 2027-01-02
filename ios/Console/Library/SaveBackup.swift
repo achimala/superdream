@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import PlatformKit
 
 // Only capture autosaves during play. Close the cartridge before accessing either live path.
 // Unlike a save state, the portable file is exactly the battery image. Its filename
@@ -13,27 +14,27 @@ struct SaveBackup: Sendable {
     var errorDescription: String? {
       switch self {
       case .wrongGame:
-        "The cartridge and save don’t match. Select the exact game and revision you exported from."
+        I18n.ui("The cartridge and save don’t match. Select the exact game and revision you exported from.")
       case .preview:
-        "Practice and study slots use separate checkpoints. Select the main cartridge to manage saves."
+        I18n.ui("Practice and study slots use separate checkpoints. Select the main cartridge to manage saves.")
       case .missing:
-        "No battery save yet. Save inside the game first."
+        I18n.ui("No battery save yet. Save inside the game first.")
       case .unmarked:
-        "Choose a .sav exported here with its original filename. An unmarked save can’t be matched to a cartridge."
+        I18n.ui("Choose a .sav exported here with its original filename. An unmarked save can’t be matched to a cartridge.")
       case .damaged:
-        "The save is incomplete or its checksum doesn’t match. Try another copy."
+        I18n.ui("The save is incomplete or its checksum doesn’t match. Try another copy.")
       case .unsafe:
-        "This path isn’t a regular local file or folder. Linked files can’t be used."
+        I18n.ui("This path isn’t a regular local file or folder. Linked files can’t be used.")
       case .changed:
-        "Progress changed since you opened this sheet. Review the latest save and try again."
+        I18n.ui("Progress changed since you opened this sheet. Review the latest save and try again.")
       case .interrupted:
-        "Recovery is pending. Keep the app installed and free up space if needed. Reopen this cartridge to retry."
+        I18n.ui("Recovery is pending. Keep the app installed and free up space if needed. Reopen this cartridge to retry.")
       case .busy:
-        "Another save operation is in progress. Try again shortly."
+        I18n.ui("Another save operation is in progress. Try again shortly.")
       case .storage:
-        "There isn’t enough space for a safe backup. Free up space and try again."
+        I18n.ui("There isn’t enough space for a safe backup. Free up space and try again.")
       case .unsynced:
-        "The change was made, but storage couldn’t confirm it. Check the save and its backup before playing."
+        I18n.ui("The change was made, but storage couldn’t confirm it. Check the save and its backup before playing.")
       }
     }
   }
@@ -646,14 +647,16 @@ private final class Folder {
         let store = try SaveBackup(game)
         if current == game.slot {
           let alert = UIAlertController(
-            title: closeActive == nil ? "Game is open" : "Close \(game.title)?",
-            message: closeActive == nil
-              ? "Open another cartridge first. This game still has its save open."
-              : "Your quick resume will be saved. Only progress saved inside the game goes into an exported file.",
+            title: closeActive == nil ? I18n.ui("Game is open") : "\(I18n.ui("Close")) \(game.title)?",
+            message: I18n.ui(
+              closeActive == nil
+                ? "Open another cartridge first. This game still has its save open."
+                : "Your quick resume will be saved. Only progress saved inside the game goes into an exported file."
+            ),
             preferredStyle: .alert)
           if let closeActive {
             alert.addAction(
-              UIAlertAction(title: "Close and manage saves", style: .default) { [weak self] _ in
+              UIAlertAction(title: I18n.ui("Close and manage saves"), style: .default) { [weak self] _ in
                 guard let self else { return }
                 do {
                   try closeActive()
@@ -662,7 +665,7 @@ private final class Folder {
                 } catch { self.saveError(error) }
               })
           }
-          alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+          alert.addAction(UIAlertAction(title: I18n.ui("Cancel"), style: .cancel))
           present(alert, animated: true)
           return
         }
@@ -676,8 +679,8 @@ private final class Folder {
 
     private func saveError(_ error: Error) {
       let alert = UIAlertController(
-        title: "Save unavailable", message: error.localizedDescription, preferredStyle: .alert)
-      alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        title: I18n.ui("Save unavailable"), message: error.localizedDescription, preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: I18n.ui("OK"), style: .cancel))
       present(alert, animated: true)
     }
   }
@@ -694,10 +697,10 @@ private final class Folder {
       var parts = [String]()
       if let battery {
         parts.append(
-          battery.bytes == 0 ? "Empty battery file" : "\(battery.bytes.formatted()) bytes")
+          battery.bytes == 0 ? I18n.ui("Empty battery file") : "\(battery.bytes.formatted()) B")
       }
-      if resume != nil { parts.append("Quick resume") }
-      return parts.isEmpty ? "Empty slot" : parts.joined(separator: " · ")
+      if resume != nil { parts.append(I18n.ui("Quick resume")) }
+      return parts.isEmpty ? I18n.ui("Empty slot") : parts.joined(separator: " · ")
     }
   }
 
@@ -722,10 +725,10 @@ private final class Folder {
 
       var title: String {
         switch self {
-        case .autosave: "Load this autosave?"
-        case .install: "Import battery save?"
-        case .restore: "Restore this backup?"
-        case .error: "Save operation interrupted"
+        case .autosave: I18n.ui("Load this autosave?")
+        case .install: I18n.ui("Import battery save?")
+        case .restore: I18n.ui("Restore this backup?")
+        case .error: I18n.ui("Save operation interrupted")
         }
       }
     }
@@ -766,21 +769,21 @@ private final class Folder {
             }
           } else if !busy {
             ContentUnavailableView {
-              Label("Saves unavailable", systemImage: "externaldrive.badge.exclamationmark")
+              Label(I18n.ui("Saves unavailable"), systemImage: "externaldrive.badge.exclamationmark")
             } actions: {
-              Button("Try again") { refresh() }
+              Button(I18n.ui("Try again")) { refresh() }
             }
           }
           if busy {
-            ProgressView("Checking saves…")
+            ProgressView(I18n.ui("Checking saves…"))
               .padding(24).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
           }
         }
-        .navigationTitle("Game saves")
+        .navigationTitle(I18n.ui("Game saves"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { dismiss() }.disabled(busy)
+            Button(I18n.ui("Done")) { dismiss() }.disabled(busy)
           }
         }
       }
@@ -788,13 +791,15 @@ private final class Folder {
       .tint(mint)
       .preferredColorScheme(.dark)
       .interactiveDismissDisabled(busy)
-      .onAppear { if inventory == nil { refresh() } }
+      .onAppear {
+        if inventory == nil { refresh() }
+      }
       .fileExporter(
         isPresented: $exporting, item: output, defaultFilename: output?.filename,
         onCompletion: { result in
           output = nil
           switch result {
-          case .success: announce("Battery save exported.")
+          case .success: announce(I18n.ui("Battery save exported."))
           case .failure(let error): show(error)
           }
         }, onCancellation: { output = nil }
@@ -825,15 +830,15 @@ private final class Folder {
         }
         Divider()
         VStack(alignment: .leading, spacing: 6) {
-          Text("Battery save").font(.headline)
+          Text(I18n.ui("Battery save")).font(.headline)
           if let battery = revision.battery, battery.bytes > 0 {
             Text("\(battery.bytes.formatted()) bytes · \(battery.hash.prefix(10))")
               .font(.footnote.monospaced()).foregroundStyle(mint)
           } else {
-            Text("Save inside the game to enable export.").foregroundStyle(silver).font(.callout)
+            Text(I18n.ui("Save inside the game to enable export.")).foregroundStyle(silver).font(.callout)
           }
           Label(
-            revision.resume == nil ? "No quick resume" : "Quick resume saved separately",
+            I18n.ui(revision.resume == nil ? "No quick resume" : "Quick resume saved separately"),
             systemImage: "clock.arrow.circlepath"
           ).font(.footnote).foregroundStyle(silver)
         }
@@ -843,13 +848,13 @@ private final class Folder {
         }
         if exportOnly {
           Label(
-            "This file appears blank or has an unusual size. You can export it, but this app can’t import it.",
+            I18n.ui("This file appears blank or has an unusual size. You can export it, but this app can’t import it."),
             systemImage: "exclamationmark.triangle"
           )
           .font(.footnote).foregroundStyle(.orange)
         } else {
           Text(
-            "Keep the full .sav filename. It identifies this cartridge and lets the app check the file before import."
+            I18n.ui("Keep the full .sav filename. It identifies this cartridge and lets the app check the file before import.")
           )
           .font(.footnote).foregroundStyle(silver)
         }
@@ -868,7 +873,7 @@ private final class Folder {
           exporting = true
         }
       } label: {
-        Label("Export .sav", systemImage: "square.and.arrow.up")
+        Label(I18n.ui("Export .sav"), systemImage: "square.and.arrow.up")
           .font(.headline).padding(.horizontal, 16).frame(minHeight: 48)
       }
       .foregroundStyle(Color(red: 0.04, green: 0.10, blue: 0.14))
@@ -879,7 +884,7 @@ private final class Folder {
       Button {
         importing = true
       } label: {
-        Label("Import .sav", systemImage: "square.and.arrow.down")
+        Label(I18n.ui("Import .sav"), systemImage: "square.and.arrow.down")
           .font(.headline).padding(.horizontal, 16).frame(minHeight: 48)
       }
       .foregroundStyle(pearl)
@@ -889,8 +894,8 @@ private final class Folder {
 
     private func autosaves(_ inventory: SaveBackup.Inventory) -> some View {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Autosaves").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-        Text("The last three states are saved once a minute during play, separately from your in-game save.")
+        Text(I18n.ui("Autosaves")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        Text(I18n.ui("The last three states are saved once a minute during play, separately from your in-game save."))
           .font(.callout).foregroundStyle(silver)
         ForEach(inventory.autosaves, id: \.date) { snapshot in
           Button {
@@ -922,22 +927,22 @@ private final class Folder {
 
     private func history(_ inventory: SaveBackup.Inventory) -> some View {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Local backups").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        Text(I18n.ui("Local backups")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
         Text(
-          "Each import or restore keeps a copy of the previous save and quick resume on this device."
+          I18n.ui("Each import or restore keeps a copy of the previous save and quick resume on this device.")
         )
         .font(.callout).foregroundStyle(silver)
         Button {
-          run({ try $0.backup() }) { refresh("Backup created.") }
+          run({ try $0.backup() }) { refresh(I18n.ui("Backup created.")) }
         } label: {
-          Label("Back up now", systemImage: "plus.circle.fill")
+          Label(I18n.ui("Back up now"), systemImage: "plus.circle.fill")
             .font(.headline).frame(minHeight: 44)
         }
         .disabled(inventory.current.battery == nil && inventory.current.resume == nil)
         .accessibilityIdentifier("save.backup")
         if inventory.unreadable > 0 {
           Label(
-            "Some backups couldn’t be read. Their files are still on this device.",
+            I18n.ui("Some backups couldn’t be read. Their files are still on this device."),
             systemImage: "exclamationmark.triangle"
           )
           .font(.footnote).foregroundStyle(.orange)
@@ -949,7 +954,7 @@ private final class Folder {
             HStack(spacing: 14) {
               Image(systemName: "clock.arrow.circlepath").font(.title3).foregroundStyle(mint)
               VStack(alignment: .leading, spacing: 4) {
-                Text(record.reason.rawValue).font(.headline)
+                Text(I18n.ui(record.reason.rawValue)).font(.headline)
                 Text(record.date.formatted(date: .abbreviated, time: .standard))
                 Text(record.saved.detail)
               }
@@ -970,36 +975,36 @@ private final class Folder {
     @ViewBuilder private func actions(_ prompt: Prompt) -> some View {
       switch prompt {
       case .error:
-        Button("OK", role: .cancel) {}
+        Button(I18n.ui("OK"), role: .cancel) {}
       case .autosave(let snapshot, let revision):
-        Button("Load autosave") {
+        Button(I18n.ui("Load autosave")) {
           run({ try $0.restoreAutosave(snapshot, replacing: revision) }) {
-            refresh("Autosave ready. Open the game to continue.")
+            refresh(I18n.ui("Autosave ready. Open the game to continue."))
           }
         }
-        Button("Cancel", role: .cancel) {}
+        Button(I18n.ui("Cancel"), role: .cancel) {}
       case .install(let file, let revision):
-        Button("Import", role: .destructive) {
+        Button(I18n.ui("Import"), role: .destructive) {
           run({ try $0.install(file, replacing: revision) }) {
-            refresh("Save imported. The game will start without quick resume.")
+            refresh(I18n.ui("Save imported. The game will start without quick resume."))
           }
         }
-        Button("Cancel", role: .cancel) {}
+        Button(I18n.ui("Cancel"), role: .cancel) {}
       case .restore(let record, let revision):
         if record.saved.resume != nil {
-          Button("Restore with quick resume", role: .destructive) {
+          Button(I18n.ui("Restore with quick resume"), role: .destructive) {
             restore(record, revision, resume: true)
           }
         }
         if record.saved.battery != nil || record.saved.resume == nil {
           Button(
-            record.saved.battery == nil ? "Return to empty slot" : "Restore battery only",
+            I18n.ui(record.saved.battery == nil ? "Return to empty slot" : "Restore battery only"),
             role: .destructive
           ) {
             restore(record, revision, resume: false)
           }
         }
-        Button("Cancel", role: .cancel) {}
+        Button(I18n.ui("Cancel"), role: .cancel) {}
       }
     }
 
@@ -1007,7 +1012,7 @@ private final class Folder {
       switch prompt {
       case .autosave(let snapshot, _):
         return Text(
-          "\(name) · \(snapshot.date.formatted())\n\nThis replaces quick resume after backing it up. Your in-game save stays unchanged until you save in the game again."
+          "\(name) · \(snapshot.date.formatted())\n\n\(I18n.ui("This replaces quick resume after backing it up. Your in-game save stays unchanged until you save in the game again."))"
         )
       case .error(let message):
         return Text(message)
@@ -1015,15 +1020,16 @@ private final class Folder {
         let size = file.data.count.formatted()
         let check = SaveBackup.Stamp(file.data).hash.prefix(10)
         return Text(
-          "\(name) · \(size) bytes · \(check)\n\nCurrent slot · \(revision.detail)\n\nYour current progress will be backed up. Import replaces the battery save and clears quick resume."
+          "\(name) · \(size) B · \(check)\n\n\(I18n.ui("Current slot")) · \(revision.detail)\n\n\(I18n.ui("Your current progress will be backed up. Import replaces the battery save and clears quick resume."))"
         )
       case .restore(let record, _):
-        let effect =
+        let effect = I18n.ui(
           record.saved.battery == nil || record.saved.battery?.bytes == 0
-          ? "This backup has no battery progress. Restoring it clears the current battery save."
-          : "Restoring the battery alone starts the game without quick resume."
+            ? "This backup has no battery progress. Restoring it clears the current battery save."
+            : "Restoring the battery alone starts the game without quick resume."
+        )
         return Text(
-          "\(name) · \(record.date.formatted())\n\(record.saved.detail)\n\n\(effect) Your current save and quick resume will be backed up first."
+          "\(name) · \(record.date.formatted())\n\(record.saved.detail)\n\n\(effect) \(I18n.ui("Your current save and quick resume will be backed up first."))"
         )
       }
     }
@@ -1033,7 +1039,7 @@ private final class Folder {
       run {
         try $0.restore(record, replacing: revision, includeResume: resume)
       } then: {
-        refresh("Backup restored.")
+        refresh(I18n.ui("Backup restored."))
       }
     }
 

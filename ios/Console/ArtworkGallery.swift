@@ -1,3 +1,4 @@
+import PlatformKit
 import SwiftUI
 
 /// Load only the portraits that are on screen. The URL includes the installed
@@ -52,7 +53,7 @@ struct ArtworkPair: View {
     VStack(spacing: 6) {
       ModelPortrait(url: url, personal: personal, side: side)
       if labelled {
-        Text(personal ? "Yours" : "Public")
+        Text(I18n.ui(personal ? "Yours" : "Public"))
           .font(.caption.weight(.semibold))
           .foregroundStyle(personal ? Color.artworkMint : Color.secondary)
       }
@@ -88,13 +89,19 @@ struct ArtworkSummary: View {
       VStack(alignment: .leading, spacing: 12) {
         if review.personal > 0 {
           VStack(alignment: .leading, spacing: 4) {
-            Text("\(review.standard) of \(review.standardTotal) regular models replaced")
+            Text(
+              I18n.shared.isEnglish
+                ? "\(review.standard) of \(review.standardTotal) regular models replaced"
+                : "已替换 \(review.standard) / \(review.standardTotal) 个常规模型"
+            )
               .font(.headline).monospacedDigit()
             let variants = review.personal - review.standard
             if variants > 0 {
               Text(
-                variants == 1
-                  ? "Plus 1 alternate appearance" : "Plus \(variants) alternate appearances"
+                I18n.shared.isEnglish
+                  ? (variants == 1
+                    ? "Plus 1 alternate appearance" : "Plus \(variants) alternate appearances")
+                  : "另含 \(variants) 个形态/闪光外观"
               )
               .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -105,15 +112,15 @@ struct ArtworkSummary: View {
               .multilineTextAlignment(.center)
           }.frame(maxWidth: .infinity).padding(.vertical, 5)
           if !active {
-            Text("Classic is on. Switch to 3D to use your models.").font(.subheadline)
+            Text(I18n.ui("Classic is on. Switch to 3D to use your models.")).font(.subheadline)
           }
         } else {
           HStack(spacing: 14) {
             ArtworkPair(model: model, side: 76, labelled: false)
               .accessibilityIdentifier("pack.example")
             VStack(alignment: .leading, spacing: 4) {
-              Text(model.slot.name + " · Public substitute").font(.subheadline.weight(.semibold))
-              Text("Add your own models to replace the public characters. The rest stay playable.")
+              Text(model.slot.name + " · " + I18n.ui("Public substitute")).font(.subheadline.weight(.semibold))
+              Text(I18n.ui("Add your own models to replace the public characters. The rest stay playable."))
                 .font(.subheadline).foregroundStyle(.secondary)
             }
           }
@@ -121,7 +128,7 @@ struct ArtworkSummary: View {
         Button(action: browse) {
           HStack {
             Label(
-              review.personal > 0 ? "Compare models" : "Browse public models",
+              I18n.ui(review.personal > 0 ? "Compare models" : "Browse public models"),
               systemImage: "square.grid.2x2")
             Spacer()
             Image(systemName: "chevron.right").font(.caption.bold())
@@ -181,29 +188,36 @@ struct ArtworkGallery: View {
           if let package {
             Text(package.title).font(.headline).lineLimit(3).truncationMode(.middle)
             if !package.models.isEmpty {
-              Text("\(package.active) of \(package.models.count) models selected")
+              Text(
+                I18n.shared.isEnglish
+                  ? "\(package.active) of \(package.models.count) models selected"
+                  : "已启用 \(package.active) / \(package.models.count) 个模型"
+              )
                 .font(.subheadline).foregroundStyle(.secondary)
             }
             if !package.groups.isEmpty {
               ForEach(package.groups.keys.sorted(), id: \.self) { name in
                 let n = package.groups[name] ?? 0
-                LabeledContent(name, value: n == 1 ? "1 file" : "\(n) files")
+                LabeledContent(
+                  name,
+                  value: I18n.shared.isEnglish ? (n == 1 ? "1 file" : "\(n) files") : "\(n) 个文件"
+                )
                   .font(.subheadline).padding(.vertical, 3)
               }
               Divider()
             }
           } else {
-            Picker("Which models", selection: $selection) {
-              Text("Yours \(review.personal)").tag(Selection.personal)
-              Text("Public \(review.models.count - review.personal)").tag(Selection.original)
-              Text("All").tag(Selection.all)
+            Picker(I18n.ui("Which models"), selection: $selection) {
+              Text("\(I18n.ui("Yours")) \(review.personal)").tag(Selection.personal)
+              Text("\(I18n.ui("Public")) \(review.models.count - review.personal)").tag(Selection.original)
+              Text(I18n.ui("All")).tag(Selection.all)
             }.pickerStyle(.segmented)
-            Text("Regular models and alternate appearances are listed separately.")
+            Text(I18n.ui("Regular models and alternate appearances are listed separately."))
               .font(.footnote).foregroundStyle(.secondary)
           }
           if !active {
             Label(
-              "Classic is on. Your artwork is saved for enhanced play.", systemImage: "pause.circle"
+              I18n.ui("Classic is on. Your artwork is saved for enhanced play."), systemImage: "pause.circle"
             )
             .font(.subheadline).foregroundStyle(Color.artworkMint)
           }
@@ -220,7 +234,7 @@ struct ArtworkGallery: View {
             }
           } else if rows.isEmpty && (package?.groups.isEmpty != false || !query.isEmpty) {
             ContentUnavailableView(
-              query.isEmpty ? "No models here" : "No matching models",
+              I18n.ui(query.isEmpty ? "No models here" : "No matching models"),
               systemImage: "magnifyingglass",
               description: Text(
                 query.isEmpty
@@ -229,7 +243,7 @@ struct ArtworkGallery: View {
           ForEach(rows) { model in row(model) }
         }.padding(16).frame(maxWidth: 590).frame(maxWidth: .infinity)
       }
-      .navigationTitle(package == nil ? "Models" : "Pack contents")
+      .navigationTitle(I18n.ui(package == nil ? "Models" : "Pack contents"))
       .navigationBarTitleDisplayMode(.inline)
       .background(
         LinearGradient(
@@ -247,10 +261,10 @@ struct ArtworkGallery: View {
     }
     .preferredColorScheme(.dark).tint(.artworkMint)
     .sheet(item: $preview) { $0 }
-    .alert("Preview unavailable", isPresented: $unavailable) {
-      Button("OK", role: .cancel) {}
+    .alert(I18n.ui("Preview unavailable"), isPresented: $unavailable) {
+      Button(I18n.ui("OK"), role: .cancel) {}
     } message: {
-      Text("The model is installed, but its preview couldn’t open.")
+      Text(I18n.ui("The model is installed, but its preview couldn’t open."))
     }
   }
 
@@ -301,7 +315,7 @@ struct ArtworkGallery: View {
               preview = ArtworkPreview(
                 name: model.slot.name, report: report, controller: controller)
             } label: {
-              Label("Preview", systemImage: "viewfinder")
+              Label(I18n.ui("Preview"), systemImage: "viewfinder")
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 32)
             }.buttonStyle(.bordered).accessibilityLabel(
               "Preview \(model.slot.name) \(model.slot.detail)")

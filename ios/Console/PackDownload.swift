@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import PlatformKit
 
 /// A manual check can offer an install, but may never start one. Treat an
 /// inactive base and an unreadable installation as existing user choices.
@@ -39,9 +40,9 @@ enum PackCatalog {
     case unavailable, untrusted, incompatible
     var errorDescription: String? {
       switch self {
-      case .unavailable: return "Public downloads aren’t available yet. Import a pack from Files or play in Classic."
-      case .untrusted: return "Couldn’t verify the pack list. No graphics were changed."
-      case .incompatible: return "This pack list needs a newer version of the app."
+      case .unavailable: return I18n.ui("Public downloads aren’t available yet. Import a pack from Files or play in Classic.")
+      case .untrusted: return I18n.ui("Couldn’t verify the pack list. No graphics were changed.")
+      case .incompatible: return I18n.ui("This pack list needs a newer version of the app.")
       }
     }
   }

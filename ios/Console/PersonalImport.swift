@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import PlatformKit
 import Observation
 
 /// A picked URL remains security scoped for the entire job, including work
@@ -82,11 +83,11 @@ enum ImportProblem: LocalizedError {
   case invalid, empty
   var errorDescription: String? {
     switch self {
-    case .permission: return "Choose the original files again to finish this import."
-    case .changed: return "The source changed. Scan it again to review the new matches."
-    case .unavailable: return "This model needs to be converted again."
-    case .invalid: return "This conversion could not be verified."
-    case .empty: return "Select at least one compatible model."
+    case .permission: return I18n.ui("Choose the original files again to finish this import.")
+    case .changed: return I18n.ui("The source changed. Scan it again to review the new matches.")
+    case .unavailable: return I18n.ui("This model needs to be converted again.")
+    case .invalid: return I18n.ui("This conversion could not be verified.")
+    case .empty: return I18n.ui("Select at least one compatible model.")
     }
   }
 }
