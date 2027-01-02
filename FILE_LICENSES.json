@@ -1064,12 +1064,12 @@
     },
     "ios/Console/Localization/zh-Hans.json": {
       "license": "MIT",
-      "sha256": "b14d01b5f71742f0008129bd98f93d5f98f5c1ff98003926c33bfc25901c98e7",
+      "sha256": "fa64af682dfa3c30c8349b244c69fd4f0488080045091b4dc3394b46353aa0d9",
       "source": "ios/Console/Localization/zh-Hans.json"
     },
     "ios/Console/Localization/zh-Hant.json": {
       "license": "MIT",
-      "sha256": "5ed7b46197a678618bbf2353626b660d12c2358f3e7336fcb9fe956f8e9f2ca1",
+      "sha256": "3b7270d0fb1e5005e693d90ea33c6d5f70e16588c378c095a44fedbe83ee041a",
       "source": "ios/Console/Localization/zh-Hant.json"
     },
     "ios/Console/Main.swift": {
@@ -1104,7 +1104,7 @@
     },
     "ios/Console/PersonalBrowser.swift": {
       "license": "MIT",
-      "sha256": "cba9e4ef287a61361eed104d2cb22970db437d75e9c39597b9defbd3f7bd3885",
+      "sha256": "4d1ea4fbe7955989fe342e7e100c013819bf40d46e714a0e8e7f20041bef00ff",
       "source": "ios/Console/PersonalBrowser.swift"
     },
     "ios/Console/PersonalImport.swift": {
@@ -5389,7 +5389,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "37cdff2ad3b1372112f6812c9f4bd43cbcecee0388331ac812b556ee5e13f9c5",
+      "sha256": "0cf678b13cf3edad0fa4eff3d563666fb69354e28610d2def9e5306353ddbab2",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {
@@ -5509,7 +5509,7 @@
     },
     "ios/Tests/test_i18n.py": {
       "license": "MIT",
-      "sha256": "2fdbf68b08e61f687c0e5f572c67c3c910f38e999a0a4f25ab189092acbd44f8",
+      "sha256": "85fa4f0a4244f5f9b2fc31ec51ba6f5f823d274e093cd52b3001ba98cf750ba7",
       "source": "ios/Tests/test_i18n.py"
     },
     "ios/Tests/test_move_cues.py": {

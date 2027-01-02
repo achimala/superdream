@@ -64,9 +64,14 @@ precondition(I18n.ui("Done") == "OK!" && I18n.ui("Not in the pack") == "Not in t
 precondition(I18n.format("Remove %@", "%@ %s") == "%@ %s gone")
 precondition(I18n.format("Preview %@", "A") == "100% A")
 precondition(I18n.format("%@ of %@", "1", "2") == "1 of 2")
+// A model's name may look like a placeholder, in any language.
+let name = "50% %@ %d.glb"
+precondition(I18n.format("Preview %@", name) == "100% " + name)
 I18n.shared.setLanguage("auto")
 precondition(I18n.ui("Done") == "Done")
+precondition(I18n.format("Preview %@", name) == "Preview " + name)
 I18n.shared.setLanguage("zh-Hans")
+precondition(I18n.format("Preview %@", name) == "100% " + name)
 try I18n.shared.removePack("zh-Hans")
 precondition(I18n.ui("Done") == "Done" && I18n.shared.selectedCode == "auto")
 precondition(I18n.shared.availablePacks.map(\.code) == ["en"])
@@ -110,6 +115,9 @@ class Localization(unittest.TestCase):
         for folder in ("Console", "Platform"):
             for path in (ROOT / "ios" / folder).rglob("*.swift"):
                 for name, arguments in calls(path.read_text(encoding="utf-8")):
+                    if name == "format":
+                        # Translating the label first would lose the English fallback.
+                        self.assertNotRegex(arguments.lstrip(), r"^I18n\.", path.name)
                     texts = re.findall(TEXT, arguments)
                     wanted.update(texts[:1] if name == "format" else texts)
         # Messages of these errors are translated where they are shown.
@@ -122,6 +130,19 @@ class Localization(unittest.TestCase):
         # So are the importer's notes about how a model will move.
         for path in (ROOT / "ios/Packages").glob("*/*.swift"):
             wanted.update(re.findall(r"note: " + TEXT, path.read_text(encoding="utf-8")))
+        engine = (ROOT / "ios/Platform/Engine/Models.swift").read_text(encoding="utf-8")
+        errors = re.findall(r"case \w+ = " + TEXT, engine.split("enum ImportError", 1)[1].split("}", 1)[0])
+        session = (ROOT / "ios/Platform/Engine/Session.swift").read_text(encoding="utf-8")
+        notices = re.findall(r"notice =\s+" + TEXT, session)
+        self.assertEqual(len(notices), 2)
+        # The main button of the library looks up a label it chose earlier.
+        shelf = (ROOT / "ios/Console/Library/HoloShelf.swift").read_text(encoding="utf-8")
+        actions = [
+            text for line in re.findall(r"\bkey = \(\"[\w.]+\", (.*)\)", shelf)
+            for text in re.findall(TEXT, line)]
+        self.assertEqual(
+            (len(errors), sorted(actions)), (6, ["Choose game", "Eject", "Insert", "Play", "Resume"]))
+        wanted.update(errors + notices + actions)
         self.assertGreater(len(wanted), 300)
         for code, pack in self.packs.items():
             self.assertEqual(wanted - pack["ui"].keys(), set(), code)

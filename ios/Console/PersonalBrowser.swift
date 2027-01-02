@@ -620,7 +620,7 @@ private struct AppearancePicker: View {
       } message: { slot in
         Text(
           I18n.format(
-            I18n.ui("Use %@ for %@ in place of %@?"), item.filename, slot.name,
+            "Use %@ for %@ in place of %@?", item.filename, slot.name,
             session.selected[slot.id] ?? I18n.ui("the existing file"))
         )
       }
