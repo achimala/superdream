@@ -2764,7 +2764,7 @@
     },
     "ios/Packages/Emerald/Sources/InstantDialogue.h": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "41b80c40df93a27ae51e4eb164a72c6f70e99c9be3bbd41b73020c671d418535",
+      "sha256": "846655a21b82a48eac2ce1b616b9ccc636a9ecef0c577b3ec0caae5ef404ff91",
       "source": "ios/Packages/Emerald/Sources/InstantDialogue.h"
     },
     "ios/Packages/Emerald/Sources/IslandEvents.h": {
@@ -5209,7 +5209,7 @@
     },
     "ios/Packages/Emerald/Tests/InstantDialogue.c": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "fea0c20347816dd2d06aada928da5eedcf4029246ede7a0c61e80cd94e13df52",
+      "sha256": "92fc29d335328a8308b3b2913e18247a2c31b92cc99e5e18040876df33e07a67",
       "source": "ios/Packages/Emerald/Tests/InstantDialogue.c"
     },
     "ios/Packages/Emerald/Tests/ItemStorage.c": {
@@ -5459,7 +5459,7 @@
     },
     "ios/Tests/test_emerald.py": {
       "license": "MIT",
-      "sha256": "87f7b94c6f4839d94b7c17c8e626afb5b7e36f4eb5a9d7fe26a01db815a3b738",
+      "sha256": "1cba9245fc07ba2964a6650072495bb8cf25c4464bda8a636e77ce5d2be5cb73",
       "source": "ios/Tests/test_emerald.py"
     },
     "ios/Tests/test_move_cues.py": {
