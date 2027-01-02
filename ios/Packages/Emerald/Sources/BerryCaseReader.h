@@ -37,6 +37,7 @@ static bool caseCommands(const GameReadPort *c, unsigned box,
     unsigned id = c->byte(actions + i);
     if (id >= 6)
       return false;
+    out->actionIDs[i] = (int)id;
     unsigned text = c->word(emeraldAddress(0x085b2668) + 8 * id);
     if (text < 0x08000000 || text > 0x08fffff0 ||
         !menuText(c, text, 16, out->commands[i], sizeof(out->commands[i])))

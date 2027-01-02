@@ -242,7 +242,11 @@ final class PartyMenu {
 
   func select(_ slot: Int) {
     guard let page, !page.preview, !page.swapping, !page.departing else { return }
-    if slot == -1 {
+    if slot == -1
+      || (page.pocket != nil && slot == page.pocket!.count - 1)
+      || (page.mode == .browse && page.pocket == nil && !page.list
+        && page.actions.indices.contains(slot) && (page.actions[slot] == 2 || page.actions[slot] == 9))
+    {
       request(.back)
       return
     }

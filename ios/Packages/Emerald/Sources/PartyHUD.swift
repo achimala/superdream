@@ -327,7 +327,8 @@ private final class PartyPocket: UIView {
       row.addAction(
         UIAction { [weak self] _ in
           guard let self, let pocket else { return }
-          model?.select(pocket.first + i)
+          let slot = pocket.first + i
+          model?.select(slot == pocket.count - 1 ? -1 : slot)
         }, for: .touchUpInside)
     }
     for button in [up, down] {
@@ -531,7 +532,13 @@ final class PartyHUD: UIView {
     speech.addSubview(cue)
     for (i, command) in commands.enumerated() {
       sheet.addSubview(command)
-      command.addAction(UIAction { [weak self] _ in self?.select(i) }, for: .touchUpInside)
+      command.addAction(
+        UIAction { [weak self] _ in
+          guard let self, let page else { return }
+          let cancel = page.mode == .browse && page.pocket == nil && !page.list
+            && page.actions.indices.contains(i) && (page.actions[i] == 2 || page.actions[i] == 9)
+          self.select(cancel ? -1 : i)
+        }, for: .touchUpInside)
     }
     curtain.backgroundColor = ink
     curtain.alpha = 0

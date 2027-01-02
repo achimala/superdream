@@ -145,10 +145,13 @@ final class DexSearch {
 
   func select(_ request: Request) {
     guard let p = page, state?.mode != DexLeaving else { return }
+    var request = request
     switch request {
     case .viewer(let i):
       guard p.mode == DexResultEntry, state?.ready == true, (0...3).contains(i) else { return }
-    case .tab(let i): guard p.form, (0...2).contains(i) else { return }
+    case .tab(let i):
+      guard p.form, (0...2).contains(i) else { return }
+      if i == 2 { request = .back }
     case .field(let i): guard p.enabled(i) else { return }
     case .option(let i):
       guard p.mode == DexOptions, choices[p.field].indices.contains(i) else { return }
@@ -663,7 +666,7 @@ private enum SearchGrid {
       }
       for (i, button) in headings.enumerated() {
         addSubview(button)
-        bind(button, .tab(i), tabs[i])
+        bind(button, i == 2 ? .back : .tab(i), tabs[i])
       }
       for (i, button) in filters.enumerated() {
         body.addSubview(button)

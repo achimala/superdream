@@ -169,6 +169,12 @@ final class SellMenu {
 
   func select(_ request: Request) {
     guard let page, page.ready else { return }
+    var request = request
+    if case .row(let i) = request, page.mode == SellBrowse, page.rows.indices.contains(i),
+      page.rows[i].id == 0
+    {
+      request = .back
+    }
     switch request {
     case .pocket(let i):
       guard page.mode == SellBrowse && pockets.indices.contains(i) else { return }
@@ -873,7 +879,17 @@ struct SellLayout {
       while rows.count < next.rows.count {
         let row = SellRow()
         let index = rows.count
-        row.addAction(UIAction { [weak self] _ in self?.request(.row(index)) }, for: .touchUpInside)
+        row.addAction(
+          UIAction { [weak self] _ in
+            guard let self, let page = self.menu?.page, page.rows.indices.contains(index) else {
+              return
+            }
+            if page.rows[index].id == 0 {
+              self.request(.back)
+            } else {
+              self.request(.row(index))
+            }
+          }, for: .touchUpInside)
         scroll.addSubview(row)
         rows.append(row)
       }

@@ -95,6 +95,10 @@ final class Feeding {
 
   func select(_ intent: Request) {
     guard let page, !closing else { return }
+    var intent = intent
+    if case .row(let i) = intent, page.mode == .pick, i == page.party.count {
+      intent = .back
+    }
     switch (page.mode, intent) {
     case (.pick, .row(let i)) where (0...page.party.count).contains(i): break
     case (.pick, .back), (.confirm, .yes), (.confirm, .no), (.confirm, .back),

@@ -548,7 +548,12 @@ final class BagHUD: UIView {
       line.addAction(
         UIAction { [weak self] _ in
           guard let self, let page else { return }
-          self.request(.row(page.first + i))
+          let row = page.first + i
+          if page.list, !page.moving, !page.blending, row == page.count - 1 {
+            self.request(.back)
+          } else {
+            self.request(.row(row))
+          }
         }, for: .touchUpInside)
       scroll.addSubview(line)
     }
@@ -569,7 +574,15 @@ final class BagHUD: UIView {
     inventory.addSubview(veil)
     inventory.addSubview(name)
     for (i, button) in commands.enumerated() {
-      button.addAction(UIAction { [weak self] _ in self?.request(.action(i)) }, for: .touchUpInside)
+      button.addAction(
+        UIAction { [weak self] _ in
+          guard let self, let page else { return }
+          if !page.blending, page.actions.indices.contains(i), page.actions[i] == 4 {
+            self.request(.back)
+          } else {
+            self.request(.action(i))
+          }
+        }, for: .touchUpInside)
       inventory.addSubview(button)
     }
     prompt.request = { [weak self] in self?.request($0) }

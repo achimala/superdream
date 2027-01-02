@@ -28,6 +28,7 @@ final class BerryCase {
     let cursor, action, source: Int
     let message: String
     let choices: [String]
+    let actionIDs: [Int]
 
     var heading: String {
       let place: String
@@ -101,10 +102,11 @@ final class BerryCase {
       choices = [labels.0, labels.1, labels.2].prefix(Int(state.options))
         .map { berryText($0).capitalized }
     }
+    let ids = [state.actionIDs.0, state.actionIDs.1, state.actionIDs.2].map { Int($0) }
     let latest = Page(
       blocks: raw.prefix(Int(state.count)).map(Block.init), mode: mode,
       cursor: Int(state.cursor), action: Int(state.action), source: Int(state.source),
-      message: berryText(state.message), choices: choices)
+      message: berryText(state.message), choices: choices, actionIDs: ids)
     if page?.mode != latest.mode || page?.blocks != latest.blocks || page?.source != latest.source
       || page?.message != latest.message
       || page?.modal != latest.modal
@@ -117,14 +119,23 @@ final class BerryCase {
 
   func select(_ request: Request) {
     guard let page, ready else { return }
+    var intent = request
     switch request {
-    case .row(let i): guard !page.modal && (0...page.blocks.count).contains(i) else { return }
-    case .command(let i): guard page.commands.indices.contains(i) else { return }
+    case .row(let i):
+      guard !page.modal && (0...page.blocks.count).contains(i) else { return }
+      if !page.moving && i == page.blocks.count { intent = .back }
+    case .command(let i):
+      guard page.commands.indices.contains(i) else { return }
+      if page.action >= 0 && page.message.isEmpty && page.actionIDs.indices.contains(i)
+        && page.actionIDs[i] == 2
+      {
+        intent = .back
+      }
     case .move: guard !page.modal && !page.moving && page.current != nil else { return }
     case .back: break
     }
     remaining = 216
-    intent = request
+    self.intent = intent
   }
 
   func input(_ physical: Pad) -> Pad {

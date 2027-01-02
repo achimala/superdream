@@ -40,8 +40,8 @@ final class StartMenu {
   }
 
   func select(row: Int) {
-    guard let page, !page.departing, page.rows.indices.contains(row) else { return }
-    target = row
+    guard let page, !page.departing, row == -1 || page.rows.indices.contains(row) else { return }
+    target = row >= 0 && page.rows[row] == 7 ? -1 : row
     frames = 32
   }
 
@@ -67,7 +67,10 @@ final class StartMenu {
       return pad
     }
     var next = pad
-    if target == page.cursor {
+    if target == -1 {
+      next.taps = 2
+      cancel()
+    } else if target == page.cursor {
       next.taps = 1
       cancel()
     } else {

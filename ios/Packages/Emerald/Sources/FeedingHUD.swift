@@ -36,7 +36,7 @@ final class FeedingHUD: UIView {
     guard let page else { return }
     feedback.selectionChanged()
     switch page.mode {
-    case .pick: model?.select(.row(i))
+    case .pick: model?.select(i == page.party.count ? .back : .row(i))
     case .confirm: model?.select(i == 0 ? .yes : .no)
     default: model?.select(.next)
     }

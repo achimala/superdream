@@ -30,6 +30,7 @@ typedef struct {
   int count, cursor, action, source, mode, options;
   bool ready, moving, closing;
   char commands[3][16];
+  int actionIDs[3];
   char message[128];
 } BerryCaseState;
 bool berryCaseRead(BerryCaseState *state, BerryCaseBlock blocks[40]);
