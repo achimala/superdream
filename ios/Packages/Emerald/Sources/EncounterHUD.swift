@@ -267,7 +267,7 @@ private final class Brush: UIView {
 private func actionFont(_ size: CGFloat) -> UIFont {
   UIFont(name: "AvenirNextCondensed-HeavyItalic", size: size) ?? .boldSystemFont(ofSize: size)
 }
-private final class Command: UIButton {
+final class BattleCommand: UIButton {
   let reorder = UILongPressGestureRecognizer()
   private let cap = Brush(), name = caption(22), detail = caption(13), line = UIView()
   private var main = false, secondary = false
@@ -350,8 +350,8 @@ private final class Command: UIButton {
   }
 }
 // Keep the live field visible while the game waits for each stat confirmation.
-private final class GrowthSheet: UIView {
-  let backing = Brush()
+final class GrowthSheet: UIView {
+  private let backing = Brush()
   let numerals = (0..<6).map { _ in caption(20) }
   let labels = ["Max. HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"].map {
     let label = caption(14, .semibold)
@@ -410,6 +410,103 @@ private final class GrowthSheet: UIView {
   }
 }
 
+// Both battle readers use the same command positions. The four action
+// indices stay in cartridge order even when Fight spans the left column.
+struct BattleMenuLayout {
+  let box: CGRect
+  let heading: CGRect
+  let original: CGRect
+  let back: CGRect
+  private let stacked: Bool
+  private let columns: Int
+  private let height: CGFloat
+
+  static func area(in bounds: CGRect, safe: CGRect, layout: Layout) -> CGRect {
+    var controls = safe.insetBy(dx: 12, dy: 9)
+    // Only the status row occupies the corner camera inset in portrait.
+    if bounds.height > bounds.width && layout.mode != .book {
+      controls.origin.x = bounds.minX + 17
+      controls.size.width = bounds.width - 34
+    }
+    if layout.mode == .book || layout.mode == .table {
+      return controls.intersection(layout.deck.insetBy(dx: 12, dy: 12))
+    }
+    return controls
+  }
+
+  init(area: CGRect, count: Int, actions: Bool, grid: Bool) {
+    let wide = area.width > 590 && area.height < 440
+    stacked = !wide && actions && count == 4
+    let rows = !wide && (actions || (grid && count > 2)) ? 2 : 1
+    columns = max(1, (count + rows - 1) / rows)
+    let w = min(area.width, wide ? 740 : 490)
+    height = min(65, max(0, (area.height - 66) / CGFloat(rows)))
+    let total = CGFloat(rows) * (height + 9) + 48
+    box = CGRect(x: area.midX - w / 2, y: area.maxY - total, width: w, height: total)
+    original = CGRect(x: box.minX, y: box.minY, width: 46, height: 44)
+    back = CGRect(x: box.maxX - 46, y: box.minY, width: 46, height: 44)
+    heading = CGRect(x: box.minX + 52, y: box.minY - 3, width: w - 104, height: 48)
+  }
+
+  func button(_ i: Int) -> CGRect {
+    if stacked {
+      let available = box.height - 49
+      if i == 0 {
+        return CGRect(x: box.minX, y: box.minY + 50, width: box.width * 0.51, height: available - 1)
+      }
+      return CGRect(
+        x: box.minX + box.width * max(0.51, 0.565 - 0.022 * CGFloat(i)),
+        y: box.minY + 49 + CGFloat(i - 1) * available / 3,
+        width: box.width * 0.43, height: available / 3)
+    }
+    let width = (box.width - CGFloat(columns - 1) * 10) / CGFloat(columns)
+    return CGRect(
+      x: box.minX + CGFloat(i % columns) * (width + 10),
+      y: box.minY + 50 + CGFloat(i / columns) * (height + 9),
+      width: width, height: height)
+  }
+
+  func shade(in bounds: CGRect, from start: CGFloat) -> CGRect {
+    CGRect(x: start, y: box.minY - 72, width: bounds.maxX - start, height: bounds.maxY - box.minY + 72)
+  }
+}
+
+@MainActor
+enum BattleMenuStyle {
+  static func label(_ size: CGFloat) -> UILabel { caption(size) }
+
+  static func prepare(_ panel: CAGradientLayer, title: UILabel, original: UIButton, back: UIButton) {
+    panel.colors = [
+      ink(0x0a162b, 0).cgColor, ink(0x0a162b, 0.56).cgColor, ink(0x091327, 0.93).cgColor,
+    ]
+    title.numberOfLines = 2
+    title.textAlignment = .center
+    title.layer.shadowOpacity = 0.65
+    title.layer.shadowRadius = 4
+    title.layer.shadowOffset = CGSize(width: 0, height: 2)
+    title.font = UIFont(name: "AvenirNext-DemiBold", size: 19)
+    for b in [original, back] {
+      b.tintColor = .white
+      b.backgroundColor = .clear
+      b.layer.cornerRadius = 19
+      b.layer.borderColor = ink(0xffffff, 0.3).cgColor
+      b.layer.shadowOpacity = 0.7
+      b.layer.shadowRadius = 2
+      b.layer.shadowOffset = CGSize(width: 0, height: 1)
+      b.setImage(
+        UIImage(systemName: b === back ? "arrow.uturn.backward" : "gamecontroller.fill"),
+        for: .normal)
+      b.accessibilityIdentifier = b === back ? "Back" : "GBA"
+      b.accessibilityLabel = b.accessibilityIdentifier
+    }
+  }
+
+  static func reveal(_ views: [UIView], buttons: [BattleCommand]) {
+    for v in views where !v.isHidden { InkPass.fade(v.layer) }
+    for k in buttons where !k.isHidden { k.paintIn() }
+  }
+}
+
 final class EncounterHUD: UIView {
   private let stopRecord = RecordStopButton(frame: .zero)
   private let growth = GrowthSheet()
@@ -420,7 +517,7 @@ final class EncounterHUD: UIView {
   private let commands = UIView()
   private let outgoing = UIView()
   private var resultText = false
-  private var keys = [Command]()
+  private var keys = [BattleCommand]()
   private weak var event: Encounter?
   private var signature = "", page = ""
   private let board = StageBoard()
@@ -433,9 +530,7 @@ final class EncounterHUD: UIView {
     super.init(frame: frame)
     isHidden = true
     layer.addSublayer(panel)
-    panel.colors = [
-      ink(0x0a162b, 0).cgColor, ink(0x0a162b, 0.56).cgColor, ink(0x091327, 0.93).cgColor,
-    ]
+    BattleMenuStyle.prepare(panel, title: title, original: original, back: back)
     for v in [status, enemy, commands, banner, headline] { addSubview(v) }
     outgoing.isUserInteractionEnabled = false
     outgoing.accessibilityElementsHidden = true
@@ -452,12 +547,6 @@ final class EncounterHUD: UIView {
     commands.addSubview(title)
     commands.isHidden = true
     banner.isHidden = true
-    title.numberOfLines = 2
-    title.textAlignment = .center
-    title.layer.shadowOpacity = 0.65
-    title.layer.shadowRadius = 4
-    title.layer.shadowOffset = CGSize(width: 0, height: 2)
-    title.font = UIFont(name: "AvenirNext-DemiBold", size: 19)
     banner.pigment = ink(0x08141e, 0.94)
     move.font = actionFont(28)
     banner.addSubview(move)
@@ -465,7 +554,7 @@ final class EncounterHUD: UIView {
     actor.textAlignment = .center
     move.textAlignment = .center
     for i in 0..<4 {
-      let k = Command()
+      let k = BattleCommand()
       k.tag = i
       k.reorder.addTarget(self, action: #selector(reorder(_:)))
       k.addGestureRecognizer(k.reorder)
@@ -475,21 +564,8 @@ final class EncounterHUD: UIView {
         UIAction { [weak self] _ in self?.pressedMode = self?.event?.mode }, for: .touchDown)
       k.addAction(UIAction { [weak self] _ in self?.tap(i) }, for: .touchUpInside)
     }
-    for b in [original, back] {
-      b.tintColor = .white
-      b.backgroundColor = .clear
-      b.layer.cornerRadius = 19
-      b.layer.borderColor = ink(0xffffff, 0.3).cgColor
-      b.layer.shadowOpacity = 0.7
-      b.layer.shadowRadius = 2
-      b.layer.shadowOffset = CGSize(width: 0, height: 1)
-      b.setImage(
-        UIImage(systemName: b === back ? "arrow.uturn.backward" : "gamecontroller.fill"),
-        for: .normal)
-      b.accessibilityIdentifier = b === back ? "Back" : "GBA"
-      b.accessibilityLabel = b.accessibilityIdentifier
-      commands.addSubview(b)
-    }
+    commands.addSubview(original)
+    commands.addSubview(back)
     addSubview(stopRecord)
     stopRecord.addAction(
       UIAction { [weak self] _ in
@@ -525,7 +601,7 @@ final class EncounterHUD: UIView {
   }
   @objc private func reorder(_ press: UILongPressGestureRecognizer) {
     guard press.state == .began, pressedMode == 5, let event, event.mode == 5,
-      let button = press.view as? Command
+      let button = press.view as? BattleCommand
     else { return }
     pressedMode = nil
     event.select(button.tag, reorder: true)
@@ -713,8 +789,7 @@ final class EncounterHUD: UIView {
     if entering {
       layoutIfNeeded()
       if !commands.isHidden {
-        for v in [title, original, back] where !v.isHidden { InkPass.fade(v.layer) }
-        for k in keys where !k.isHidden { k.paintIn() }
+        BattleMenuStyle.reveal([title, original, back], buttons: keys)
       }
       if !banner.isHidden { InkPass.sweep(banner.layer, paint: banner, delay: 0.06) }
     }
@@ -794,17 +869,10 @@ final class EncounterHUD: UIView {
     super.layoutSubviews()
     commands.frame = bounds
     guard let layout, let e = event else { return }
-    let safe = bounds.inset(by: safeAreaInsets).insetBy(dx: 12, dy: 9)
+    let safe = bounds.inset(by: safeAreaInsets)
     let split = layout.mode == .book || layout.mode == .table
-    // Duo's corner camera reserves a side inset for the whole window.
-    // Only the status row occupies that corner in portrait.
-    var controls = safe
-    if bounds.height > bounds.width && layout.mode != .book {
-      controls.origin.x = 17
-      controls.size.width = bounds.width - 34
-    }
-    let area = split ? controls.intersection(layout.deck.insetBy(dx: 12, dy: 12)) : controls
-    let focus = safe.intersection(layout.screen)
+    let area = BattleMenuLayout.area(in: bounds, safe: safe, layout: layout)
+    let focus = safe.insetBy(dx: 12, dy: 9).intersection(layout.screen)
     guard !area.isEmpty, !focus.isEmpty else { return }
     // Clips and snapshots are local to the previous deck size.
     if outgoing.frame != area {
@@ -814,7 +882,7 @@ final class EncounterHUD: UIView {
       outgoing.frame = area
       CATransaction.commit()
     }
-    let stage = split ? focus : controls
+    let stage = split ? focus : area
     let bannerWidth = resultText ? min(stage.width, 410) : 168
     banner.frame = CGRect(
       x: stage.midX - bannerWidth / 2, y: stage.maxY - 75, width: bannerWidth, height: 59)
@@ -823,19 +891,13 @@ final class EncounterHUD: UIView {
       resultText
       ? banner.bounds.insetBy(dx: bannerWidth * 0.12, dy: 9)
       : CGRect(x: 8, y: 20, width: 152, height: 32)
-    let wide = area.width > 590 && area.height < 440
-    let count = keys.filter { !$0.isHidden }.count
-    let rows = !wide && (e.mode == 4 || (e.mode == 5 && count > 2)) ? 2 : 1
-    let cols = max(1, (count + rows - 1) / rows)
-    let w = min(area.width, wide ? 740 : 490)
-    let h = min(65, (area.height - 65) / CGFloat(rows))
-    let total = CGFloat(rows) * (h + 9) + 48
-    let box = CGRect(x: area.midX - w / 2, y: area.maxY - total, width: w, height: total)
+    let menu = BattleMenuLayout(area: area, count: keys.filter { !$0.isHidden }.count,
+                                actions: e.mode == 4, grid: e.mode == 5)
+    let box = menu.box, w = box.width
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     let start = layout.mode == .book ? layout.deck.minX : 0
-    panel.frame = CGRect(
-      x: start, y: box.minY - 72, width: bounds.maxX - start, height: bounds.maxY - box.minY + 72)
+    panel.frame = menu.shade(in: bounds, from: start)
     CATransaction.commit()
     menuTop = split ? .greatestFiniteMagnitude : box.minY - 4
     let sheetHeight = min(134, max(60, box.minY - (split ? area.minY : focus.minY + 52) - 10))
@@ -849,24 +911,9 @@ final class EncounterHUD: UIView {
       y: bottom - cardHeight, width: cardWidth, height: cardHeight)
     score.frame = scorePaper.bounds
     stopRecord.frame = CGRect(x: box.maxX - 48, y: area.maxY - 44, width: 48, height: 44)
-    original.frame = CGRect(x: box.minX, y: box.minY, width: 46, height: 42)
-    back.frame = CGRect(x: box.maxX - 46, y: box.minY, width: 46, height: 42)
-    title.frame = CGRect(x: box.minX + 52, y: box.minY - 3, width: w - 104, height: 48)
-    if e.mode == 4 && !wide && !title.isHidden {
-      let available = box.height - 49
-      keys[0].frame = CGRect(x: box.minX, y: box.minY + 50, width: w * 0.51, height: available)
-      for i in 1...3 {
-        keys[i].frame = CGRect(
-          x: box.minX + w * (0.565 - 0.022 * CGFloat(i)),
-          y: box.minY + 49 + CGFloat(i - 1) * available / 3, width: w * 0.43, height: available / 3)
-      }
-      return
-    }
-    let kw = (w - CGFloat(cols - 1) * 10) / CGFloat(cols)
-    for (i, k) in keys.enumerated() where !k.isHidden {
-      k.frame = CGRect(
-        x: box.minX + CGFloat(i % cols) * (kw + 10), y: box.minY + 50 + CGFloat(i / cols) * (h + 9),
-        width: kw, height: h)
-    }
+    original.frame = menu.original
+    back.frame = menu.back
+    title.frame = menu.heading
+    for (i, k) in keys.enumerated() where !k.isHidden { k.frame = menu.button(i) }
   }
 }

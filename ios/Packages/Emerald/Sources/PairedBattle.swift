@@ -70,8 +70,6 @@ final class PairedBattle {
   struct Option: Equatable {
     let index: Int
     let title, detail: String
-    let symbol: String
-    var type: Int?
   }
   struct Page: Equatable {
     let mode: Mode
@@ -166,9 +164,9 @@ final class PairedBattle {
       title: String(cString: nickname),
       detail: "Lv. \(entry.level)  ·  \(entry.hp)/\(entry.maxHP) HP",
       options: [
-        Option(index: 0, title: "Send out", detail: "", symbol: "arrow.turn.up.right"),
-        Option(index: 1, title: "Summary", detail: "", symbol: "list.bullet"),
-        Option(index: 2, title: "Cancel", detail: "", symbol: "xmark"),
+        Option(index: 0, title: "Send out", detail: ""),
+        Option(index: 1, title: "Summary", detail: ""),
+        Option(index: 2, title: "Cancel", detail: ""),
       ], canBack: true)
     return true
   }
@@ -280,7 +278,6 @@ final class PairedBattle {
     switch Int(f.menu) {
     case BattleActionCursor:
       let titles = FieldMenuLabels.current.commands
-      let icons = ["burst.fill", "backpack.fill", "arrow.triangle.2.circlepath", "figure.run"]
       var detail = f.flags == BattlePalaceDouble ? "Fight · Auto move" : ""
       // Review only the player's committed command, never expose AI choices.
       if let partner = fighters[2].trainer, state.alive & 4 != 0 {
@@ -298,23 +295,23 @@ final class PairedBattle {
           detail = lead.name + " → " + Duel.text(incoming.nickname)
         }
       }
-      return Page(mode: .action, owner: owner, cursor: cursor, title: fighters[owner].name,
+      return Page(mode: .action, owner: owner, cursor: cursor,
+                  title: FieldMenuLabels.current.action(fighters[owner].name),
                   detail: detail, options: titles.indices.map {
-                    Option(index: $0, title: titles[$0], detail: "", symbol: icons[$0])
+                    Option(index: $0, title: titles[$0], detail: "")
                   }, canBack: owner == 2 && state.alive & 1 != 0)
     case BattleMoveCursor:
       let fighter = fighters[owner]
       let moves = fighter.moves.enumerated().compactMap { i, m -> Option? in
         guard m.id != 0 else { return nil }
-        return Option(index: i, title: Duel.text(m.name).capitalized, detail: "\(m.pp)/\(m.maxPP) PP",
-                      symbol: "", type: Int(m.type))
+        return Option(index: i, title: Duel.text(m.name).capitalized, detail: "\(m.pp)/\(m.maxPP) PP")
       }
       var prompt = FieldMenuLabels.current.chooseMove
       if f.reorder.active, let held = moves.first(where: { $0.index == Int(f.moveSlot) }) {
         prompt = "Swap \(held.title) with…"
       }
-      return Page(mode: .moves, owner: owner, cursor: cursor, title: fighter.name,
-        detail: prompt, options: moves, canBack: true)
+      return Page(mode: .moves, owner: owner, cursor: cursor, title: prompt,
+        detail: fighter.name, options: moves, canBack: true)
     case BattleTargetCursor:
       let move = fighters[owner].moves[Int(f.moveSlot)]
       let targets = [3, 1, 0, 2].filter { state.selectable & (1 << $0) != 0 }
@@ -325,24 +322,18 @@ final class PairedBattle {
                     let ally = id % 2 == 0
                     let trainer = fighters[id].trainer ?? (ally ? "Ally" : "")
                     return Option(index: id, title: fighters[id].name,
-                                  detail: trainer.isEmpty ? position : "\(trainer) · \(position)",
-                                  symbol: ally ? "shield.fill" : "scope")
+                                  detail: trainer.isEmpty ? position : "\(trainer) · \(position)")
                   }, canBack: true)
     case BattleYesNoCursor:
       return Page(mode: .prompt, owner: owner, cursor: cursor, title: text,
         options: [
-          Option(index: 0, title: FieldMenuLabels.current.yes, detail: "", symbol: "checkmark"),
-          Option(index: 1, title: FieldMenuLabels.current.no, detail: "", symbol: "xmark"),
+          Option(index: 0, title: FieldMenuLabels.current.yes, detail: ""),
+          Option(index: 1, title: FieldMenuLabels.current.no, detail: ""),
         ], canBack: true)
     default:
       if let box = Duel.Growth(f) {
-        let names = ["HP", "Atk", "Def", "Sp. Atk", "Sp. Def", "Speed"]
-        let stats = zip(names, box.values).map { name, value in
-          "\(name) \(box.totals || value < 0 ? "" : "+")\(value)"
-        }
-        let lines = [stats.prefix(3), stats.suffix(3)].map { $0.joined(separator: "    ") }
         return Page(mode: .growth, owner: -1, cursor: -1, title: "\(box.name)  Lv. \(box.level)",
-                    detail: lines.joined(separator: "\n"), canAdvance: true)
+                    canAdvance: true)
       }
       var trainer = Duel.text(f.opponent.name).capitalized
       if f.opponentB.partySize != 0 {
@@ -741,44 +732,32 @@ final class PairedBattle {
 // All coordinates are in the HUD's bounds. Keep the same camera aperture
 // across menu changes so backing out of a target cannot jerk the framing.
 struct PairedLayout {
-  let field, stage, tray, heading, original, back: CGRect
-  let wide, split: Bool
+  let field, stage, area: CGRect
+  let shadeStart: CGFloat
 
-  init?(_ layout: Layout, safe: CGRect) {
+  init?(_ layout: Layout, bounds: CGRect, safe: CGRect) {
     let screen = layout.screen.intersection(safe).insetBy(dx: 8, dy: 5)
-    split = layout.mode == .book || layout.mode == .table
-    let controls = split ? layout.deck.intersection(safe).insetBy(dx: 10, dy: 8) :
-      safe.insetBy(dx: 9, dy: 5)
-    guard controls.width >= 260, controls.height >= 140, screen.width >= 260 else { return nil }
-    wide = controls.width >= 510 && controls.height < 525
-    let width = min(controls.width, wide ? 748 : 510)
-    let height: CGFloat = wide ? 101 : min(177, max(140, controls.height * 0.27))
-    let box = CGRect(x: controls.midX - width / 2, y: controls.maxY - height,
-                     width: width, height: height)
-    original = CGRect(x: box.minX, y: box.minY, width: 44, height: 44)
-    back = CGRect(x: box.maxX - 44, y: box.minY, width: 44, height: 44)
-    heading = CGRect(x: box.minX + 46, y: box.minY, width: width - 92, height: 44)
-    tray = CGRect(x: box.minX, y: box.minY + 45, width: width, height: height - 45)
-    let bottom = split ? screen.maxY : min(screen.maxY, box.minY - 4)
+    let split = layout.mode == .book || layout.mode == .table
+    var controls = BattleMenuLayout.area(in: bounds, safe: safe, layout: layout)
+    guard controls.width >= 248, controls.height >= 132, screen.width >= 260 else { return nil }
+    // Reserve room for four health plates even on short landscape screens.
+    let menuTop = screen.minY + 154
+    let full = BattleMenuLayout(area: controls, count: 4, actions: true, grid: false)
+    if !split && full.box.minY < menuTop {
+      guard controls.maxY - menuTop >= 132 else { return nil }
+      controls = CGRect(x: controls.minX, y: menuTop, width: controls.width, height: controls.maxY - menuTop)
+    }
+    area = controls
+    shadeStart = layout.mode == .book ? layout.deck.minX : bounds.minX
+    let bottom = split ? screen.maxY : min(screen.maxY, max(menuTop, full.box.minY) - 4)
     field = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: bottom - screen.minY)
     guard field.height >= 150 else { return nil }
-    // Leave the far pair room for the plates over their heads.
     let top = min(62, field.height * 0.2)
     let stageHeight = field.height - top - 4
     guard stageHeight >= 110 else { return nil }
-    // Keep the near pair's send-out inside the bottom edge on short portrait screens.
     let stageWidth = layout.mode == .portrait ? min(field.width, stageHeight) : field.width
     stage = CGRect(x: field.midX - stageWidth / 2, y: field.minY + top,
                    width: stageWidth, height: stageHeight)
-  }
-
-  func button(_ i: Int, count: Int) -> CGRect {
-    let rows = wide || count <= 2 ? 1 : 2
-    let cols = (count + rows - 1) / rows
-    let w = (tray.width + 5) / CGFloat(cols), h = (tray.height + 5) / CGFloat(rows)
-    let centered = rows == 2 && count == 3 && i == 2
-    return CGRect(x: centered ? tray.midX - (w - 5) / 2 : tray.minX + CGFloat(i % cols) * w,
-                  y: tray.minY + CGFloat(i / cols) * h, width: w - 5, height: h - 5)
   }
 }
 
@@ -790,162 +769,30 @@ private func pairInk(_ rgb: Int, _ alpha: CGFloat = 1) -> UIColor {
           blue: CGFloat(rgb & 255) / 255, alpha: alpha)
 }
 
-private func pairLabel(_ size: CGFloat, _ strong: Bool = false) -> UILabel {
-  let label = UILabel()
-  label.font = strong ? UIFont(name: "AvenirNextCondensed-HeavyItalic", size: size)
-    ?? .systemFont(ofSize: size, weight: .heavy) : .monospacedDigitSystemFont(ofSize: size, weight: .bold)
-  label.adjustsFontSizeToFitWidth = true
-  label.minimumScaleFactor = 0.62
-  label.textColor = pairInk(0xfffae7)
-  return label
-}
-
-// Slanted ink silhouettes have rectangular hit areas. The amber edge and
-// notched pointer stay legible without color or motion.
-private final class PairedTile: UIControl {
-  private let name = pairLabel(20, true), line = pairLabel(12)
-  private let icon = UIImageView()
-  private var lit = false
-  private var accent = 0x82f3cc
-  private var choice: PairedBattle.Option?
-  private var key: UInt64 = 0
-  private var armed: UInt64?
-  var activate: ((UInt64) -> Void)?
-    var reorder: ((UInt64) -> Void)?
-    let hold = UILongPressGestureRecognizer()
-    @objc private func beginSwap(_ press: UILongPressGestureRecognizer) {
-      guard press.state == .began, let armed else { return }
-      self.armed = nil
-      reorder?(armed)
-    }
-
-  override init(frame: CGRect) {
-    super.init(frame: frame)
-    isOpaque = false
-    contentMode = .redraw
-    isAccessibilityElement = true
-    icon.contentMode = .scaleAspectFit
-      hold.addTarget(self, action: #selector(beginSwap(_:)))
-      addGestureRecognizer(hold)
-    for v in [icon, name, line] { v.isUserInteractionEnabled = false; addSubview(v) }
-    addAction(UIAction { [weak self] _ in self?.armed = self?.key }, for: .touchDown)
-    addAction(UIAction { [weak self] _ in
-      guard let self, let armed else { return }
-      self.armed = nil
-      activate?(armed)
-    }, for: .touchUpInside)
-  }
-  required init?(coder: NSCoder) { fatalError() }
-
-  override func accessibilityActivate() -> Bool {
-    guard isEnabled else { return false }
-    activate?(key)
-    return true
-  }
-
-  override var isHighlighted: Bool {
-    didSet {
-      guard !UIAccessibility.isReduceMotionEnabled else { return }
-      UIView.animate(withDuration: isHighlighted ? 0.07 : 0.23, delay: 0,
-                     options: [.allowUserInteraction, .beginFromCurrentState]) {
-        self.transform = self.isHighlighted ? CGAffineTransform(scaleX: 0.95, y: 0.95) : .identity
-      }
-    }
-  }
-
-  func show(_ item: PairedBattle.Option, selected: Bool, generation: UInt64) {
-    key = generation
-    guard item != choice || lit != selected else { return }
-    choice = item
-    let hues = [0xd8cdc0, 0xff865e, 0xa6caff, 0xdba0ff, 0xeab974, 0xefd281,
-                0xd1ed73, 0xb29eff, 0xc1d7e5, 0xe0e4e8, 0xff9051, 0x77ceff,
-                0x83ed97, 0xffdd58, 0xff98bd, 0x95f6ff, 0xa799ff, 0xcab1a1]
-    accent = item.type.flatMap { hues.indices.contains($0) ? hues[$0] : nil }
-      ?? (item.symbol == "shield.fill" ? 0x83f7d0 : 0xffcf73)
-    icon.image = item.symbol.isEmpty ? nil : UIImage(systemName: item.symbol)
-    icon.tintColor = pairInk(accent)
-    name.text = item.title
-    line.text = item.detail
-    line.textColor = pairInk(accent)
-    accessibilityLabel = item.title
-    accessibilityValue = item.detail
-    accessibilityTraits = selected ? [.button, .selected] : .button
-    illuminate(selected)
-  }
-
-  private func illuminate(_ on: Bool) {
-    lit = on
-    name.textColor = pairInk(lit ? 0xffdc82 : 0xfffae7)
-    setNeedsLayout()
-    setNeedsDisplay()
-  }
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    let w = bounds.width, h = bounds.height
-    let x: CGFloat = lit ? 17 : 12
-    let d: CGFloat = icon.image == nil || w < 121 ? 0 : 21
-    icon.frame = CGRect(x: x, y: (h - d) / 2, width: d, height: d)
-    let start = x + (d > 0 ? d + 6 : 0)
-    let detail = line.text?.isEmpty == false
-    name.frame = CGRect(x: start, y: detail ? h / 2 - 20 : 0, width: w - start - 11,
-                        height: detail ? 23 : h)
-    line.frame = CGRect(x: start, y: h / 2 + 2, width: w - start - 11, height: 17)
-  }
-
-  override func draw(_ rect: CGRect) {
-    let w = bounds.width, h = bounds.height
-    let swash = UIBezierPath()
-    swash.move(to: CGPoint(x: 7, y: 3))
-    swash.addQuadCurve(to: CGPoint(x: w - 1, y: 1), controlPoint: CGPoint(x: w * 0.67, y: 0))
-    swash.addLine(to: CGPoint(x: w - 6, y: h * 0.72))
-    swash.addLine(to: CGPoint(x: w - 3, y: h * 0.66))
-    swash.addLine(to: CGPoint(x: w - 9, y: h - 3))
-    swash.addQuadCurve(to: CGPoint(x: 1, y: h - 1), controlPoint: CGPoint(x: w * 0.22, y: h))
-    swash.addLine(to: CGPoint(x: 6, y: h * 0.27))
-    swash.addLine(to: CGPoint(x: 3, y: h * 0.31))
-    swash.close()
-    pairInk(lit ? 0x263750 : 0x091827, 0.94).setFill()
-    swash.fill()
-    pairInk(lit ? 0xffcf60 : accent, lit ? 0.99 : 0.35).setStroke()
-    swash.lineWidth = lit ? 1.9 : 0.8
-    swash.stroke()
-    if lit {
-      let mark = UIBezierPath()
-      mark.move(to: CGPoint(x: 7, y: h / 2 - 7))
-      mark.addLine(to: CGPoint(x: 14, y: h / 2))
-      mark.addLine(to: CGPoint(x: 6, y: h / 2 + 7))
-      pairInk(0xffcf60).setFill()
-      mark.fill()
-    }
-  }
-}
-
 final class PairedBattleHUD: UIView {
   var original: (() -> Void)?
   private weak var model: PairedBattle?
   private let cards = (0..<4).map { _ in StagePlate() }
   private let board = StageBoard()
-  private let options = (0..<4).map { _ in PairedTile() }
+  private let options = (0..<4).map { _ in BattleCommand() }
   private let rings = (0..<4).map { _ in CAShapeLayer() }
   private let wash = CAGradientLayer()
   private let back = UIButton(type: .system), video = UIButton(type: .system)
-  private let advance = UIButton(type: .custom)
-  private let title = pairLabel(21, true), detail = pairLabel(13)
+  private let advance = BattleCommand()
+  private let growth = GrowthSheet()
+  private let title = BattleMenuStyle.label(20), detail = BattleMenuStyle.label(13)
   private let feedback = UIImpactFeedbackGenerator(style: .soft)
   private var layout: PairedLayout?
   private var viewport = CGRect.zero
   private var page: PairedBattle.Page?
   private var generation: UInt64?
-  private var pressed: UInt64?
+  private var pressed = [ObjectIdentifier: UInt64]()
   var stage: CGRect { layout?.stage ?? .zero }
 
   override init(frame: CGRect) {
     super.init(frame: frame)
     isHidden = true
-    wash.colors = [pairInk(0x031326, 0).cgColor, pairInk(0x041523, 0.86).cgColor,
-                   pairInk(0x051525, 0.97).cgColor]
-    wash.locations = [0, 0.44, 1]
+    BattleMenuStyle.prepare(wash, title: title, original: video, back: back)
     layer.addSublayer(wash)
     for i in cards.indices {
       let ring = rings[i]
@@ -956,56 +803,56 @@ final class PairedBattleHUD: UIView {
       ring.shadowOpacity = 0.7
       ring.shadowOffset = .zero
       ring.isHidden = true
-      layer.insertSublayer(ring, at: 0)  // on the ground, under every plate
+      layer.insertSublayer(ring, at: 0)
       let card = cards[i], button = options[i]
-      card.press = { [weak self] in
-        guard let self, let generation else { return }
-        send(.choice(i), key: generation)
+      card.addTarget(self, action: #selector(arm(_:)), for: .touchDown)
+      card.press = { [weak self, weak card] in
+        guard let self, let card, let generation, page?.mode == .target else { return }
+        // Accessibility activation can arrive without a touch-down.
+        let key = pressed.removeValue(forKey: ObjectIdentifier(card)) ?? generation
+        send(.choice(i), key: key)
       }
-      button.activate = { [weak self] key in
-        guard let self, let page, page.options.indices.contains(i) else { return }
-        send(.choice(page.options[i].index), key: key)
-      }
-        button.reorder = { [weak self] key in
-          guard let self, let page, page.options.indices.contains(i) else { return }
-          send(.reorder(page.options[i].index), key: key)
-        }
+      button.tag = i
+      button.reorder.addTarget(self, action: #selector(reorder(_:)))
+      button.addGestureRecognizer(button.reorder)
       addSubview(card)
-      addSubview(button)
     }
-    for (item, icon, label) in [(video, "gamecontroller.fill", "Original screen"),
-                                (back, "arrow.uturn.backward", "Back")] {
-      item.setImage(UIImage(systemName: icon), for: .normal)
-      item.accessibilityLabel = label
-      item.tintColor = pairInk(0xfff4dc)
-      addSubview(item)
-    }
-    for label in [title, detail] {
-      label.textAlignment = .center
-      label.numberOfLines = 2
-      addSubview(label)
-    }
-    detail.textColor = pairInk(0x94f7ce)
-    addSubview(advance)
-    advance.accessibilityLabel = "Continue"
-    advance.setImage(UIImage(systemName: "chevron.down"), for: .normal)
-    advance.tintColor = pairInk(0xffd563)
-    advance.contentHorizontalAlignment = .trailing
-    advance.contentVerticalAlignment = .bottom
+    for button in options { addSubview(button) }
+    for view in [video, back, title, detail, advance, growth] as [UIView] { addSubview(view) }
+    detail.textAlignment = .center
+    detail.textColor = pairInk(0xffdf91)
     video.addAction(UIAction { [weak self] _ in self?.original?() }, for: .touchUpInside)
-    for button in [back, advance] {
-      button.addAction(UIAction { [weak self] _ in self?.pressed = self?.generation }, for: .touchDown)
-      button.addAction(UIAction { [weak self, weak button] _ in
-        guard let self else { return }
-        let key = UIAccessibility.isVoiceOverRunning ? generation : pressed
-        if let key { send(button === back ? .back : .advance, key: key) }
-        pressed = nil
-      }, for: .touchUpInside)
+    for button in (options as [UIButton]) + [back, advance] {
+      button.addTarget(self, action: #selector(arm(_:)), for: .touchDown)
+      button.addTarget(self, action: #selector(activate(_:)), for: .touchUpInside)
     }
   }
   required init?(coder: NSCoder) { fatalError() }
 
-  var plated = false  // The touch controls show the way to the original picture
+  // The slot in the menu need not equal a move or target's cartridge ID.
+  // Never apply a press to a new page if the other battler has taken over.
+  @objc private func arm(_ button: UIControl) {
+    pressed[ObjectIdentifier(button)] = generation
+  }
+
+  @objc private func activate(_ button: UIButton) {
+    let held = pressed.removeValue(forKey: ObjectIdentifier(button))
+    guard let key = UIAccessibility.isVoiceOverRunning ? generation : held, let page else { return }
+    if button === back { send(.back, key: key) }
+    else if button === advance { send(.advance, key: key) }
+    else if page.options.indices.contains(button.tag) {
+      send(.choice(page.options[button.tag].index), key: key)
+    }
+  }
+
+  @objc private func reorder(_ press: UILongPressGestureRecognizer) {
+    guard press.state == .began, let button = press.view as? BattleCommand,
+      let key = pressed.removeValue(forKey: ObjectIdentifier(button)),
+      let page, page.mode == .moves, page.options.indices.contains(button.tag) else { return }
+    send(.reorder(page.options[button.tag].index), key: key)
+  }
+
+  var plated = false
   private func send(_ touch: PairedBattle.Touch, key: UInt64) {
     guard let model, model.generation == key, generation == key else { return }
     model.select(touch)
@@ -1015,7 +862,7 @@ final class PairedBattleHUD: UIView {
   @discardableResult
   func arrange(_ config: Layout, safe: CGRect) -> Bool {
     viewport = config.screen
-    layout = PairedLayout(config, safe: safe)
+    layout = PairedLayout(config, bounds: bounds, safe: safe)
     if layout == nil { update(nil) }
     setNeedsLayout()
     return layout != nil
@@ -1025,11 +872,14 @@ final class PairedBattleHUD: UIView {
     guard let battle, let next = battle.page, layout != nil else {
       if !isHidden {
         for ring in rings { ring.removeAllAnimations(); ring.isHidden = true }
+        for k in options + [advance] { k.finish(into: nil) }
+        growth.display(nil)
+        board.reset()
       }
       model = nil
       isHidden = true
       generation = nil
-      pressed = nil
+      pressed.removeAll()
       page = nil
       return
     }
@@ -1040,43 +890,41 @@ final class PairedBattleHUD: UIView {
     page = next
     generation = battle.generation
     if repaint {
+      if entering { for k in options + [advance] { k.finish(into: nil) } }
+      title.numberOfLines = next.detail.isEmpty ? 2 : 1
       title.text = next.title
-      title.textColor = pairInk(next.options.isEmpty ? 0xfffae7 : 0xffd670)
       detail.text = next.detail
+      detail.isHidden = next.detail.isEmpty
+      growth.display(next.mode == .growth ? Duel.Growth(battle.state.battle) : nil)
       back.isHidden = !next.canBack
       advance.isHidden = !next.canAdvance
-      advance.accessibilityValue = next.title
-      for (i, tile) in options.enumerated() {
-        tile.isHidden = !next.options.indices.contains(i)
-        guard !tile.isHidden else { continue }
+      if next.canAdvance {
+        advance.set(FieldMenuLabels.current.next)
+        advance.accessibilityValue = next.title
+      }
+      for (i, button) in options.enumerated() {
+        button.isHidden = !next.options.indices.contains(i)
+        guard !button.isHidden else { continue }
         let item = next.options[i]
-        tile.accessibilityIdentifier = "Paired \(next.mode) \(item.index)"
-          let movable =
-            next.mode == .moves && !battle.state.battle.reorder.active && next.options.count > 1
-          tile.hold.isEnabled = movable
-          tile.accessibilityHint = movable ? "Touch and hold to reorder" : nil
-        tile.show(item, selected: item.index == next.cursor, generation: battle.generation)
+        let selected = item.index == next.cursor
+        let swapping = battle.state.battle.reorder.active
+        let movable = next.mode == .moves && !swapping && next.options.count > 1
+        button.reorder.isEnabled = movable
+        button.set(item.title, item.detail.isEmpty ? nil : item.detail,
+                   commandIndex: next.mode == .action ? item.index : nil,
+                   selectedMove: next.mode == .moves && selected)
+        if next.mode == .moves && swapping { button.demonstrate(selected) }
+        else if selected && next.mode != .moves && !(next.mode == .action && item.index == 0) {
+          button.demonstrate(true)
+        }
+        button.accessibilityIdentifier = "Paired \(next.mode) \(item.index)"
+        button.accessibilityHint = movable ? "Touch and hold to reorder" : nil
+        button.accessibilityTraits = selected ? [.button, .selected] : .button
       }
       setNeedsLayout()
-      if entering && !UIAccessibility.isReduceMotionEnabled {
+      if entering {
         layoutIfNeeded()
-        for (i, v) in ([title, detail] as [UIView] + options).enumerated() where !v.isHidden {
-          let reveal = CABasicAnimation(keyPath: "transform.translation.x")
-          reveal.fromValue = -22
-          reveal.toValue = 0
-          reveal.duration = 0.24
-          reveal.timingFunction = CAMediaTimingFunction(name: .easeOut)
-          let fade = CABasicAnimation(keyPath: "opacity")
-          fade.fromValue = 0
-          fade.toValue = 1
-          fade.duration = 0.15
-          let group = CAAnimationGroup()
-          group.animations = [fade, reveal]
-          group.duration = 0.24
-          group.beginTime = CACurrentMediaTime() + Double(i) * 0.018
-          group.fillMode = .backwards
-          v.layer.add(group, forKey: "reveal")
-        }
+        BattleMenuStyle.reveal([title, detail, video, back], buttons: options + [advance])
       }
     }
     hang(battle)
@@ -1149,34 +997,26 @@ final class PairedBattleHUD: UIView {
     guard let layout, let page else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    var shade = CGRect(x: layout.tray.minX - 10, y: layout.heading.minY - 60,
-                       width: layout.tray.width + 20, height: layout.tray.height + 115)
-    // On a wide screen the tray is narrower than the field. A shade cut off
-    // beside it reads as a box, so carry it to both edges.
-    if layout.wide && !layout.split { (shade.origin.x, shade.size.width) = (bounds.minX, bounds.width) }
-    // Run off the bottom edge instead of ending in a strip of field.
-    if shade.maxY > bounds.maxY - 60 { shade.size.height = max(shade.height, bounds.maxY - shade.minY) }
-    wash.frame = shade
+    let menu = BattleMenuLayout(
+      area: layout.area, count: max(1, page.options.count), actions: page.mode == .action,
+      grid: page.mode == .moves || page.mode == .target || page.mode == .replacement)
+    wash.frame = menu.shade(in: bounds, from: layout.shadeStart)
     CATransaction.commit()
-    let count = page.options.count
-    for i in page.options.indices {
-      options[i].frame = layout.button(i, count: count)
-    }
-    video.frame = layout.original
+    for i in page.options.indices { options[i].frame = menu.button(i) }
+    video.frame = menu.original
     video.isHidden = plated
-    back.frame = layout.back
-    let box = count == 0 ? layout.tray.insetBy(dx: 15, dy: 0) : layout.heading
-    if page.detail.isEmpty {
-      title.frame = box
-      detail.frame = .zero
-    } else if page.mode == .growth {
-      title.frame = layout.heading
-      detail.frame = box
+    back.frame = menu.back
+    let heading = menu.heading
+    if detail.isHidden {
+      title.frame = heading
     } else {
-      title.frame = CGRect(x: box.minX, y: box.minY, width: box.width, height: 25)
-      detail.frame = CGRect(x: box.minX, y: box.minY + 24, width: box.width, height: 19)
+      title.frame = CGRect(x: heading.minX, y: heading.minY, width: heading.width, height: 27)
+      detail.frame = CGRect(x: heading.minX, y: heading.minY + 27, width: heading.width, height: 20)
     }
-    advance.frame = layout.tray
+    advance.frame = menu.button(0)
+    let height = min(134, max(60, menu.box.minY - layout.area.minY - 5))
+    growth.frame = CGRect(x: menu.box.minX, y: menu.box.minY - height - 5,
+                          width: menu.box.width, height: height)
     markTargets()
   }
 }
