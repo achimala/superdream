@@ -1,4 +1,5 @@
 import AVFAudio
+import CoreAudio
 import QuartzCore
 #if EMERALD_PACKAGE
   import CartridgeUI

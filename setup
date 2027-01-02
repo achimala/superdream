@@ -1,9 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+extra=()
 case "${1:-phone}" in
-  phone) sdk=iphoneos ;;
-  simulator) sdk=iphonesimulator ;;
+  phone) sdk=iphoneos; core_sdk=iphoneos; metal_sdk=iphoneos ;;
+  simulator) sdk=iphonesimulator; core_sdk=iphonesimulator; metal_sdk=iphonesimulator ;;
+  mac) sdk=macosx; core_sdk=maccatalyst; metal_sdk=macosx; extra=(--mac) ;;
   sample)
     if [[ ! -f ios/Packages/Grove/fixture.py ]]; then
       echo 'The sample needs the example package.' >&2
@@ -18,20 +20,20 @@ case "${1:-phone}" in
     cp "$data/Games/$rev.gba" "$work/Sunseed.gba"
     printf '%s\n' "$work/Sunseed.gba" "$work/Garden.prismpack"
     exit 0 ;;
-  *) echo 'Usage: ./setup [phone|simulator|sample] [project options]' >&2; exit 2 ;;
+  *) echo 'Usage: ./setup [phone|simulator|mac|sample] [project options]' >&2; exit 2 ;;
 esac
 for tool in python3 cmake xcodegen xcodebuild xcrun; do
   command -v "$tool" >/dev/null || { echo "Missing $tool. See README.md." >&2; exit 1; }
 done
-xcrun --sdk "$sdk" --find metal >/dev/null
-CMAKE_GENERATOR='Unix Makefiles' bash ios/Tools/core.sh "$sdk"
+xcrun --sdk "$metal_sdk" --find metal >/dev/null
+CMAKE_GENERATOR='Unix Makefiles' bash ios/Tools/core.sh "$core_sdk"
 test -s ".local/$sdk/libmgba.a"
 test -s ".local/$sdk/defines.rsp"
 if [[ $# -gt 0 ]]; then shift; fi
-python3 -B ios/Console/build.py --source-install "$@"
+python3 -B ios/Console/build.py --source-install ${extra[@]+"${extra[@]}"} "$@"
 # Follow the generated target selection, including independent package builds.
 if [[ -f ios/Tools/draco.py ]] && grep -Fq 'libdracodec.a' ios/superdream.xcodeproj/project.pbxproj; then
-  python3 -B ios/Tools/draco.py "$sdk"
+  python3 -B ios/Tools/draco.py "$core_sdk"
   test -s ".local/$sdk/libdracodec.a"
 fi
-echo "Ready for $sdk. Open ios/superdream.xcodeproj and select the generated scheme."
+echo "Ready for $core_sdk. Open ios/superdream.xcodeproj and select the generated scheme."

@@ -1,4 +1,8 @@
 import AVFAudio
+import CoreAudio
+#if targetEnvironment(macCatalyst)
+  import GameController
+#endif
 import PlatformKit
 import SwiftUI
 
@@ -97,6 +101,9 @@ public enum GameAudioSession {
     if time - next > 0.05 { next = time }
     repeat {
       var input = keys | taps
+      #if targetEnvironment(macCatalyst)
+        input |= macHardwareKeys()
+      #endif
       #if DEBUG && targetEnvironment(simulator)
         if let sample = tape.popLast() { input = sample & 1023 }
       #endif
@@ -129,6 +136,38 @@ public enum GameAudioSession {
       if current != mode { mode = current }
     #endif
   }
+
+  #if targetEnvironment(macCatalyst)
+    private func macHardwareKeys() -> Int32 {
+      var k: Int32 = 0
+      if let kb = GCKeyboard.coalesced?.keyboardInput {
+        if kb.button(forKeyCode: .keyZ)?.isPressed == true || kb.button(forKeyCode: .keyJ)?.isPressed == true || kb.button(forKeyCode: .spacebar)?.isPressed == true { k |= 1 }
+        if kb.button(forKeyCode: .keyX)?.isPressed == true || kb.button(forKeyCode: .keyK)?.isPressed == true || kb.button(forKeyCode: .deleteOrBackspace)?.isPressed == true { k |= 2 }
+        if kb.button(forKeyCode: .rightShift)?.isPressed == true || kb.button(forKeyCode: .tab)?.isPressed == true { k |= 4 }
+        if kb.button(forKeyCode: .returnOrEnter)?.isPressed == true { k |= 8 }
+        if kb.button(forKeyCode: .rightArrow)?.isPressed == true || kb.button(forKeyCode: .keyD)?.isPressed == true { k |= 16 }
+        if kb.button(forKeyCode: .leftArrow)?.isPressed == true || kb.button(forKeyCode: .keyA)?.isPressed == true { k |= 32 }
+        if kb.button(forKeyCode: .upArrow)?.isPressed == true || kb.button(forKeyCode: .keyW)?.isPressed == true { k |= 64 }
+        if kb.button(forKeyCode: .downArrow)?.isPressed == true || kb.button(forKeyCode: .keyS)?.isPressed == true { k |= 128 }
+        if kb.button(forKeyCode: .keyE)?.isPressed == true || kb.button(forKeyCode: .closeBracket)?.isPressed == true { k |= 256 }
+        if kb.button(forKeyCode: .keyQ)?.isPressed == true || kb.button(forKeyCode: .openBracket)?.isPressed == true { k |= 512 }
+      }
+      for controller in GCController.controllers() {
+        guard let gp = controller.extendedGamepad else { continue }
+        if gp.buttonA.isPressed { k |= 1 }
+        if gp.buttonB.isPressed { k |= 2 }
+        if gp.buttonOptions?.isPressed == true { k |= 4 }
+        if gp.buttonMenu.isPressed { k |= 8 }
+        if gp.dpad.right.isPressed || gp.leftThumbstick.xAxis.value > 0.35 { k |= 16 }
+        if gp.dpad.left.isPressed || gp.leftThumbstick.xAxis.value < -0.35 { k |= 32 }
+        if gp.dpad.up.isPressed || gp.leftThumbstick.yAxis.value > 0.35 { k |= 64 }
+        if gp.dpad.down.isPressed || gp.leftThumbstick.yAxis.value < -0.35 { k |= 128 }
+        if gp.rightShoulder.isPressed { k |= 256 }
+        if gp.leftShoulder.isPressed { k |= 512 }
+      }
+      return k
+    }
+  #endif
 }
 
 #if CONSOLE_MODULE

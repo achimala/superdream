@@ -47,7 +47,7 @@ public enum Library {
     return URL.applicationSupportDirectory
   }()
   #if CONSOLE_MODULE
-    static let hardware = Bundle.main.bundleURL.appendingPathComponent(
+    static let hardware = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent(
       "Hardware", isDirectory: true)
   #else
     static var hardware: URL { content }

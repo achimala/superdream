@@ -179,7 +179,7 @@
     },
     "ios/Console/DISTRIBUTION.md": {
       "license": "MIT",
-      "sha256": "1329912b9849799bef8247306bfc642f587c4cdc3f799bcbd50f25865c179fb4",
+      "sha256": "4a641aabf080378367bfac9b128c729f692de62751cb428005370f0786067978",
       "source": "ios/Console/DISTRIBUTION.md"
     },
     "ios/Console/Empty.swift": {
@@ -1044,7 +1044,7 @@
     },
     "ios/Console/Library/Library.swift": {
       "license": "MIT",
-      "sha256": "8bee0ef188e0d55880b2a7eedfbd9ad4c85701d81521100bf8a1ee8883e6feae",
+      "sha256": "0fa2a9fe336781ef1b4b66d122bcf2589ba26dcdd2b219a2f6296fb80343d305",
       "source": "ios/Console/Library/Library.swift"
     },
     "ios/Console/Library/PrintedLabel.swift": {
@@ -1099,7 +1099,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "b76684df58b4b51d66481f027befcb06d1bc0c20dd55ae34b8eaa77b549569b0",
+      "sha256": "dedcd8aed0eac462acd8707913b4a4fb04134d991a06da877a3f73818b1732bd",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -1259,7 +1259,7 @@
     },
     "ios/Packages/Emerald/Sources.txt": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "20590c4bc3169fe22d620c1cb4dbb6eb502848780c417a02fa9c749229583ce1",
+      "sha256": "7a8c4aa84b45d30625a76ae173aa7ee69360623eb606f6c88e51a3c95e813acd",
       "source": "ios/Packages/Emerald/Sources.txt"
     },
     "ios/Packages/Emerald/Sources/AbraRig.swift": {
@@ -1379,7 +1379,7 @@
     },
     "ios/Packages/Emerald/Sources/Audio.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ed98f95da993146ffff2cd05dd9a299a4078c31daa491056488e6e0b3bae2d62",
+      "sha256": "58debfc6874f98505008c8542226f6d1ea984cba5d9565c6582d26d089a512fd",
       "source": "ios/Packages/Emerald/Sources/Audio.swift"
     },
     "ios/Packages/Emerald/Sources/AudioSync.swift": {
@@ -2921,6 +2921,11 @@
       "license": "PolyForm-Noncommercial-1.0.0",
       "sha256": "afde778dbe094a06ec8e52e5769d903eb73639c0897ca2f8d92afab2a6f8708c",
       "source": "ios/Packages/Emerald/Sources/LunatoneRig.swift"
+    },
+    "ios/Packages/Emerald/Sources/MacSupport.swift": {
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "sha256": "7e8dc9b1d6cf0b66642d2c32a8da7582cedb14e90b1e44be1138fcf7151920c0",
+      "source": "ios/Packages/Emerald/Sources/MacSupport.swift"
     },
     "ios/Packages/Emerald/Sources/MachopRig.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
@@ -5319,7 +5324,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "48dd1c91f65962cbf595dc6bc4e1d5de03b6cd8d4b258147d3755ed76a3ebf74",
+      "sha256": "e362488f42d2002ee64fdc31f0b82fcc44508ad5c2c3d62698def510960de2cc",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {
@@ -5464,7 +5469,7 @@
     },
     "ios/Tools/core.sh": {
       "license": "MIT",
-      "sha256": "364714ead246c3b52c27c023d27ec9009672c801832b54764f1b509151248f74",
+      "sha256": "da20be6d8e15552826d0d69a5ec1518ca61230f155a1a005803ae79e7bbe8008",
       "source": "ios/Tools/core.sh"
     },
     "ios/Tools/dexValidate.mjs": {
@@ -5474,7 +5479,7 @@
     },
     "ios/Tools/draco.py": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "433d2e7d08dfc529c86dae52a489cd9b080485a3cc5721d030867e2d2514c027",
+      "sha256": "c7a058dde92a9321009e0a9f198c8426c6dbfdc6bcba903d583e955b7ca455c8",
       "source": "ios/Tools/draco.py"
     },
     "ios/Tools/merge_models.py": {
@@ -5539,7 +5544,7 @@
     },
     "setup": {
       "license": "MIT",
-      "sha256": "0ce71e46b8f33ae010dc14b6382ccca147872df01366249db6d774e07067459e",
+      "sha256": "3fc7bcbc5f71ad4105b94d4ce6e76be720a83060fa4a198dca5a7909d05da4c3",
       "source": "setup"
     },
     "tools/check_source.py": {
